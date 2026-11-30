@@ -45,15 +45,17 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
     setSharing(true);
     try {
       const rows = receiptRows(liveInspect, 'full');
+      const heading = liveInspect?.privateReceipt ? 'Private receipt' : 'Receipt';
       const blob = await drawReceiptPng({
-        title: 'Private receipt',
+        title: heading,
         amount: liveInspect?.amount || 'Arxon payment',
         rows,
       });
       await shareImage('Arxon receipt', blob, 'arxon-receipt.png');
     } catch {
+      const heading = liveInspect?.privateReceipt ? 'Private receipt' : 'Receipt';
       const lines = receiptRows(liveInspect, 'full').map(([label, value]) => `${label}: ${value}`).join('\n');
-      await shareText('Arxon receipt', `Private receipt\n${liveInspect?.amount || ''}\n${lines}`);
+      await shareText('Arxon receipt', `${heading}\n${liveInspect?.amount || ''}\n${lines}`);
     } finally {
       setSharing(false);
     }
@@ -63,7 +65,7 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
     <div style={{ position: 'relative', width: 390, height: 844, background: '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' }}>
       <style>{`.receipt-note::placeholder{color:#5c6578}`}</style>
       <Status />
-      <button type="button" aria-label="Back" onClick={leave} style={backBtn}>
+      <button type="button" aria-label="Back" onClick={leave} style={{ ...backBtn, top: live?.app ? 'max(12px, env(safe-area-inset-top, 0px))' : 56 }}>
         <FigmaImg src={art('back.svg')} width={20} height={20} />
       </button>
       <HomeBar />
@@ -86,10 +88,11 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
 }
 
 function Page({ children }: { children: ReactNode }) {
+  const live = useLiveFrame();
   return (
     <div
       className="arxon-token-scroll"
-      style={{ position: 'absolute', left: 0, top: 108, bottom: 0, width: 390, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', boxSizing: 'border-box', padding: '8px 18px 28px' }}
+      style={{ position: 'absolute', left: 0, top: live?.app ? 'max(64px, calc(52px + env(safe-area-inset-top, 0px)))' : 108, bottom: 0, width: 390, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', boxSizing: 'border-box', padding: '8px 18px 28px' }}
     >
       {children}
     </div>
@@ -100,24 +103,34 @@ function LiveReceipt({ go, onShare, sharing }: { go: Go; onShare: () => void; sh
   const live = useLiveFrame();
   const inspect = live?.app ? live.inspect : null;
   const mode = inspect?.detail === 'full' ? 'full' : 'short';
-  const rows = receiptRows(inspect, mode);
+  const rows = receiptRows(inspect, mode).filter(([label]) => label !== 'Hash');
   const loading = !!live?.app && !inspect;
+  const priv = !!inspect?.privateReceipt;
+  const hash = inspect?.hash || '';
   return (
     <Page>
-      <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700 }}>Private receipt</h1>
-      <p style={{ margin: '10px 0 0', color: '#8b9097', fontSize: 15, lineHeight: 1.35 }}>Proof of this payment, stored permanently on the Arxon chain.</p>
+      <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700 }}>{priv ? 'Private receipt' : 'Receipt'}</h1>
+      <p style={{ margin: '10px 0 0', color: '#8b9097', fontSize: 15, lineHeight: 1.35 }}>{priv ? 'Proof of this payment, stored permanently on the Arxon chain.' : 'Proof of this payment.'}</p>
       <div style={{ marginTop: 16, padding: '8px 14px', ...frostPanel }}>
         {(loading ? [['Status', 'Loading…'] as [string, string]] : rows).map(([label, value]) => (
           <FrostLine key={label} label={label} value={value} tone={label === 'Status' && receiptStatus(value) === 'Failed' ? 'bad' : undefined} />
         ))}
       </div>
-      <p style={{ margin: '12px 0 0', fontSize: 12, color: '#8b9097', lineHeight: 1.4 }}>Only you can see your balance. The other person sees theirs on their own receipt.</p>
-      <button type="button" onClick={() => go('code-create')} style={{ ...livePrimary, marginTop: 16 }}>Generate disclosure code</button>
-      <button type="button" onClick={onShare} style={{ ...liveGhost, marginTop: 10 }}>{sharing ? 'Preparing image…' : 'Share receipt'}</button>
-      <button type="button" onClick={() => go('code-log')} style={{ ...linkBtn, position: 'relative', left: 0, top: 0, margin: '12px auto 0' }}>
-        View disclosure codes
-        <FigmaImg src={art('chev.svg')} width={5.8} height={9.8} />
-      </button>
+      {hash ? (
+        <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', ...frostPanel, textAlign: 'left', padding: '12px 14px', cursor: 'pointer', border: 'none', fontFamily: font.sans }}>
+          <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#5c6578' }}>Transaction hash</span>
+          <span style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#0c1018', wordBreak: 'break-all', lineHeight: 1.35 }}>{hash}</span>
+        </button>
+      ) : null}
+      {priv ? <p style={{ margin: '12px 0 0', fontSize: 12, color: '#8b9097', lineHeight: 1.4 }}>Only you can see your balance. The other person sees theirs on their own receipt.</p> : null}
+      {priv ? <button type="button" onClick={() => go('code-create')} style={{ ...livePrimary, marginTop: 16 }}>Generate disclosure code</button> : null}
+      <button type="button" onClick={onShare} style={{ ...liveGhost, marginTop: priv ? 10 : 16 }}>{sharing ? 'Preparing image…' : 'Share receipt'}</button>
+      {priv ? (
+        <button type="button" onClick={() => go('code-log')} style={{ ...linkBtn, position: 'relative', left: 0, top: 0, margin: '12px auto 0' }}>
+          View disclosure codes
+          <FigmaImg src={art('chev.svg')} width={5.8} height={9.8} />
+        </button>
+      ) : null}
     </Page>
   );
 }

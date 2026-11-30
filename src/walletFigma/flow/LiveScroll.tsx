@@ -283,7 +283,7 @@ export function LiveScroll({ children }: { children: ReactNode }) {
         WebkitOverflowScrolling: 'touch',
         touchAction: 'pan-y',
         boxSizing: 'border-box',
-        padding: '8px 18px calc(28px + env(safe-area-inset-bottom, 0px))',
+        padding: 'max(12px, env(safe-area-inset-top, 0px)) 18px calc(28px + env(safe-area-inset-bottom, 0px))',
       }}
     >
       {children}
@@ -320,7 +320,7 @@ export function PullHint({ pull, busy }: { pull: number; busy: boolean }) {
 
 export function LiveHead({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', minHeight: 44, marginBottom: 12 }}>
+    <div style={{ display: 'flex', alignItems: 'center', minHeight: 44, marginBottom: 12, paddingTop: 4 }}>
       <BackChip onBack={onBack} />
       <p style={{ flex: 1, margin: 0, textAlign: 'center', fontFamily: font.sans, fontSize: 17, fontWeight: 700 }}>{title}</p>
       <span style={{ width: 44 }} />

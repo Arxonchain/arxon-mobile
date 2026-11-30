@@ -22,8 +22,10 @@ export function receiptStatus(value: string) {
 
 function clipValue(value: string) {
   const hex = value.match(/0x[0-9a-fA-F]{16,}/);
-  if (!hex) return value;
-  return value.replace(hex[0], briefAddr(hex[0]));
+  if (hex) return value.replace(hex[0], briefAddr(hex[0]));
+  const sol = value.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/);
+  if (sol) return value.replace(sol[0], briefAddr(sol[0]));
+  return value;
 }
 
 /** On-screen receipt is truncated. History and the share image use every field in full. */

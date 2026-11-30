@@ -1,12 +1,31 @@
 import { bitcoinSigner } from './altChains';
 
-const API = 'https://mempool.space/api';
+const BTC_APIS = ['https://blockstream.info/api', 'https://mempool.space/api'];
+
+async function btcGet(path: string, init?: RequestInit) {
+  const tryOne = async (api: string) => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(`${api}${path}`, { ...init, signal: ctrl.signal });
+      if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
+      return res;
+    } finally {
+      clearTimeout(t);
+    }
+  };
+  try {
+    return await Promise.any(BTC_APIS.map((api) => tryOne(api)));
+  } catch (e) {
+    const first = e instanceof AggregateError ? e.errors[0] : e;
+    throw first instanceof Error ? first : new Error('Could not reach Bitcoin.');
+  }
+}
 
 type Utxo = { txid: string; vout: number; value: number };
 
 export async function bitcoinBalance(address: string) {
-  const res = await fetch(`${API}/address/${encodeURIComponent(address)}`);
-  if (!res.ok) throw new Error('Could not read the Bitcoin balance.');
+  const res = await btcGet(`/address/${encodeURIComponent(address)}`);
   const body = (await res.json()) as {
     chain_stats?: { funded_txo_sum?: number; spent_txo_sum?: number };
     mempool_stats?: { funded_txo_sum?: number; spent_txo_sum?: number };
@@ -56,22 +75,30 @@ export async function sendBitcoin(mnemonic: string, index: number, to: string, a
   tx.finalize();
   if (!signed) throw new Error('Could not sign the Bitcoin transaction.');
   const raw = tx.hex;
-  const res = await fetch(`${API}/tx`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: raw });
+  return bitcoinBroadcast(raw);
+}
+
+/** Broadcast a signed raw Bitcoin transaction. Do not alter the hex. */
+export async function bitcoinBroadcast(rawHex: string) {
+  const res = await btcGet('/tx', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: rawHex });
   const text = (await res.text()).trim();
   if (!res.ok) throw new Error(text || 'The Bitcoin network rejected this transaction.');
   return text;
 }
 
 async function readUtxos(address: string) {
-  const res = await fetch(`${API}/address/${encodeURIComponent(address)}/utxo`);
-  if (!res.ok) throw new Error('Could not read Bitcoin coins for this address.');
+  const res = await btcGet(`/address/${encodeURIComponent(address)}/utxo`);
   const rows = (await res.json()) as Utxo[];
   return rows.filter((row) => row.txid && Number.isFinite(row.value) && row.value > 0);
 }
 
 async function feeRate() {
-  const res = await fetch(`${API}/v1/fees/recommended`);
-  if (!res.ok) return 3;
+  let res: Response;
+  try {
+    res = await btcGet('/v1/fees/recommended');
+  } catch {
+    return 3;
+  }
   const body = (await res.json()) as { halfHourFee?: number; hourFee?: number };
   const rate = Number(body.halfHourFee || body.hourFee || 2);
   return Number.isFinite(rate) && rate > 0 ? rate : 2;

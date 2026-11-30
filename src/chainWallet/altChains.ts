@@ -11,25 +11,120 @@ export type AltAddresses = {
   sol: string | null;
 };
 
+export type AltBalances = {
+  btc: number;
+  sol: number;
+  usdt: number;
+  usdc: number;
+};
+
+const seeds = new Map<string, Uint8Array>();
+const addrMem = new Map<string, AltAddresses>();
+const balMem = new Map<string, AltBalances>();
+
+function cacheKey(eth: string, index: number) {
+  return `${eth.toLowerCase()}.${index}`;
+}
+
+function readJson<T>(key: string): T | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* quota / private mode */
+  }
+}
+
+function asAltAddresses(row: AltAddresses | null | undefined, eth: string): AltAddresses | null {
+  if (!row || typeof row !== 'object') return null;
+  const btc = typeof row.btc === 'string' && row.btc ? row.btc : null;
+  const sol = typeof row.sol === 'string' && row.sol ? row.sol : null;
+  if (!btc && !sol) return null;
+  return { eth: typeof row.eth === 'string' && row.eth ? row.eth : eth, btc, sol };
+}
+
+function asAltBalances(row: AltBalances | null | undefined): AltBalances | null {
+  if (!row || typeof row !== 'object') return null;
+  const btc = Number(row.btc);
+  const sol = Number(row.sol);
+  const usdt = Number(row.usdt);
+  const usdc = Number(row.usdc);
+  if (![btc, sol, usdt, usdc].every((n) => Number.isFinite(n) && n >= 0)) return null;
+  return { btc, sol, usdt, usdc };
+}
+
+export function readCachedAltAddresses(eth?: string | null, index = 0): AltAddresses | null {
+  if (!eth) return null;
+  const key = cacheKey(eth, index);
+  const hit = asAltAddresses(addrMem.get(key), eth);
+  if (hit) return hit;
+  const stored = asAltAddresses(readJson<AltAddresses>(`arxon.altAddr.${key}`), eth);
+  if (stored) addrMem.set(key, stored);
+  return stored;
+}
+
+export function writeCachedAltAddresses(eth: string, index: number, addrs: AltAddresses) {
+  const key = cacheKey(eth, index);
+  addrMem.set(key, addrs);
+  writeJson(`arxon.altAddr.${key}`, addrs);
+}
+
+export function readCachedAltBalances(eth?: string | null, index = 0): AltBalances | null {
+  if (!eth) return null;
+  const key = cacheKey(eth, index);
+  const hit = asAltBalances(balMem.get(key));
+  if (hit) return hit;
+  const stored = asAltBalances(readJson<AltBalances>(`arxon.altBal.${key}`));
+  if (stored) balMem.set(key, stored);
+  return stored;
+}
+
+export function writeCachedAltBalances(eth: string, index: number, balances: AltBalances) {
+  const key = cacheKey(eth, index);
+  balMem.set(key, balances);
+  writeJson(`arxon.altBal.${key}`, balances);
+}
+
+/** Receive address for a mainnet asset. Never fall back to ETH for BTC or SOL. */
+export function mainnetReceiveAddress(
+  asset: string,
+  addrs: { eth?: string | null; btc?: string | null; sol?: string | null },
+) {
+  const s = asset.trim().toUpperCase();
+  if (s === 'BTC') return addrs.btc || '';
+  if (s === 'SOL') return addrs.sol || '';
+  return addrs.eth || '';
+}
+
 export async function addressesFromMnemonic(mnemonic: string, addressIndex = 0): Promise<AltAddresses> {
   const eth = mnemonicToAccount(mnemonic.trim(), { addressIndex }).address;
-  let btc: string | null = null;
-  let sol: string | null = null;
-  try {
-    btc = await bitcoinAddress(mnemonic, addressIndex);
-  } catch {
-    btc = null;
-  }
-  try {
-    sol = await solanaAddress(mnemonic, addressIndex);
-  } catch {
-    sol = null;
-  }
-  return { eth, btc, sol };
+  const [btc, sol] = await Promise.all([
+    bitcoinAddress(mnemonic, addressIndex).catch(() => null),
+    solanaAddress(mnemonic, addressIndex).catch(() => null),
+  ]);
+  const next = { eth, btc, sol };
+  writeCachedAltAddresses(eth, addressIndex, next);
+  return next;
 }
 
 function seedFromMnemonic(mnemonic: string) {
-  return pbkdf2(sha512, mnemonic.normalize('NFKD'), 'mnemonic'.normalize('NFKD'), { c: 2048, dkLen: 64 });
+  const key = mnemonic.normalize('NFKD');
+  const hit = seeds.get(key);
+  if (hit) return hit;
+  const seed = pbkdf2(sha512, key, 'mnemonic'.normalize('NFKD'), { c: 2048, dkLen: 64 });
+  seeds.set(key, seed);
+  return seed;
 }
 
 /** Same BIP84 key the Bitcoin receive address is derived from. */

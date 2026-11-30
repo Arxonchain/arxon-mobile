@@ -5,12 +5,14 @@ import { inspectTx } from './inspect';
 import { storage } from './storage';
 import { TITLE_RECEIVED, creditedToYourPublicCopy, notifyTx } from './txNotify';
 
-export type ActivityKind = 'shield' | 'transfer' | 'private' | 'unshield' | 'onchain' | 'receive';
+export type ActivityKind = 'shield' | 'transfer' | 'private' | 'unshield' | 'onchain' | 'receive' | 'swap';
 
 export type ActivityItem = {
   hash: string;
   kind: ActivityKind;
   to: string;
+  /** Sender / source-chain wallet. Distinct from `to` on receives, sends, and bridges. */
+  from?: string;
   amount: string;
   maskBits: number;
   at: number;
@@ -19,7 +21,7 @@ export type ActivityItem = {
   clocks?: TxClocks;
 };
 
-const MAX = 50;
+const MAX = 120;
 
 export function activityLabel(kind: ActivityKind) {
   if (kind === 'shield') return 'Shield';
@@ -27,6 +29,7 @@ export function activityLabel(kind: ActivityKind) {
   if (kind === 'unshield') return 'Unshield';
   if (kind === 'transfer') return 'Sent';
   if (kind === 'receive') return 'Received';
+  if (kind === 'swap') return 'Swap';
   return 'On-chain';
 }
 
@@ -56,6 +59,33 @@ export async function saveClocks(hash: Hex, clocks: TxClocks): Promise<void> {
     row.hash.toLowerCase() === hash.toLowerCase() ? { ...row, clocks } : row
   );
   await storage.setActivity(JSON.stringify(next));
+}
+
+export async function mergeChainActivity(rows: ActivityItem[]): Promise<ActivityItem[]> {
+  if (!rows.length) return loadActivity();
+  const prev = await loadActivity();
+  const byHash = new Map(prev.map((row) => [row.hash.toLowerCase(), row]));
+  for (const row of rows) {
+    const key = row.hash.toLowerCase();
+    const old = byHash.get(key);
+    if (!old) {
+      byHash.set(key, row);
+      continue;
+    }
+    byHash.set(key, {
+      ...old,
+      amount: old.amount || row.amount,
+      token: old.token && old.token !== 'ARX' && old.token !== 'tARX' ? old.token : row.token || old.token,
+      network: old.network && old.network !== 'arxon' ? old.network : row.network || old.network,
+      kind: old.kind === 'onchain' ? row.kind : old.kind,
+      to: old.to || row.to,
+      from: old.from || row.from,
+      at: old.at && row.at ? Math.min(old.at, row.at) : row.at || old.at,
+    });
+  }
+  const next = [...byHash.values()].sort((a, b) => b.at - a.at).slice(0, MAX);
+  await storage.setActivity(JSON.stringify(next));
+  return next;
 }
 
 export async function mergeHashes(hashes: Hex[], from: Address): Promise<ActivityItem[]> {

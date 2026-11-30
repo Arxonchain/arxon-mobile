@@ -15,6 +15,7 @@ import { CoinLogo } from './HomeMarket';
 import { PullHint, sheetGlass } from './LiveScroll';
 import { usePullRefresh } from './pullRefresh';
 import { useMarketFavs } from './marketFavs';
+import { activityMatchesToken } from '@/chainWallet/mainnetHistory';
 
 const art = (name: string) => `/wallet-figma/token/${name}`;
 type Go = (id: string, remember?: boolean) => void;
@@ -148,9 +149,9 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
   const empty = live?.app ? !(Number.isFinite(liveN) && liveN > 0) : !!frame.empty;
   const liveRows = live?.app
     ? live.activity.flatMap((group) => group.items).filter((row) => {
-        const sym = liveTok?.symbol ?? '';
-        return !sym || row.token === sym || row.token === `t${sym}` || ((sym === 'ARX' || sym === 'ARXt' || sym === 'tARX') && (row.token === 'ARX' || row.token === 'tARX' || row.token === 'ARXt' || !row.token));
-      }).slice(0, 2)
+        const sym = liveTok?.symbol ?? titleSymbol(frame.title);
+        return activityMatchesToken(sym, row);
+      }).slice(0, 8)
     : undefined;
   const activityTop = frame.card ? 636 : 544;
   const rowsTop = frame.card ? 672 : 580;
@@ -350,7 +351,7 @@ function StarMark({ on }: { on: boolean }) {
 
 function LiveToken({
   title, amount, fiat, change, changeUp, changeFlat, vaultLabel, marketSym, spotUsd,
-  range, setRange, chart, format, liveRows, empty, emptyCopy, sendTo, swapTo, symbol, icon, star, onStar, go, leave, onReceive,
+  range, setRange, chart, format, liveRows, emptyCopy, sendTo, swapTo, symbol, icon, star, onStar, go, leave, onReceive,
 }: {
   title: string;
   amount: string;
@@ -468,7 +469,7 @@ function LiveToken({
             <button type="button" onClick={() => go('activity')} style={{ border: 'none', background: 'none', color: '#accafe', fontFamily: font.sans, fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>See all</button>
           ) : null}
         </div>
-        {empty || liveRows.length === 0 ? (
+        {liveRows.length === 0 ? (
           <p style={{ margin: 0, fontSize: 13, color: '#8b9097' }}>{emptyCopy}</p>
         ) : liveRows.map((row) => {
           const inbound = row.tone === 'in' || row.kind === 'received';

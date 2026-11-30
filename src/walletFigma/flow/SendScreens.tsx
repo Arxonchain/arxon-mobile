@@ -85,9 +85,11 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
       ? live.solBalance
       : stableMainnet && stableChain === 'solana'
         ? (token.id === 'usdt' ? live.solUsdt : live.solUsdc)
-        : liveQty != null
-          ? liveQty
-          : vaulted && token.id === 'arx' ? 1400 : id === 'send-amount' && token.id === 'arx' ? 0 : token.home;
+        : stableMainnet
+          ? (token.id === 'usdt' ? live.ethUsdt : live.ethUsdc)
+          : liveQty != null
+            ? liveQty
+            : vaulted && token.id === 'arx' ? 1400 : id === 'send-amount' && token.id === 'arx' ? 0 : token.home;
   const paymentFlags: PrivacyFlags = {
     hideSender: flags[0],
     hideReceiver: flags[1],
@@ -169,7 +171,13 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
           flags={flags}
           onFlag={(index) => setFlags((prev) => prev.map((on, i) => (i === index ? !on : on)))}
           onKey={(key) => setAmount((prev) => punch(prev, key))}
-          onMax={() => setAmount(rawNum(Math.max(0, live?.app ? available : available - (token.id === 'arx' ? 0.0004 : 0))))}
+          onMax={() => {
+            let max = live?.app ? available : available - (token.id === 'arx' ? 0.0004 : 0);
+            if (live?.app && token.id === 'eth') max = Math.max(0, available - 0.0005);
+            if (live?.app && token.id === 'sol') max = Math.max(0, available - 0.00001);
+            if (live?.app && token.id === 'btc') max = Math.max(0, available - 0.00003);
+            setAmount(rawNum(Math.max(0, max)));
+          }}
           onPaste={(text) => setWho(text)}
           ready={readyAmount}
           priceLabel={priceLabel}
@@ -565,8 +573,24 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
   const shownFee = live?.app ? quoted.feeLabel : feeLabel;
   const [feeWarn, setFeeWarn] = useState<string | null>(over ? `Not enough ${token.symbol}` : null);
   useEffect(() => {
-    setFeeWarn(over ? `Not enough ${token.symbol}` : null);
-  }, [over, token.symbol]);
+    if (over) {
+      setFeeWarn(`Not enough ${token.symbol}`);
+      return;
+    }
+    if (!live?.app || quoted.busy || quoted.fee <= 0) {
+      setFeeWarn(null);
+      return;
+    }
+    const sym = token.symbol.toUpperCase();
+    const pay =
+      sym === 'BTC' ? { fee: quoted.fee, pay: 'btc-value' as const }
+        : sym === 'SOL' ? { fee: quoted.fee, pay: 'sol-value' as const }
+          : (token.id === 'usdt' || token.id === 'usdc') && chain === 'solana' ? { fee: quoted.fee, pay: 'sol' as const }
+            : sym === 'ETH' ? { fee: quoted.fee, pay: 'eth-value' as const }
+              : (token.id === 'usdt' || token.id === 'usdc') ? { fee: quoted.fee, pay: 'eth' as const }
+                : null;
+    setFeeWarn(pay ? feeCovers(pay, sendQty, live.ethBalance, live.solBalance, live.btcBalance) : null);
+  }, [over, token.symbol, token.id, chain, quoted.busy, quoted.fee, sendQty, live]);
   function confirm() {
     if (!live?.app) {
       go('send-success');
@@ -699,7 +723,7 @@ function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: st
         {going ? null : (
           <>
             <button type="button" onClick={() => go('home-funded')} style={{ ...livePrimary, marginTop: 24 }}>Done</button>
-            <button type="button" onClick={viewReceipt} style={{ ...liveGhost, marginTop: 10 }}>View private receipt</button>
+            <button type="button" onClick={viewReceipt} style={{ ...liveGhost, marginTop: 10 }}>{privateSend ? 'View private receipt' : 'View receipt'}</button>
           </>
         )}
       </LiveScroll>
@@ -798,7 +822,7 @@ function Failed({ to, amount, symbol, go }: { to: string; amount: string; symbol
           }}
           style={{ ...liveGhost, height: 40, marginTop: 4, color: '#0c1018', borderColor: 'rgba(12,16,24,0.16)' }}
         >
-          View private receipt
+          View receipt
         </button>
       ) : null}
     />

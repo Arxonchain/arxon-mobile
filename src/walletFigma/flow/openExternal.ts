@@ -29,3 +29,10 @@ export async function openExternal(url: string) {
 export function explorerTxUrl(hash: string, network: WalletNetworkId) {
   return `${NETWORKS[network].explorer.replace(/\/$/, '')}/tx/${hash}`;
 }
+
+export function txExplorerUrl(hash: string, network?: string) {
+  if (network === 'solana') return `https://solscan.io/tx/${hash}`;
+  if (network === 'bitcoin') return `https://mempool.space/tx/${hash}`;
+  if (network === 'ethereum') return explorerTxUrl(hash, 'ethereum');
+  return explorerTxUrl(hash, 'arxon');
+}

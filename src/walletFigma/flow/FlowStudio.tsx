@@ -17,6 +17,7 @@ import { TokenScreens } from './TokenScreens';
 import { isSendScreen, SendScreens } from './SendScreens';
 import { isReceiveScreen, ReceiveScreens } from './ReceiveScreens';
 import { isSwapScreen, SwapScreens } from './SwapScreens';
+import { SwapLive } from '@/chainWallet/swap/SwapLive';
 import { isBuyScreen, BuyScreens } from './BuyScreens';
 import { isActivityScreen, ActivityScreens } from './ActivityScreens';
 import { isReceiptScreen, ReceiptScreens } from './ReceiptScreens';
@@ -705,7 +706,7 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
           ) : receiveDesigned ? (
             <ReceiveScreens id={id} go={go} back={back} />
           ) : swapDesigned ? (
-            <SwapScreens id={id} go={go} back={back} />
+            app ? <SwapLive id={id} go={go} back={back} /> : <SwapScreens id={id} go={go} back={back} />
           ) : buyDesigned ? (
             <BuyScreens id={id} go={go} back={back} />
           ) : activityDesigned ? (

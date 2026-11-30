@@ -5,7 +5,7 @@ import { rememberFromActivity, tabTarget, vaultEntry } from './VaultScreens';
 import { pickWalletTab, useWalletNetwork, WALLET_TAB_CLEAR, WalletTabs } from './WalletTabs';
 import { useLiveFrame, type LiveActivity } from './liveFrame';
 import { useAppHidesFigmaChrome } from './appChrome';
-import { explorerTxUrl, openExternal } from './openExternal';
+import { txExplorerUrl, openExternal } from './openExternal';
 import { usePullRefresh } from './pullRefresh';
 import { isMainnetActivity, TestnetHistory } from './TestnetHistory';
 import { briefAddr } from './briefAddr';
@@ -242,7 +242,7 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
     <>
       <PhoneStatus />
       <Header onFilter={onFilter} onRefresh={onRefresh} title="History" spinning={refreshing} onBack={onBack} />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 108, height: 48, padding: '0 16px', boxSizing: 'border-box' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 'max(108px, calc(56px + env(safe-area-inset-top, 0px)))', height: 48, padding: '0 16px', boxSizing: 'border-box' }}>
         <div className="arxon-token-scroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 6 }}>
           {HIST_CHIPS.map((label) => {
             const on = chip === label;
@@ -272,7 +272,7 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
           })}
         </div>
       </div>
-      <div className="arxon-token-scroll" style={{ position: 'absolute', left: 16, top: 164, width: 358, bottom: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: WALLET_TAB_CLEAR, boxSizing: 'border-box' }}>
+      <div className="arxon-token-scroll" style={{ position: 'absolute', left: 16, top: 'max(164px, calc(112px + env(safe-area-inset-top, 0px)))', width: 358, bottom: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: WALLET_TAB_CLEAR, boxSizing: 'border-box' }}>
         {refreshing ? <p style={{ margin: 0, fontSize: 12, color: '#accafe' }}>Refreshing…</p> : null}
         {!refreshing && refreshed ? <p style={{ margin: 0, fontSize: 12, color: '#8b9097' }}>Activity updated</p> : null}
         {rows.length === 0 ? (
@@ -294,11 +294,11 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
                 <Icon kind={row.kind} />
               </span>
               <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{row.title}</span>
-                <span style={{ display: 'block', marginTop: 3, fontSize: 12, color: '#8b9097' }}>{row.day} · {row.sub}</span>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.title}</span>
+                <span style={{ display: 'block', marginTop: 3, fontSize: 12, color: '#8b9097', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.day} · {row.sub}</span>
               </span>
-              <span style={{ textAlign: 'right', flexShrink: 0 }}>
-                <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: tone }}>{row.amount}</span>
+              <span style={{ textAlign: 'right', flexShrink: 0, maxWidth: 120 }}>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: tone, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.amount}</span>
                 <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: '#8b9097' }}>{row.net === 'testnet' ? 'Testnet' : 'Mainnet'}</span>
               </span>
             </button>
@@ -351,8 +351,9 @@ function filterRows(type: string, token: string, date = 'Any time') {
 }
 
 function Header({ onFilter, onRefresh, title = 'Activity', spinning = false, onBack }: { onFilter?: () => void; onRefresh?: () => void; title?: string; spinning?: boolean; onBack?: () => void }) {
+  const hide = useAppHidesFigmaChrome();
   return (
-    <div style={{ position: 'absolute', left: 18, top: 58, width: 354, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+    <div style={{ position: 'absolute', left: 18, top: hide ? 'max(12px, env(safe-area-inset-top, 0px))' : 58, width: 354, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
       {onBack ? <BackChip onBack={onBack} /> : null}
       <p style={{ margin: 0, flex: 1, fontSize: onBack ? 22 : 26, fontWeight: 700, minWidth: 0 }}>{title}</p>
       <div style={{ display: 'flex', gap: 8 }}>
@@ -424,7 +425,9 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
   const loading = !!live?.app && !inspect;
   const vault = inspect ? inspect.vault : id === 'tx-vault';
   const rows = inspect
-    ? inspect.rows.map(([label, value]): [string, string] => [label, label === 'To' && inspect.fullTo ? briefAddr(inspect.fullTo) : value])
+    ? inspect.rows
+      .filter(([label]) => label !== 'Hash')
+      .map(([label, value]): [string, string] => [label, label === 'To' && inspect.fullTo ? briefAddr(inspect.fullTo) : label === 'From' && inspect.fullFrom ? briefAddr(inspect.fullFrom) : value])
     : loading
     ? [['Status', 'Loading…']]
     : vault
@@ -435,7 +438,8 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
   const fiat = inspect?.fiat ?? (loading ? '' : vault ? '$420.00' : '≈ $10.50');
   const status = inspect?.status ?? (loading ? 'Pending' : 'Successful');
   const hash = inspect?.hash ?? (loading ? '' : '0x7f3a…c91e');
-  const hashLabel = inspect ? `${inspect.hash.slice(0, 10)}…${inspect.hash.slice(-4)}` : loading ? '—' : '0x7f3a…c91e';
+  const hashLabel = inspect ? inspect.hash : loading ? '—' : '0x7f3a…c91e';
+  const receiptCta = inspect?.privateReceipt ? 'View private receipt' : 'View receipt';
 
   function explorer() {
     if (!live?.app) {
@@ -444,8 +448,7 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
     }
     if (!hash) return;
     const row = live.activity.flatMap((group) => group.items).find((item) => item.hash === hash);
-    const onEthereum = row ? row.fiat === 'Ethereum' : net === 'mainnet';
-    void openExternal(explorerTxUrl(hash, onEthereum ? 'ethereum' : 'arxon'));
+    void openExternal(txExplorerUrl(hash, row?.network));
   }
   if (live?.app) {
     return (
@@ -455,8 +458,8 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
           <div style={{ width: 72, height: 72, borderRadius: 36, background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <FigmaImg src={art('out.svg')} width={20} height={20} />
           </div>
-          <p style={{ margin: '16px 0 0', textAlign: 'center', fontSize: 20, fontWeight: 700 }}>{title}</p>
-          <p style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 32, fontWeight: 700 }}>{amount}</p>
+          <p style={{ margin: '16px 0 0', textAlign: 'center', fontSize: 20, fontWeight: 700, padding: '0 12px' }}>{title}</p>
+          <p style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 28, fontWeight: 700, padding: '0 12px', wordBreak: 'break-word', lineHeight: 1.2 }}>{amount}</p>
           {fiat ? <p style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 14, color: '#8b9097' }}>{fiat}</p> : null}
           <span style={{ marginTop: 12, minHeight: 28, borderRadius: 14, background: '#12301f', color: '#3ddc97', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', padding: '0 14px' }}>{status}</span>
         </div>
@@ -468,14 +471,15 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
             </div>
           ))}
         </div>
-        <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderRadius: 14, color: '#fff', fontFamily: font.sans, textAlign: 'left', padding: '12px 15px', cursor: 'pointer', minHeight: 56 }}>
+        <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderRadius: 14, color: '#fff', fontFamily: font.sans, textAlign: 'left', padding: '12px 15px', cursor: 'pointer', minHeight: 56, position: 'relative' }}>
           <span style={{ display: 'block', fontSize: 12, color: '#8b9097' }}>Transaction hash</span>
-          <span style={{ display: 'block', marginTop: 2, fontSize: 14, fontWeight: 500, wordBreak: 'break-all' }}>{hashLabel}</span>
+          <span style={{ display: 'block', marginTop: 2, paddingRight: 28, fontSize: 13, fontWeight: 500, wordBreak: 'break-all', lineHeight: 1.35 }}>{hashLabel}</span>
+          <span style={{ position: 'absolute', right: 15, top: 18 }}><FigmaImg src={art('copy.svg')} width={20} height={20} /></span>
         </button>
         <button type="button" onClick={() => {
           if (!vault && hash) void live?.openTx(hash, { detail: 'full' });
           go(vault ? 'activity' : 'receipt');
-        }} style={{ ...livePrimary, marginTop: 16 }}>{vault ? 'Back to Activity' : 'View private receipt'}</button>
+        }} style={{ ...livePrimary, marginTop: 16 }}>{vault ? 'Back to Activity' : receiptCta}</button>
         {!vault ? <button type="button" onClick={explorer} style={{ ...liveGhost, marginTop: 10 }}>View on explorer</button> : null}
       </LiveScroll>
     );

@@ -17,6 +17,7 @@ import { PendingTxError } from './chain';
 import {
   ETHEREUM,
   ETHEREUM_RPC,
+  ETHEREUM_RPCS,
   ETHEREUM_RPC_TIMEOUT_MS,
   ETHEREUM_TOKENS,
   USDC_ETH,
@@ -117,31 +118,63 @@ export async function fetchEthereumBalances(
   address: Address,
   rpcUrl = ETHEREUM_RPC
 ): Promise<{ balances: EthereumBalances; error: string | null }> {
+  const urls = [rpcUrl, ...ETHEREUM_RPCS.filter((url) => url !== rpcUrl)];
+  try {
+    return await Promise.any(
+      urls.map(async (url) => {
+        const next = await fetchEthereumBalancesOnce(address, url);
+        if (next.balances.ETH == null && next.balances.USDC == null && next.balances.USDT == null) {
+          throw new Error(next.error || 'Could not read Ethereum.');
+        }
+        return next;
+      }),
+    );
+  } catch (e) {
+    const first = e instanceof AggregateError ? e.errors[0] : e;
+    return {
+      balances: { ETH: null, USDC: null, USDT: null },
+      error: first instanceof Error ? first.message : 'Could not read Ethereum.',
+    };
+  }
+}
+
+async function fetchEthereumBalancesOnce(
+  address: Address,
+  rpcUrl: string
+): Promise<{ balances: EthereumBalances; error: string | null }> {
   const client = ethereumPublicClient(rpcUrl);
   const balances: EthereumBalances = { ETH: null, USDC: null, USDT: null };
   let error: string | null = null;
 
-  try {
-    balances.ETH = formatEther(await client.getBalance({ address }));
-  } catch (e) {
-    error = rpcFail(e).message;
-  }
-
-  for (const token of ETHEREUM_TOKENS) {
-    if (!token.address) continue;
-    try {
-      const raw = await client.readContract({
-        address: token.address,
-        abi: ERC20_BALANCE_ABI,
-        functionName: 'balanceOf',
-        args: [address],
-      });
-      balances[token.symbol] = formatUnits(raw, token.decimals);
-    } catch (e) {
-      const fail = rpcFail(e).message;
-      error = error ?? fail;
-    }
-  }
+  await Promise.all([
+    client
+      .getBalance({ address })
+      .then((wei) => {
+        balances.ETH = formatEther(wei);
+      })
+      .catch((e) => {
+        error = error ?? rpcFail(e).message;
+      }),
+    ...ETHEREUM_TOKENS.flatMap((token) => {
+      const tokenAddr = token.address;
+      if (!tokenAddr) return [];
+      return [
+        client
+          .readContract({
+            address: tokenAddr,
+            abi: ERC20_BALANCE_ABI,
+            functionName: 'balanceOf',
+            args: [address],
+          })
+          .then((raw) => {
+            balances[token.symbol] = formatUnits(raw, token.decimals);
+          })
+          .catch((e) => {
+            error = error ?? rpcFail(e).message;
+          }),
+      ];
+    }),
+  ]);
 
   return { balances, error };
 }

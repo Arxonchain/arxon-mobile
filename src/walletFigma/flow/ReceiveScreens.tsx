@@ -78,8 +78,16 @@ export function ReceiveScreens({ id, go, back }: { id: string; go: Go; back?: ()
     ? ADDRESS
     : stablecoin && stableChain === 'solana'
       ? live.solAddress || ''
-      : live.receiveAddress || live.address || '';
-  const qrSrc = live?.app && !(stablecoin && stableChain === 'solana') && live.receiveQr ? live.receiveQr : art('qr.svg');
+      : stable === 'SOL'
+        ? live.solAddress || ''
+        : stable === 'BTC'
+          ? live.btcAddress || ''
+          : live.receiveAddress || live.address || '';
+  const qrSrc = !live?.app
+    ? art('qr.svg')
+    : (stablecoin && stableChain === 'solana')
+      ? ''
+      : (live.receiveQr || '');
 
   return (
     <div style={{ position: 'relative', width: 390, height: 844, background: '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' }}>
@@ -149,6 +157,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
 }) {
   const live = useLiveFrame();
   const copy = receiveCopy(current, !!live?.app);
+  const asset = (live?.receiveAsset || current.asset || '').toUpperCase();
   const chainName = stableChain === 'solana' ? 'Solana' : 'Ethereum';
   const testnet = stablecoin ? false : copy.privacy;
   const shieldedKey = live?.app ? live.shieldedPk || '' : `0x${'11'.repeat(32)}`;
@@ -185,7 +194,8 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
   }, [showingKey, shieldedKey]);
 
   useEffect(() => {
-    if (!stablecoin || stableChain !== 'solana' || !address) {
+    const chainAddress = (stablecoin && stableChain === 'solana') || asset === 'SOL' || asset === 'BTC';
+    if (!chainAddress || !address) {
       setChainQr(null);
       return;
     }
@@ -198,7 +208,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
     return () => {
       cancel = true;
     };
-  }, [stablecoin, stableChain, address]);
+  }, [stablecoin, stableChain, asset, address]);
 
   const pull = usePullRefresh(() => live?.refresh?.());
   async function copyShown() {

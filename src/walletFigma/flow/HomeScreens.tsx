@@ -941,10 +941,10 @@ function HomePayments({ go, tone }: { go: Go; tone?: 'sheet' }) {
           style={{ width: '100%', border: 'none', borderTop: sheet ? '1px solid rgba(255,255,255,0.05)' : 'none', background: sheet ? 'transparent' : '#1c2025', color: '#fff', borderRadius: sheet ? 0 : 12, padding: sheet ? '12px 2px' : '10px 12px', marginTop: sheet ? 0 : 8, display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', fontFamily: font.sans, cursor: 'pointer' }}
         >
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{row.title}</span>
-            <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#8b9097' }}>{row.day} · {row.sub}</span>
+            <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.title}</span>
+            <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#8b9097', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.day} · {row.sub}</span>
           </span>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>{row.amount}</span>
+          <span style={{ fontSize: 13, fontWeight: 600, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right' }}>{row.amount}</span>
         </button>
       ))}
         </CardLoad>

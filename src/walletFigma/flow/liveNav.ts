@@ -156,7 +156,9 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
   }
 
   if (to === 'swap' || to === 'swap-vault' || to === 'swap-token' || to === 'swap-review' || to === 'swap-success') {
-    return { block: true, note: 'Coming soon' };
+    if (wallet.network === 'arxon') return { block: true, note: 'Swap is on mainnet only.' };
+    if (to === 'swap-vault') return { block: true, note: 'Vault funds cannot be swapped. Move them to Home first.' };
+    return {};
   }
 
   if (to === 'send-privacy' && wallet.network !== 'arxon') {

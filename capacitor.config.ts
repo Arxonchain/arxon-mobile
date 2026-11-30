@@ -68,6 +68,9 @@ const config: CapacitorConfig = {
         allowNavigation: ALLOW_NAVIGATION,
       },
   plugins: {
+    CapacitorHttp: {
+      enabled: true,
+    },
     SplashScreen: {
       launchShowDuration: 0,
       launchAutoHide: true,

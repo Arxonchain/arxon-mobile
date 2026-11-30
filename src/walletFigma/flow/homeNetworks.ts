@@ -25,7 +25,7 @@ const PICK_KEY = (scope: WalletNet) => `arxon.homeNetwork.${scope}`;
 
 const MAINNET: HomeNetwork[] = [
   { id: 'ethereum', scope: 'mainnet', name: 'Ethereum', sub: 'ETH, USDT, USDC', icon: 'globe.svg', pill: 'Ethereum', asset: 'ETH' },
-  { id: 'solana', scope: 'mainnet', name: 'Solana', sub: 'SOL', icon: 'globe.svg', pill: 'Solana', asset: 'SOL' },
+  { id: 'solana', scope: 'mainnet', name: 'Solana', sub: 'SOL, USDT, USDC', icon: 'globe.svg', pill: 'Solana', asset: 'SOL' },
   { id: 'bitcoin', scope: 'mainnet', name: 'Bitcoin', sub: 'BTC', icon: 'globe.svg', pill: 'Bitcoin', asset: 'BTC' },
 ];
 

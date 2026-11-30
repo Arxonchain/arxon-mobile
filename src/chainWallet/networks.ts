@@ -3,6 +3,12 @@ import { ARXON, DEFAULT_RPC, SCAN_URL, START_URL } from './chain';
 
 /** Replace this HTTPS endpoint later if the public RPC rate-limits. */
 export const ETHEREUM_RPC = 'https://ethereum-rpc.publicnode.com';
+export const ETHEREUM_RPCS = [
+  ETHEREUM_RPC,
+  'https://eth.llamarpc.com',
+  'https://cloudflare-eth.com',
+  'https://rpc.ankr.com/eth',
+];
 
 export const ETHEREUM_RPC_TIMEOUT_MS = 20_000;
 
