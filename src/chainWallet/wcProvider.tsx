@@ -104,7 +104,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
       const saved =
         (await storage.getWcProjectId())?.trim() ||
         (typeof import.meta !== 'undefined' ? (import.meta.env.VITE_WC_PROJECT_ID as string | undefined) : '') ||
-        '';
+        'ad97f37c7b1d18d86464a0f3d65c5db2';
       if (cancelled) return;
       setProjectIdState(saved);
       if (!saved) return;
@@ -156,6 +156,26 @@ export function WcProvider({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   }, []);
+
+  // The native overlay forwards only explicit Portal link taps. WalletKit
+  // still requires separate approval for the session and every request.
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const uri = (event as CustomEvent<unknown>).detail;
+      if (!ready || busy || !address || proposal || request || typeof uri !== 'string' ||
+          uri.length > 2048 || !/^wc:[a-f0-9]{64}@2\?/i.test(uri)) return;
+      void pair(uri).catch(() => setError('Pairing failed. Try a new code.'));
+    };
+    window.addEventListener('arxon:pair', receive);
+    return () => window.removeEventListener('arxon:pair', receive);
+  }, [ready, busy, address, proposal, request, pair]);
+
+  const promptOpen = Boolean(proposal || request);
+  useEffect(() => {
+    const bridge = (window as Window & { ArxonInAppBrowser?: { walletPrompt?: (active: boolean) => void } }).ArxonInAppBrowser;
+    bridge?.walletPrompt?.(promptOpen);
+    return () => { if (promptOpen) bridge?.walletPrompt?.(false); };
+  }, [promptOpen]);
 
   const approveProposal = useCallback(async () => {
     if (!proposal) return;

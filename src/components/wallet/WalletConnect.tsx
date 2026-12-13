@@ -67,11 +67,11 @@ export default function WalletConnect() {
       </button>
       <h1 style={{ fontSize: 26, fontWeight: 700, margin: '12px 0 8px' }}>Connect</h1>
       <p style={{ fontSize: 13, color: 'hsl(215 14% 48%)', lineHeight: 1.5, marginBottom: 16 }}>
-        Paste a WalletConnect Project ID from cloud.reown.com, then paste the wc: URI from the dapp (try https://app.arxonchain.xyz). Chain 7171.
+        Scan a WalletConnect QR or paste a connection link. Review the app before approving.
       </p>
       {error || localErr ? <p style={{ color: 'hsl(0 70% 62%)', fontSize: 13, marginBottom: 12 }}>{localErr || error}</p> : null}
 
-      <p style={{ fontSize: 12, color: 'hsl(215 14% 48%)', marginBottom: 8 }}>Project ID</p>
+      <details><summary>Advanced settings</summary><p style={{ fontSize: 12, color: 'hsl(215 14% 48%)', marginBottom: 8 }}>Project ID</p>
       <input
         value={wcId}
         onChange={(e) => setWcId(e.target.value)}
@@ -82,6 +82,16 @@ export default function WalletConnect() {
         {savingId ? 'Saving…' : wc ? 'Save project ID' : 'Starting WalletConnect…'}
       </button>
 
+      </details>
+      <button type="button" style={{ ...walletBtn, width: '100%', marginBottom: 14 }}
+        disabled={!ready || busy || Boolean(request || proposal)} onClick={async () => {
+          try {
+            const { scanAddressQr } = await import('@/chainWallet/receiveQr');
+            const link = (await scanAddressQr()).trim();
+            if (!/^wc:[a-f0-9]{64}@2\?/i.test(link)) return setLocalErr('Scan a WalletConnect QR.');
+            await onPair(link);
+          } catch { setLocalErr('Unable to scan. Check camera access.'); }
+        }}>Scan QR</button>
       {reqInfo ? (
         <div style={{ padding: 16, borderRadius: 18, background: 'hsl(225 26% 8%)', border: '1px solid hsl(215 22% 18%)', marginBottom: 12 }}>
           <p style={{ fontSize: 12, color: 'hsl(215 14% 48%)' }}>Sign / send</p>
@@ -112,7 +122,7 @@ export default function WalletConnect() {
       <p style={{ fontSize: 12, color: 'hsl(215 14% 48%)', marginBottom: 8 }}>Pair URI</p>
       <textarea value={uri} onChange={(e) => setUri(e.target.value)} placeholder="wc:…" rows={3} style={{ ...walletField, resize: 'vertical', marginBottom: 10 }} />
       <button type="button" style={{ ...walletBtn, width: '100%', marginBottom: 18 }} disabled={busy || !ready || !uri.trim()} onClick={() => void onPair()}>
-        {!wc ? 'Starting…' : !ready ? 'Save a project ID first' : busy ? 'Pairing…' : 'Pair'}
+        {!wc ? 'Starting…' : !ready ? 'Waiting for WalletConnect' : busy ? 'Pairing…' : 'Pair'}
       </button>
 
       <p style={{ fontSize: 12, color: 'hsl(215 14% 48%)', marginBottom: 8 }}>Sessions</p>

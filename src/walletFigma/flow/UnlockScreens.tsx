@@ -248,7 +248,6 @@ function Connected({ back }: { back: () => void; go: Go }) {
     try {
       const raw = await live.scanQr();
       const value = raw.trim();
-      setUri(value);
       if (value.startsWith('wc:')) await pair(value);
       else setNote('That QR is not a WalletConnect link.');
     } catch (e) {

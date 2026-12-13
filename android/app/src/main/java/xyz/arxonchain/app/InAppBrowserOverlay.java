@@ -51,6 +51,14 @@ final class InAppBrowserOverlay {
   private ProgressBar progress;
   private OnBackPressedCallback backCallback;
   private boolean open;
+  private boolean suspended;
+
+  void walletPrompt(boolean active) {
+    if (root == null || !open || suspended == active) return;
+    suspended = active;
+    root.setVisibility(active ? View.GONE : View.VISIBLE);
+    if (backCallback != null) backCallback.setEnabled(!active);
+  }
 
   InAppBrowserOverlay(MainActivity activity) {
     this.activity = activity;
@@ -78,11 +86,12 @@ final class InAppBrowserOverlay {
   }
 
   boolean isOpen() {
-    return open;
+    return open && !suspended;
   }
 
   void close() {
     boolean wasOpen = open;
+    suspended = false;
     open = false;
     if (backCallback != null) {
       backCallback.setEnabled(false);
@@ -191,7 +200,7 @@ final class InAppBrowserOverlay {
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
     String ua = settings.getUserAgentString();
     if (ua != null && !ua.contains("ArxonWallet")) {
-      settings.setUserAgentString(ua + " ArxonWallet/1.0");
+      settings.setUserAgentString(ua + " ArxonWallet/1.0 ArxonPair/1");
     }
     CookieManager cookies = CookieManager.getInstance();
     cookies.setAcceptCookie(true);
@@ -205,6 +214,18 @@ final class InAppBrowserOverlay {
           return false;
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+        if ("wc".equals(scheme)) {
+          String source = view.getUrl();
+          Uri page = source == null ? Uri.EMPTY : Uri.parse(source);
+          String link = uri.toString();
+          if (open && !suspended && request.isForMainFrame() && request.hasGesture()
+              && "https".equals(page.getScheme()) && "app.arxonchain.org".equals(page.getEncodedAuthority())
+              && link.length() <= 2048 && link.matches("wc:[a-fA-F0-9]{64}@2\\?[^\\s]+")) {
+            notifyJs("window.dispatchEvent(new CustomEvent('arxon:pair',{detail:"
+                + org.json.JSONObject.quote(link) + "}))");
+          }
+          return true;
+        }
         if ("http".equals(scheme) || "https".equals(scheme)) {
           return walletOrigin(uri.getHost());
         }

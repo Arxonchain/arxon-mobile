@@ -97,6 +97,37 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
   const connected = live?.app ? live.wcSessions.length : 0;
   const show = (which: Section) => section === 'all' || section === which;
   const app = !!live?.app;
+  const [scanning, setScanning] = useState(false);
+  const scanningRef = useRef(false);
+  async function scanWalletLink() {
+    if (!live?.app || scanningRef.current) return;
+    scanningRef.current = true;
+    setScanning(true);
+    setNotice(null);
+    try {
+      const link = (await live.scanQr()).trim();
+      if (!/^wc:[a-f0-9]{64}@2\?/i.test(link)) {
+        setNotice('Scan a WalletConnect QR from a dapp.');
+        return;
+      }
+      await live.pairWc(link);
+      setNotice('Review the connection request.');
+    } catch {
+      setNotice('Unable to pair. Check camera access or try a new code.');
+    } finally {
+      scanningRef.current = false;
+      setScanning(false);
+    }
+  }
+  const scanButton = app ? (
+    <button type="button" disabled={scanning} onClick={() => void scanWalletLink()}
+      aria-label="Scan WalletConnect QR" style={{ display: 'flex', alignItems: 'center', gap: 7,
+        background: '#11151c', border: '1px solid #30353d', borderRadius: 22, padding: '10px 14px',
+        fontSize: 13, color: '#c7deff' }}>
+      <img src="/wallet-figma/send/scan.svg" width={17} height={17} alt="" />
+      {scanning ? 'Scanning…' : 'Scan QR'}
+    </button>
+  ) : null;
   const headTop = app ? 72 : 44;
   const padX = app ? 20 : 18;
   const searchStyle = app ? { ...searchBox, ...frostField, margin: 0 } : searchBox;
@@ -224,7 +255,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
             {onBack ? <BackChip onBack={onBack} /> : null}
-            <p style={{ margin: 0, flex: 1, fontSize: onBack ? 22 : 26, fontWeight: 700 }}>Explore</p>
+            <p style={{ margin: 0, flex: 1, fontSize: onBack ? 22 : 26, fontWeight: 700 }}>Explore</p>{scanButton}
           </div>
           <form onSubmit={submit} style={searchStyle}>
             <FigmaImg src={art('apps.svg')} width={18} height={18} style={app ? frostIcon : undefined} />
@@ -274,7 +305,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
       <div style={{ position: 'absolute', left: 0, right: 0, top: headTop, padding: `8px ${padX}px 0`, boxSizing: 'border-box', background: '#050505', zIndex: 2, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
           {app && onBack ? <BackChip onBack={onBack} /> : null}
-          <p style={{ margin: 0, flex: 1, fontSize: app && onBack ? 22 : 26, fontWeight: 700 }}>Explore</p>
+          <p style={{ margin: 0, flex: 1, fontSize: app && onBack ? 22 : 26, fontWeight: 700 }}>Explore</p>{scanButton}
         </div>
         <form onSubmit={submit} style={searchStyle}>
           <FigmaImg src={art('apps.svg')} width={18} height={18} />
