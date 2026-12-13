@@ -31,10 +31,10 @@ export function relayUrls(rpcUrl: string): string[] {
   const urls: string[] = [];
   try {
     const host = new URL(base).hostname.toLowerCase();
-    if (host === 'rpc-test.arxonchain.xyz' || host === 'localhost' || host === '127.0.0.1') {
+    if (host === 'rpc-test.arxonchain.org' || host === 'rpc-test.arxonchain.xyz' || host === 'localhost' || host === '127.0.0.1') {
       urls.push(`${base}/relay`);
     }
-    if (host === 'rpc-test.arxonchain.xyz') {
+    if (host === 'rpc-test.arxonchain.org' || host === 'rpc-test.arxonchain.xyz') {
       urls.push(`${base}/relay-b`);
     }
   } catch {

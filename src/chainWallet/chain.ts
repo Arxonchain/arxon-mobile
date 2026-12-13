@@ -5,19 +5,19 @@ export const ARXON = defineChain({
   id: 7171,
   name: 'Arxon Testnet',
   nativeCurrency: { name: 'tARX', symbol: 'tARX', decimals: 18 },
-  rpcUrls: { default: { http: ['https://rpc-test.arxonchain.xyz'] } },
+  rpcUrls: { default: { http: ['https://rpc-test.arxonchain.org'] } },
 });
 
 export const ARXON_CAIP = 'eip155:7171';
 export const ARXON_CHAIN_ID_HEX = '0x1c03';
-export const DEFAULT_RPC = 'https://rpc-test.arxonchain.xyz';
-export const START_URL = 'https://rpc-test.arxonchain.xyz/start/';
-export const SCAN_URL = 'https://scan.arxonchain.xyz';
+export const DEFAULT_RPC = 'https://rpc-test.arxonchain.org';
+export const START_URL = 'https://faucet.arxonchain.org/';
+export const SCAN_URL = 'https://scan.arxonchain.org';
 
 /** Old arxon.io hosts are dead; keep saved RPCs on the live domain. */
 export function liveRpcUrl(url: string | null | undefined) {
   const next = (url || '').trim();
-  if (!next) return DEFAULT_RPC;
+  if (!next || /^https:\/\/rpc-test\.arxonchain\.xyz\/?$/i.test(next)) return DEFAULT_RPC;
   if (/trycloudflare\.com/i.test(next) || /\barxon\.io\b/i.test(next)) return DEFAULT_RPC;
   return next;
 }
