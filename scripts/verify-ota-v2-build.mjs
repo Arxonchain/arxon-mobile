@@ -1,5 +1,5 @@
 /**
- * Fail the OTA/CI build if dist is missing V2 + games markers.
+ * Fail the OTA/CI build if dist is missing V2 wallet markers.
  * Guards against accidental classic (mining-only) deploys to pages.dev.
  */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -24,11 +24,12 @@ const files = readdirSync(assetsDir).filter((f) => f.endsWith('.js'));
 const blob = files.map((f) => readFileSync(join(assetsDir, f), 'utf8')).join('\n');
 
 const checks = [
-  { name: '/games route', ok: blob.includes('/games') || blob.includes('"games"') || /path:"games"/.test(blob) },
-  { name: 'Word Forge route', ok: blob.includes('/word-forge') },
-  { name: 'Dice hub', ok: blob.includes('DiceHub') || blob.includes('/arena/dice') },
-  { name: 'Arena V2', ok: blob.includes('ArenaV2') },
-  { name: 'Gaming hub or WordForge page chunk', ok: /GamingHub|WordForgePage/.test(blob) },
+  { name: 'Wallet', ok: blob.includes('/balances') },
+  { name: 'WalletConnect', ok: blob.includes('/connect') },
+  { name: 'Mining', ok: blob.includes('/mine') },
+  { name: 'Arena', ok: blob.includes('/arena') },
+  { name: 'Wallet QR scanner', ok: blob.includes('Scan WalletConnect QR') },
+  { name: 'No retired game chunks', ok: !files.some(f => /WordForge|GamingHubPage|ForgeStatsPage/.test(f)) },
 ];
 
 const MINING_PROJECT_REF = 'oztccmrhiawleucdluwb';
@@ -48,23 +49,22 @@ const dbChecks = [
 const failed = checks.filter((c) => !c.ok);
 const dbFailed = dbChecks.filter((c) => !c.ok);
 if (failed.length || dbFailed.length) {
-  console.error('[verify-ota-v2] FAIL — dist does not look like full V2+games OTA:');
+  console.error('[verify-ota-v2] FAIL — dist does not look like full V2 wallet OTA:');
   for (const f of failed) console.error(`  - missing: ${f.name}`);
   for (const f of dbFailed) console.error(`  - DB isolation: ${f.name}`);
-  console.error('Build with: VITE_ARXON_UI_V2=true VITE_WORD_FORGE_ENABLED=true && vite build --mode word-forge');
+  console.error('Build with: VITE_ARXON_UI_V2=true npm run build');
   process.exit(1);
 }
 
-if (version.uiV2 !== true || version.wordForge !== true || version.mode !== 'v2-games') {
-  console.error('[verify-ota-v2] FAIL — web-bundle-version.json flags not V2+games:', version);
+if (version.uiV2 !== true || version.mode !== 'v2-wallet') {
+  console.error('[verify-ota-v2] FAIL — web-bundle-version.json flags not V2 wallet:', version);
   process.exit(1);
 }
 
-console.log('[verify-ota-v2] OK — full V2+games markers present', {
+console.log('[verify-ota-v2] OK — full V2 wallet markers present', {
   version: version.version,
   builtAt: version.builtAt,
   uiV2: version.uiV2,
-  wordForge: version.wordForge,
   mode: version.mode,
   jsFiles: files.length,
 });

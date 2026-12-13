@@ -1,18 +1,17 @@
 # OTA V2 lock (never classic)
 
 Capacitor Play builds load UI from **https://arxon-mobile.pages.dev**.
-That host must **always** serve full **V2 UI + games** (same as store AAB).
+That host must **always** serve full **V2 wallet and mining UI** (same as store AAB).
 
 ## Required artifact
 
 | Flag / mode | Value |
 |-------------|--------|
 | `VITE_ARXON_UI_V2` | `true` |
-| `VITE_WORD_FORGE_ENABLED` | `true` |
-| Vite mode | `word-forge` |
-| Stamp | `web-bundle-version.json` → `uiV2: true`, `wordForge: true`, `mode: "v2-games"` |
+| Vite mode | `production` |
+| Stamp | `web-bundle-version.json` → `uiV2: true`, `mode: "v2-wallet"` |
 
-Build: `npm run build` (or `build:internal`) — both are locked to word-forge and run `verify:ota-v2`.
+Build: `npm run build` (or `build:internal`) — both are locked to production and run `verify:ota-v2`.
 
 ## Single production pipeline
 
@@ -29,7 +28,7 @@ Workers & Pages → **arxon-mobile** → Settings:
 
 1. **Builds** → turn off automatic production deployments from Git (or disconnect Git).
 2. If Git builds must stay: Build command = `npm ci && npm run build && npm run verify:ota-v2`, output `dist`.
-3. Production env vars: `VITE_ARXON_UI_V2=true`, `VITE_WORD_FORGE_ENABLED=true`.
+3. Production env vars: `VITE_ARXON_UI_V2=true`.
 
 ## CI guards
 
@@ -45,3 +44,10 @@ npm run verify:ota-v2:live
 ```
 
 After a successful deploy: force-close and reopen the Play app.
+
+## Private Android wallet
+
+Run `npm ci`, then `npm run cap:sync:wallet` with the mining app environment in .env.local.
+The latter command builds the wallet and syncs bundled files to Android without publishing.
+It stops if Capacitor still points at a remote WebView URL. Run `gradlew.bat assembleDebug`
+inside android in the private build directory. Use a separate checkout for store builds.

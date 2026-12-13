@@ -50,7 +50,7 @@ export function initSentry(): boolean {
 
   Sentry.setTag('platform', Capacitor.getPlatform());
   Sentry.setTag('native_app', Capacitor.isNativePlatform() ? 'yes' : 'no');
-  Sentry.setTag('ota_mode', import.meta.env.VITE_ARXON_UI_V2 === 'true' ? 'v2-games' : 'classic');
+  Sentry.setTag('ota_mode', import.meta.env.VITE_ARXON_UI_V2 === 'true' ? 'v2-wallet' : 'classic');
 
   if (import.meta.env.DEV) {
     console.info('[sentry] enabled (development). Test: __sentryTestError()');

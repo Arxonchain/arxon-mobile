@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, Sparkles, Swords, Target } from 'lucide-react';
-import bannerTasks from '@/assets/word-forge/ui/banner-tasks-clean.png';
-import bannerArena from '@/assets/word-forge/ui/banner-arena-clean.png';
+import bannerTasks from '@/assets/dashboard/banner-tasks-clean.png';
+import bannerArena from '@/assets/dashboard/banner-arena-clean.png';
 import { neon } from '@/features/arxon-v2/design/neonTokens';
 
 interface Slide {

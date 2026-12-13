@@ -3,7 +3,7 @@ import { Wrench } from 'lucide-react';
 import AppFailureScreen from '@/components/system/AppFailureScreen';
 import { GAMES_MAINTENANCE_MESSAGE } from '@/lib/gamesMaintenance';
 
-/** Full-screen maintenance gate for Dice + Word Forge routes. */
+/** Full-screen maintenance gate for Dice routes. */
 export default function GamesMaintenanceScreen() {
   const navigate = useNavigate();
 

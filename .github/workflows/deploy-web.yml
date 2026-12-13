@@ -1,6 +1,6 @@
 name: Deploy Web (Cloudflare Pages OTA)
 
-# OTA ALWAYS = full V2 UI + games (same as store AAB / build:internal).
+# OTA ALWAYS = full V2 wallet and mining UI (same as store AAB / build:internal).
 # Never deploy classic mining-only to arxon-mobile.pages.dev unless explicitly requested.
 # Single production pipeline: this workflow. Git-connected CF builds are disabled/hardened.
 on:
@@ -76,11 +76,10 @@ jobs:
             echo "CLOUDFLARE_ACCOUNT_ID=$ACCOUNT_ID"
           } >> "$GITHUB_ENV"
 
-      # Match store AAB/APK/iOS: V2 UI + Word Forge on for Capacitor OTA (pages.dev).
+      # Match store AAB/APK/iOS: V2 UI + wallet for Capacitor OTA (pages.dev).
       # Keep write-web-bundle-version so Play WebViews pick up new deploys without a store upload.
-      - name: Install and build (full V2 + games)
+      - name: Install and build (full V2 wallet)
         env:
-          VITE_WORD_FORGE_ENABLED: 'true'
           VITE_ARXON_UI_V2: 'true'
           VITE_GAMES_MAINTENANCE: 'false'
           VITE_APP_MAINTENANCE: 'false'
@@ -127,7 +126,7 @@ jobs:
           command: pages deploy dist --project-name=arxon-mobile --branch=main --commit-dirty=true
           quiet: false
 
-      - name: Verify live OTA is still full V2 + games
+      - name: Verify live OTA is still full V2 wallet
         run: |
           set -euo pipefail
           # CDN may lag a few seconds after upload.
@@ -138,6 +137,6 @@ jobs:
             echo "Live verify attempt $i failed; waiting..."
             sleep 10
           done
-          echo "::error::Live https://arxon-mobile.pages.dev is not full V2+games after deploy."
+          echo "::error::Live https://arxon-mobile.pages.dev is not full V2 wallet after deploy."
           echo "::error::Likely a competing Cloudflare Git deploy overwrote the bundle — disable production builds in CF Pages Settings."
           exit 1

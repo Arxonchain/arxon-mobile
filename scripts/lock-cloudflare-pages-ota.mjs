@@ -4,7 +4,7 @@
  *
  * Uses CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID.
  * - Disables automatic production (and preview) deployments from Git
- * - Forces production build command / env to V2+games if Git builds remain
+ * - Forces production build command / env to V2 wallet if Git builds remain
  */
 const PROJECT = process.env.CF_PAGES_PROJECT || 'arxon-mobile';
 const ACCOUNT = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
@@ -53,7 +53,7 @@ console.log('[lock-cf-pages] current', {
 const patch = {
   build_config: {
     ...buildConfig,
-    // If a Git build ever runs, it must be V2+games + verify (never classic).
+    // If a Git build ever runs, it must be V2 wallet + verify (never classic).
     build_command: 'npm ci && npm run build && npm run verify:ota-v2',
     command: 'npm ci && npm run build && npm run verify:ota-v2',
     destination_dir: buildConfig.destination_dir || buildConfig.build_output_dir || 'dist',
@@ -66,7 +66,6 @@ const patch = {
       env_vars: {
         ...(((project.deployment_configs || {}).production || {}).env_vars || {}),
         VITE_ARXON_UI_V2: { type: 'plain_text', value: 'true' },
-        VITE_WORD_FORGE_ENABLED: { type: 'plain_text', value: 'true' },
       },
     },
   },

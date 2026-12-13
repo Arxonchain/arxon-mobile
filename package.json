@@ -5,10 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/write-web-bundle-version.mjs && vite build --mode word-forge && npm run verify:ota-v2",
+    "build": "node scripts/write-web-bundle-version.mjs && vite build --mode production && npm run verify:ota-v2",
     "build:dev": "vite build --mode development",
-    "build:word-forge": "node scripts/write-web-bundle-version.mjs && vite build --mode word-forge && npm run verify:ota-v2",
-    "build:internal": "node scripts/write-web-bundle-version.mjs && vite build --mode word-forge && npm run verify:ota-v2",
+    "build:internal": "node scripts/write-web-bundle-version.mjs && vite build --mode production && npm run verify:ota-v2",
     "verify:ota-v2": "node scripts/verify-ota-v2-build.mjs",
     "verify:ota-v2:live": "node scripts/verify-live-ota-v2.mjs",
     "probe:arena-edges": "node scripts/probe-arena-edges.mjs",
@@ -24,9 +23,7 @@
     "loadtest:arena:node": "node scripts/loadtest-arena-rpcs.mjs",
     "verify:arena-notifs": "node scripts/verify-arena-notifs.mjs",
     "lock:cf-pages-ota": "node scripts/lock-cloudflare-pages-ota.mjs",
-    "dev:word-forge": "vite --mode word-forge",
-    "dev:app-preview": "vite --mode word-forge --open /ui-preview",
-    "cap:sync:word-forge": "npm run build:word-forge && npx cap sync android",
+    "dev:app-preview": "vite --mode production --open /ui-preview",
     "cap:sync": "npx cap sync android",
     "lint": "eslint .",
     "test": "vitest run",
@@ -35,7 +32,9 @@
     "maestro:walk": "node scripts/maestro-cdp.mjs walk",
     "phone:live": "powershell -ExecutionPolicy Bypass -File scripts/phone-live.ps1 serve",
     "phone:live:install": "powershell -ExecutionPolicy Bypass -File scripts/phone-live.ps1 install",
-    "phone:live:reverse": "powershell -ExecutionPolicy Bypass -File scripts/phone-live.ps1 reverse"
+    "phone:live:reverse": "powershell -ExecutionPolicy Bypass -File scripts/phone-live.ps1 reverse",
+    "build:wallet": "npm run build",
+    "cap:sync:wallet": "npm run build:wallet && node scripts/sync-wallet.mjs"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.1",
@@ -138,14 +137,11 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^15.15.0",
-    "jimp": "^1.6.1",
     "postcss": "^8.5.6",
-    "sharp": "^0.35.3",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
     "vite": "^5.4.19",
-    "vitest": "^3.2.7",
-    "word-list": "^4.1.0"
+    "vitest": "^3.2.7"
   }
 }

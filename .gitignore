@@ -28,7 +28,6 @@ dist-ssr
 .env.*
 !.env.example
 !.env.production
-!.env.word-forge
 
 # Local ops dumps / probes (may contain tokens)
 .deploy/

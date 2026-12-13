@@ -1,9 +1,8 @@
 {
-  "version": "7e2fc53",
-  "builtAt": "2026-11-14T20:29:16.597Z",
+  "version": "da5d490",
+  "builtAt": "2026-12-13T15:54:05.694Z",
   "uiV2": true,
-  "wordForge": true,
-  "mode": "v2-games",
+  "mode": "v2-wallet",
   "gamesMaintenance": false,
   "appMaintenance": false
 }

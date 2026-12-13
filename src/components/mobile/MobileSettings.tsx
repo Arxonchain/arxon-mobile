@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { goBack } from '@/lib/navBack';
 import { motion } from 'framer-motion';
 import {
-  ChevronLeft, Bell, Shield, ShieldCheck, Zap, Gift, Trophy, AlertCircle, Swords, Flame,
+  ChevronLeft, Bell, Shield, ShieldCheck, Zap, Gift, Trophy, AlertCircle, Swords,
   Eye, EyeOff, Loader2,
 } from 'lucide-react';
 import VerificationCenter from '@/components/verification/VerificationCenter';
@@ -26,7 +26,6 @@ const NOTIF_OPTIONS: {
   { key: 'arenaLive',          icon: Swords,      title: 'Arena Live',         description: 'New prediction battles go live' },
   { key: 'arenaResults',       icon: Trophy,      title: 'Arena Results',      description: 'Win or loss on battles you joined' },
   { key: 'rewardUpdates',      icon: Gift,        title: 'Reward Updates',     description: 'Significant ARX-P rewards earned' },
-  { key: 'wordForgeDaily',     icon: Flame,       title: 'Word Forge Daily',   description: 'Daily challenge and streak reminders' },
   { key: 'adminAnnouncements', icon: AlertCircle, title: 'Announcements',      description: 'Updates from the Arxon team' },
 ];
 

@@ -1,6 +1,6 @@
 /**
  * Post-deploy / CI check against the live Capacitor OTA host.
- * Fails if pages.dev is down, classic, or missing V2+games markers.
+ * Fails if pages.dev is down, classic, or missing V2 wallet markers.
  */
 const ORIGIN = process.env.OTA_ORIGIN || 'https://arxon-mobile.pages.dev';
 
@@ -27,7 +27,7 @@ try {
   throw new Error('web-bundle-version.json is not valid JSON');
 }
 
-if (version.uiV2 !== true || version.wordForge !== true || version.mode !== 'v2-games') {
+if (version.uiV2 !== true || version.mode !== 'v2-wallet') {
   console.error('[verify-live-ota-v2] FAIL — classic or incomplete stamp:', version);
   process.exit(1);
 }
@@ -61,10 +61,10 @@ for (const rel of importPaths.slice(0, 8)) {
 }
 const blob = chunks.join('\n');
 
-mustInclude(blob, '/games', ['/games']);
-mustInclude(blob, 'GamingHub or WordForge', [/GamingHub/, /WordForgePage/, '/word-forge']);
-mustInclude(blob, 'Dice', ['DiceHub', '/arena/dice']);
-mustInclude(blob, 'ArenaV2', ['ArenaV2']);
+mustInclude(blob, 'Wallet', ['/balances']);
+mustInclude(blob, 'WalletConnect', ['/connect']);
+mustInclude(blob, 'Mining', ['/mine']);
+mustInclude(blob, 'Arena', ['/arena']);
 mustInclude(blob, 'Mining App Supabase project', ['oztccmrhiawleucdluwb']);
 if (blob.includes('knfpmzjghbjnlnarsivs')) {
   throw new Error('live bundle contains forbidden website Supabase project ref');
@@ -75,7 +75,6 @@ console.log('[verify-live-ota-v2] OK', {
   version: version.version,
   builtAt: version.builtAt,
   uiV2: version.uiV2,
-  wordForge: version.wordForge,
   mode: version.mode,
   index: scriptMatch[1],
 });

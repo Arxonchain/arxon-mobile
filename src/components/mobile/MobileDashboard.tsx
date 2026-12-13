@@ -15,7 +15,6 @@ import arxonLogo from '@/assets/arxon-icon.svg';
 import arxonLogoDark from '@/assets/arxon-icon-dark.svg';
 import { COMMUNITY_LINKS, DISCORD_ICON_PATH } from '@/lib/communityLinks';
 import { getArenaPoolStats } from '@/lib/arenaPoolStats';
-import { WORD_FORGE_ENABLED } from '@/lib/wordForgeFeature';
 
 function relTime(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);

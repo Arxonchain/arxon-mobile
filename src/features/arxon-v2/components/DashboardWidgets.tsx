@@ -4,7 +4,7 @@ import {
   Target, Trophy, Users, Send, Pickaxe, Swords, Gift, CheckCircle2,
   Sparkles, RotateCcw, Gamepad2, Activity, Dices,
 } from 'lucide-react';
-import leaderboardKing from '@/assets/word-forge/ui/leaderboard-king.png';
+import leaderboardKing from '@/assets/dashboard/leaderboard-king.png';
 import { getArenaPoolStats } from '@/lib/arenaPoolStats';
 import { neon } from '../design/neonTokens';
 import { sheetGlass } from '@/walletFigma/flow/LiveScroll';
