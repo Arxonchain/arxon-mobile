@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir, homedir } from 'node:os'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 const revision = '48e9e100b24cee80590882e9a5b6f92a6b2e6e8e'
 const target = 'aarch64-linux-android'
@@ -87,7 +87,9 @@ crate-type = ["staticlib"]
   const dest = fileURLToPath(new URL('../../android/app/src/debug/jniLibs/arm64-v8a/',import.meta.url))
   mkdirSync(dest,{recursive:true})
   copyFileSync(join(dir,name),join(dest,name))
-  console.log('Native ARM64 debug library ready')
+  const digest = createHash('sha256').update(readFileSync(join(dest,name))).digest('hex')
+  console.log('Native ARM64 debug library ready, Rayon workers:',env.ARXON_ANDROID_WORKERS)
+  console.log('Library SHA256:',digest)
 }
 
 function build(dir) {
@@ -131,6 +133,11 @@ function build(dir) {
 
 try {
   if (!['--check','--host','--android','--compare','--library'].includes(mode)) throw Error('Expected --check, --host, --android, --compare or --library')
+  if (mode === '--library') {
+    const workers = process.argv[3] ?? '2'
+    if (process.argv.length > 4 || !['2','3'].includes(workers)) throw Error('Expected --library 2 or --library 3')
+    env.ARXON_ANDROID_WORKERS = workers
+  }
   check()
   if (mode !== '--check') {
     const dir = mkdtempSync(join(tmpdir(),'arx-'))

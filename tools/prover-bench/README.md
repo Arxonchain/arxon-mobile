@@ -18,6 +18,8 @@ Only bundled https://localhost top-level frames receive the native service. Publ
 
 ## Compare worker counts
 
-Run `node tools/prover-bench/run.mjs --compare` with a cool phone. It compiles the synthetic example once and runs four fresh processes with 2, 3, 3 and 2 Rayon workers, pausing 15 seconds between runs. This balances ordering effects but cannot eliminate thermal throttling. Compare all timings and process peak memory, not just the fastest sample. The benchmark does not change the wallet's two-worker library. VmHWM is for each synthetic process, not total wallet memory.
+Run `node tools/prover-bench/run.mjs --compare` with a cool phone. It compiles the synthetic example once and runs four fresh processes with 2, 3, 3 and 2 Rayon workers, pausing 15 seconds between runs. This balances ordering effects but cannot eliminate thermal throttling. Compare all timings and process peak memory, not just the fastest sample. The benchmark does not change the wallet's installed library. VmHWM is for each synthetic process, not total wallet memory.
 
 The bundled debug app starts deterministic public setup when its native bridge loads. Native ready measures the setup computation. Wallet setup wait measures remaining queue and execution time on the first WebView warm request. Neither measures total time to unlock. The existing arxon-tx warm_wait_ms measures additional preparation wait at payment time.
+
+For the three-worker debug trial run `node tools/prover-bench/run.mjs --library 3`. Bare `--library` or `--library 2` builds the original two-worker configuration. Each build replaces the same local generated library. Save the previous APK separately for rollback. A branch checkout alone does not replace the ignored library. Run assembleDebug again after changing it. The option sets the Rayon pool size only, not the total thread count.

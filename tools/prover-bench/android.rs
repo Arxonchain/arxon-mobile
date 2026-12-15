@@ -7,7 +7,10 @@ fn process(method: i32, body: &str) -> Option<String> {
     static POOL: OnceLock<bool> = OnceLock::new();
     if !*POOL.get_or_init(|| {
         rayon::ThreadPoolBuilder::new()
-            .num_threads(2)
+            .num_threads(match option_env!("ARXON_ANDROID_WORKERS") {
+                Some("3") => 3,
+                _ => 2,
+            })
             .stack_size(8 << 20)
             .build_global()
             .is_ok()
