@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { stage, verify } from './run.mjs'
+
+const base = fileURLToPath(new URL('../../android/app/',import.meta.url))
+for (const slot of ['A','B']) {
+  const dir = mkdtempSync(join(tmpdir(),'lab-fixture-'))
+  const id = 'xyz.arxonchain.app.recovery'+slot.toLowerCase()
+  const path = p => join(dir,'app',p)
+  const write = (p,text) => {mkdirSync(dirname(path(p)),{recursive:true});writeFileSync(path(p),text)}
+  const read = p => readFileSync(path(p),'utf8')
+  const assets = 'src/main/assets/'
+  try {
+    for (const p of ['build.gradle','src/main/AndroidManifest.xml','src/debug/AndroidManifest.xml',
+      'src/main/res/values/strings.xml','src/main/java/xyz/arxonchain/app/MainActivity.java'])
+      write(p,readFileSync(join(base,p)))
+    write('capacitor.build.gradle',"implementation project(':capacitor-push-notifications')\n")
+    write('src/debug/jniLibs/arm64-v8a/libarxon_prover.so','fixture')
+    write(assets+'capacitor.config.json',JSON.stringify({appId:'xyz.arxonchain.app',server:{hostname:'localhost',androidScheme:'https'}}))
+    write(assets+'capacitor.plugins.json','[{"pkg":"@capacitor/push-notifications"},{"pkg":"@capacitor/app"}]')
+    write(assets+'public/index.html','<head></head>')
+    stage(dir,slot)
+    const config = JSON.parse(read(assets+'capacitor.config.json'))
+    assert.equal(config.appId,id)
+    assert.equal(config.plugins.CapacitorUpdater.autoUpdate,false)
+    assert.equal(config.server.url,undefined)
+    assert.equal(JSON.parse(read(assets+'capacitor.plugins.json')).length,1)
+    assert.ok(read('build.gradle').includes('applicationId "'+id+'"'))
+    assert.ok(read('build.gradle').includes('namespace = "xyz.arxonchain.app"'))
+    assert.ok(read(assets+'public/index.html').includes('LAB '+slot))
+    assert.ok(read('src/main/res/values/strings.xml').includes('Arxon Lab '+slot))
+    const manifest = read('src/main/AndroidManifest.xml')
+    assert.ok(manifest.includes('android:allowBackup="false"'))
+    assert.ok(manifest.includes('android.intent.category.LAUNCHER'))
+    assert.ok(!manifest.includes('android.intent.action.VIEW'))
+    const badge = "package: name='"+id+"'\napplication-label:'Arxon Lab "+slot+"'"
+    const tree = 'A: android:allowBackup(0x01010280)=(type 0x12)0x0\nA: android:authorities="'+id+'.fileprovider"'
+    const files = 'lib/arm64-v8a/libarxon_prover.so\r\nassets/public/index.html\r\nassets/capacitor.config.json\r\n'
+    verify(slot,badge,tree,files)
+    assert.throws(()=>verify(slot,badge.replace(id,'xyz.arxonchain.app'),tree,files),/package/)
+    assert.throws(()=>verify(slot,badge,tree.replace('0x0\n','0xffffffff\n'),files),/Backup/)
+    assert.throws(()=>verify(slot,badge,tree+'\nE: intent-filter\nA: android:name="android.intent.action.VIEW"',files),/link/)
+    assert.throws(()=>verify(slot,badge,tree.replace(id,'xyz.arxonchain.app'),files),/provider/)
+    assert.throws(()=>verify(slot,badge,tree,''),/Missing/)
+  } finally {rmSync(dir,{recursive:true,force:true})}
+}
+console.log('Passed both lab staging and APK validation fixture tests')
