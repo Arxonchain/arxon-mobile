@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
@@ -98,35 +99,62 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
   const show = (which: Section) => section === 'all' || section === which;
   const app = !!live?.app;
   const [scanning, setScanning] = useState(false);
-  const scanningRef = useRef(false);
+  const camera = useRef<AbortController | null>(null);
+  const [pairing, setPairing] = useState('');
+  useEffect(() => () => camera.current?.abort(), []);
+  useEffect(() => { if (live?.wcKind) { setPairing(''); setNotice(null); } }, [live?.wcKind]);
+
   async function scanWalletLink() {
-    if (!live?.app || scanningRef.current) return;
-    scanningRef.current = true;
+    if (!live?.app || camera.current) return;
+    const controller = new AbortController();
+    camera.current = controller;
+    setPairing('');
     setScanning(true);
     setNotice(null);
+    let read = false;
+    let timer = 0;
     try {
-      const link = (await live.scanQr()).trim();
+      const { scanConnection } = await import('./scanConnection');
+      const link = await scanConnection(controller.signal);
+      if (!link || controller.signal.aborted) return;
       if (!/^wc:[a-f0-9]{64}@2\?/i.test(link)) {
         setNotice('Scan a WalletConnect QR from a dapp.');
         return;
       }
+      read = true;
+      const expiry = Number(new URLSearchParams(link.split('?')[1]).get('expiryTimestamp'));
+      if (expiry && expiry <= Date.now() / 1000) {
+        setNotice('This code expired. Generate a new QR code.');
+        return;
+      }
+      setPairing('QR read. Connecting to WalletConnect…');
+      timer = window.setTimeout(() => setPairing(v => v ? 'Still waiting for WalletConnect. Check your network.' : ''), 15000);
       await live.pairWc(link);
-      setNotice('Review the connection request.');
-    } catch {
-      setNotice('Unable to pair. Check camera access or try a new code.');
+      setPairing(v => v ? 'QR read. Waiting for the dapp request.' : '');
+      setNotice('QR read. Waiting for the dapp request.');
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '';
+      setPairing('');
+      setNotice(!read ? (message === 'permission' ? 'Allow camera access for Arxon Wallet.' : 'Camera could not start. Try again.')
+        : /expired|already paired|already exists/i.test(message) ? 'This code expired or was used. Generate a new one.'
+        : /not ready|not initialized/i.test(message) ? 'WalletConnect is not ready. Reopen the wallet and try again.'
+        : /timeout|timed out|socket|relay|network/i.test(message) ? 'QR read. WalletConnect network error. Try another network.'
+        : 'QR read. Pairing failed. Generate a fresh WalletConnect code.');
     } finally {
-      scanningRef.current = false;
+      window.clearTimeout(timer);
+      camera.current = null;
       setScanning(false);
     }
   }
-  const scanButton = app ? (
+  const scanButton = app ? (<>
+    {pairing && !live?.wcKind && createPortal(<div role="status" style={{position:"fixed", inset:0, zIndex:2147483647, display:"grid", placeItems:"center", background:"#000a"}}><div style={{background:"#10141c",color:"white",borderRadius:24,padding:24,width:"85%"}}>{pairing}<button type="button" style={{display:"block",marginTop:20,color:"#abcaff"}} onClick={() => setPairing("")}>Hide</button></div></div>, document.body)}
     <button type="button" disabled={scanning} onClick={() => void scanWalletLink()}
       aria-label="Scan WalletConnect QR" style={{ display: 'flex', alignItems: 'center', gap: 7,
         background: '#11151c', border: '1px solid #30353d', borderRadius: 22, padding: '10px 14px',
         fontSize: 13, color: '#c7deff' }}>
       <img src="/wallet-figma/send/scan.svg" width={17} height={17} alt="" />
-      {scanning ? 'Scanning…' : 'Scan QR'}
-    </button>
+      {scanning ? (pairing ? 'Connecting…' : 'Busy…') : 'Scan QR'}
+    </button></>
   ) : null;
   const headTop = app ? 72 : 44;
   const padX = app ? 20 : 18;
