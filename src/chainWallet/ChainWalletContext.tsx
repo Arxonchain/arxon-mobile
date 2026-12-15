@@ -241,6 +241,11 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       setNotesStatus(null);
       setNotesError(e instanceof Error ? e.message : 'Could not read the note tree');
     }
+    const recovery = import.meta.env.VITE_ARXON_RECOVERY_TXS;
+    if (recovery && shieldedPk && address) {
+      const { checkDeposits } = await import('./checkDeposits');
+      await checkDeposits(recovery, address, shieldedPk, rpcUrl);
+    }
     const leaves = await loadLeaves();
     setNotes(notesOnChain(await loadNotes(), leaves));
     if (!shieldedPk) return;
@@ -254,7 +259,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         setNotesStatus(null);
       });
-  }, [rpcUrl, shieldedPk]);
+  }, [rpcUrl, shieldedPk, address]);
 
   const ensureKeys = useCallback(async () => {
     const saved = await readShieldedSk();
