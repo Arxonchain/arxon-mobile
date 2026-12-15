@@ -1,73 +1,91 @@
-import { decodeFunctionData, formatEther, type Hex } from 'viem';
-import { DEFAULT_RPC, PRECOMPILE, publicClient, fetchNoteLeaves } from './chain';
-import { SUBMIT_ABI } from './submit801';
+import { formatEther, type Hex } from 'viem';
+import { DEFAULT_RPC, publicClient, fetchNoteLeaves } from './chain';
 import { decryptNote, toHex } from './noteCipher';
 import { loadNotes, saveNotes, saveLeaves, type StoredNote } from './notes';
-import { currentPassword, sessionStore } from './session';
-import { loadActivity } from './activity';
+import { currentPassword, readShieldedSk, sessionStore } from './session';
+import { field, digest } from './vaultHash';
+import { outputs } from './vaultOutputs';
 
-// Private recovery builds only. Only public, explicitly specified transaction hashes.
 const checked = new Set<string>();
-export async function checkDeposits(hashes: string, address: string, pk: string, rpc: string) {
-  const pass = currentPassword();
-  const index = sessionStore.accountIndex();
-  if (!pass || rpc !== DEFAULT_RPC || checked.has(address)) return;
-  const ids = [...new Set(hashes.trim().toLowerCase().split(','))];
-  if (!ids.length || ids.length > 4 || ids.some(h => !/^0x[a-f0-9]{64}$/.test(h))) return;
-  const active = () => pass === currentPassword() && index === sessionStore.accountIndex();
+// Twox128(NullifierRegistry) followed by Twox128(storage item).
+const prefix = '0x54f07c022b388cd2d1fc2a50438d440d';
+const spent = prefix+'85339c907952920c9c82b8f62ea3c236';
+const count = prefix+'e8f870fe9db213273774c6fc5efc7355';
+async function query(method:string,params:unknown[]) {
+  const res=await fetch(DEFAULT_RPC+'/',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(45000)});
+  const data=await res.json();
+  if (!res.ok || data.error || data.result==null) throw Error();
+  return data.result;
+}
+
+// Fetch the entire public registry. Never send individual wallet nullifiers to RPC.
+async function registry() {
+  const head=await query('chain_getBlockHash',[]);
+  if (!/^0x[a-f0-9]{64}$/.test(head)) throw Error();
+  const [keys,n]=await Promise.all([query('state_getKeysPaged',[spent,500,null,head]),query('state_getStorage',[count,head])]);
+  if (!Array.isArray(keys)||!/^0x[a-f0-9]{16}$/.test(n)||keys.length<29 ||
+      keys.length!==Number(BigInt('0x'+n.slice(2).match(/../g).reverse().join('')))) throw Error();
+  const set=new Set(keys.map((k:string)=>{
+    if (!k.startsWith(spent)||!/^0x[a-f0-9]{160}$/.test(k)) throw Error();
+    return field(k.slice(-64));
+  }));
+  if (set.size!==keys.length) throw Error();
+  return set;
+}
+
+export function inspectVault(sk:string,pk:string,leaves:Hex[],used:Set<bigint>,journal:StoredNote[]) {
+  const secret=field(sk), owner=field(pk);
+  if (!secret || digest(1n,secret)!==owner) throw Error();
+  const nk=digest(2n,secret);
+  const found:StoredNote[]=[];
+  let spentMatches=0, existing=0;
+  for (const [leafIndex,[cm,cv,cipher]] of outputs.entries()) {
+    if (leaves[leafIndex]?.toLowerCase()!==cm) throw Error();
+    const old=journal.find(n=>n.cm.toLowerCase()===cm);
+    const plain=decryptNote(cipher,pk);
+    if (!plain && (!old || field(old.pk)!==owner)) continue;
+    const rho=plain ? toHex(plain.rho) : old!.rho;
+    const amount=plain ? plain.amount : BigInt(old!.amountWei)/1000000000n;
+    if (digest(3n,owner,amount,field(rho))!==field(cm) ||
+        (plain && digest(9n,amount,field(toHex(plain.blinding)))!==field(cv))) throw Error();
+    if (used.has(digest(4n,nk,field(cm))) || old?.spent) { spentMatches++; continue; }
+    if (old) { existing++; continue; }
+    if (amount>0n) found.push({cm,cv,pk:toHex(plain!.pk),rho,amountWei:(amount*1000000000n).toString(),leafIndex,spent:false});
+  }
+  return {found,spentMatches,existing};
+}
+
+export async function checkDeposits(mode:string,address:string,pk:string,rpc:string) {
+  const pass=currentPassword(), index=sessionStore.accountIndex();
+  if (!pass || checked.has(address) || mode!=='scan7171') return;
   checked.add(address);
+  const active=()=>pass===currentPassword() && index===sessionStore.accountIndex();
   try {
-    const client = publicClient(rpc);
-    if (await client.getChainId() !== 7171) throw Error();
-    const leaves = await fetchNoteLeaves(rpc);
-    if (!leaves?.length) throw Error();
-    const rows: StoredNote[] = [];
-    let earliest = Number.MAX_SAFE_INTEGER;
-    for (const id of ids) {
-      const hash = id as Hex;
-      const [tx, receipt] = await Promise.all([client.getTransaction({hash}), client.getTransactionReceipt({hash})]);
-      if (!active()) return;
-      if (tx.from.toLowerCase() !== address.toLowerCase()) {
-        window.alert('Select the testnet account that made both deposits and reopen the wallet.');
-        return;
-      }
-      if (receipt.status !== 'success' || receipt.transactionHash.toLowerCase() !== id ||
-          tx.hash.toLowerCase() !== id || tx.to?.toLowerCase() !== PRECOMPILE.submit ||
-          tx.blockHash !== receipt.blockHash) throw Error();
-      const block = await client.getBlock({blockNumber: receipt.blockNumber});
-      if (block.hash !== receipt.blockHash) throw Error();
-      earliest = Math.min(earliest, Number(block.timestamp) * 1000);
-      const data = decodeFunctionData({abi: SUBMIT_ABI, data: tx.input});
-      if (data.functionName !== 'shield' || data.args[0].length !== 1) throw Error();
-      const output = data.args[0][0];
-      const leafIndex = leaves.findIndex(cm => cm.toLowerCase() === output.cm.toLowerCase());
-      if (leafIndex < 0) throw Error();
-      const plain = decryptNote(output.encryptedNote, pk);
-      if (!plain) {
-        if (active()) window.alert('The deposit could not be opened with this vault key. Keep this installation and all existing backups.');
-        return;
-      }
-      if (plain.amount * 1000000000n !== tx.value || tx.value <= 0n) throw Error();
-      rows.push({ cm: output.cm, cv: output.cv, pk: toHex(plain.pk), rho: toHex(plain.rho),
-        amountWei: tx.value.toString(), leafIndex, spent: false });
-    }
-    const journal = await loadNotes();
-    const history = await loadActivity();
+    if (rpc.replace(/\/$/,'')!==DEFAULT_RPC || await publicClient(rpc).getChainId()!==7171) throw Error();
+    const sk=await readShieldedSk();
+    if (!sk || !active()) throw Error();
+    const [leaves,used]=await Promise.all([fetchNoteLeaves(rpc),registry()]);
+    if (!leaves || !active()) throw Error();
+    const {found,spentMatches,existing}=inspectVault(sk,pk,leaves,used,await loadNotes());
     if (!active()) return;
-    const missing = rows.filter(r => !journal.some(n => n.cm.toLowerCase() === r.cm.toLowerCase()));
-    if (!missing.length) return;
-    if (history.some(item => item.at >= earliest && ['private','unshield'].includes(item.kind))) {
-      window.alert('Later vault activity found. Check spent status before restoring these notes.');
-      return;
-    }
-    const total = formatEther(missing.reduce((v,n) => v + BigInt(n.amountWei), 0n));
-    if (!window.confirm('Found ' + missing.length + ' missing shield records for ' + total +
-      ' tARX. This does not verify spent status. Only restore if you have never spent or unshielded these deposits on any device. Restore local records?')) return;
-    if (!active()) return;
-    await saveNotes(missing);
+    const summary='First '+outputs.length+' outputs checked. Already saved: '+existing+'. Spent or marked spent: '+spentMatches+'. ';
+    if (!found.length) { window.alert(summary+'No additional verified notes for this key. Keep old backups.'); return; }
+    const total=formatEther(found.reduce((v,n)=>v+BigInt(n.amountWei),0n));
+    if (!window.confirm(summary+'Restore '+found.length+' missing notes worth '+total+' tARX locally? No transaction will be sent.')) return;
+    const latest=await registry();
+    if (latest.size!==used.size || [...used].some(v=>!latest.has(v)) || await readShieldedSk()!==sk || !active()) throw Error();
+    const backup=sessionStore.getNotesBox();
+    const backupName='arxon.vaultBeforeRecovery.7171.'+address.toLowerCase();
+    if (backup && !localStorage.getItem(backupName)) localStorage.setItem(backupName,JSON.stringify(backup));
     await saveLeaves(leaves);
-    if (active()) window.alert('Missing records saved. No transfer was submitted. Check your shielded balance.');
+    if (!active()) return;
+    await saveNotes(found);
+    const saved=await loadNotes();
+    if (!active() || !found.every(n=>saved.some(m=>m.cm===n.cm && !m.spent && m.amountWei===n.amountWei))) throw Error();
+    window.alert('Verified '+total+' tARX in saved records. Check your shielded balance. No transfer was sent.');
   } catch {
-    if (active()) window.alert('Recovery check incomplete. Keep your wallet data and backups. Do not resubmit the deposits.');
+    checked.delete(address);
+    if (active()) window.alert('Vault check incomplete. Keep wallet data and backups. Do not repeat deposits.');
   }
 }
