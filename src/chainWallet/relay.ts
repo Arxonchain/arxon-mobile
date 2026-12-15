@@ -72,12 +72,14 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function submitRelayed(rpcUrl: string, data: Hex): Promise<Hex> {
+export async function submitRelayed(rpcUrl: string, data: Hex, preflight?: () => Promise<void>): Promise<Hex> {
   const urls = relayUrls(rpcUrl);
   if (!urls.length) throw new Error(RELAY_DOWN);
   let last = RELAY_DOWN;
   for (const url of urls) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      // Never turn an expired proof into a fallback relay attempt.
+      if (preflight) await preflight();
       try {
         return await postRelay(url, data);
       } catch (e) {

@@ -31,6 +31,7 @@ import {
   type EthereumBalances,
 } from './ethereum';
 import { isWalletNetworkId, type EthereumToken, type WalletNetworkId } from './networks';
+import { newExpiry, checkExpiry } from './proofWindow';
 import { submitRelayed } from './relay';
 import {
   TITLE_PRIVATE,
@@ -77,7 +78,7 @@ import { proveKeys, proveShield, proveTransfer, proveUnshield, warmProver, type 
 import { storage } from './storage';
 import { shieldCalldata, transferCalldata, unshieldCalldata } from './submit801';
 
-const SHIELD_EXPIRY_BLOCKS = 96;
+
 const UNIT = BigInt(1_000_000_000);
 
 type ChainWalletState = {
@@ -136,15 +137,6 @@ function requireWei(amount: string): bigint {
   return wei;
 }
 
-async function expiryBlock(rpcUrl: string): Promise<number> {
-  const block = await publicClient(rpcUrl).getBlockNumber();
-  const expiry = Number(block) + SHIELD_EXPIRY_BLOCKS;
-  if (!Number.isSafeInteger(expiry) || expiry <= 0) {
-    throw new Error('Could not read a block number from RPC');
-  }
-  return expiry;
-}
-
 async function settleAfterSubmit(
   rpcUrl: string,
   hash: `0x${string}`,
@@ -160,8 +152,8 @@ async function settleAfterSubmit(
     stampInBlock(clocks);
     const included = includeMs(clocks);
     if (included != null) rememberIncludeMs(included);
-    await saveClocks(hash, clocks);
-    logTxClocks(kind, hash, clocks);
+    logTxClocks(kind, hash, clocks, receipt.status);
+    await saveClocks(hash, clocks).catch(() => undefined);
     if (receipt.status !== 'success') {
       notifyTx('Send failed', `${amount} tARX did not go through.`, `tx-fail-${hash}`);
       return;
@@ -639,9 +631,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const clocks = startClocks();
       onPhase?.('Processing');
       const wei = requireWei(amount);
-      const expiry = await expiryBlock(rpcUrl);
       const savedKey = await readShieldedSk();
       if (!savedKey || !shieldedPk) throw Error('Unlock the vault and wait for the key before shielding.');
+      const expiry = await newExpiry(rpcUrl);
       clocks.proofStartAt = Date.now();
       const proof = await proveShield({
         amountWei: wei,
@@ -654,6 +646,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       if (proof.pk_hex.toLowerCase() !== shieldedPk.toLowerCase() || await readShieldedSk() !== savedKey) {
         throw Error('Vault changed. No deposit submitted.');
       }
+      await checkExpiry(rpcUrl, proof.expiry_block);
       setShieldedPk(proof.pk_hex);
       const hash = await sendLegacy(rpcUrl, mnemonic, {
         to: PRECOMPILE.submit,
@@ -700,7 +693,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       if (!mnemonic) throw new Error('No wallet');
       const clocks = startClocks();
       onPhase?.('Processing');
-      const [live, expiry] = await Promise.all([loadLiveNotes(rpcUrl), expiryBlock(rpcUrl)]);
+      const live = await loadLiveNotes(rpcUrl);
       const wei = requireWei(amount);
       const sk = await readShieldedSk();
       if (!sk) throw new Error('No shielded key. Shield once first.');
@@ -708,6 +701,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         live.notes.filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
         wei,
       );
+      const expiry = await newExpiry(rpcUrl);
       clocks.proofStartAt = Date.now();
       const proof = await proveTransfer({
         amountWei: wei,
@@ -722,7 +716,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       onPhase?.('Proved');
       await assertKnownAnchor(rpcUrl, proof.anchor);
       const data = transferCalldata(proof);
-      const hash = await submitRelayed(rpcUrl, data);
+      const hash = await submitRelayed(rpcUrl, data, () => checkExpiry(rpcUrl, proof.expiry_block));
       stampSent(clocks);
       await pushActivity({
         hash,
@@ -755,7 +749,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       if (!mnemonic) throw new Error('No wallet');
       const clocks = startClocks();
       onPhase?.('Processing');
-      const [live, expiry] = await Promise.all([loadLiveNotes(rpcUrl), expiryBlock(rpcUrl)]);
+      const live = await loadLiveNotes(rpcUrl);
       const wei = requireWei(amount);
       const sk = await readShieldedSk();
       if (!sk) throw new Error('No shielded key. Shield once first.');
@@ -763,6 +757,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         live.notes.filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
         wei,
       );
+      const expiry = await newExpiry(rpcUrl);
       clocks.proofStartAt = Date.now();
       const proof = await proveUnshield({
         amountWei: wei,
@@ -777,7 +772,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       onPhase?.('Proved');
       await assertKnownAnchor(rpcUrl, proof.anchor);
       const data = unshieldCalldata(proof, to);
-      const hash = await submitRelayed(rpcUrl, data);
+      const hash = await submitRelayed(rpcUrl, data, () => checkExpiry(rpcUrl, proof.expiry_block));
       stampSent(clocks);
       await pushActivity({
         hash,

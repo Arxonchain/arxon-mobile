@@ -81,12 +81,12 @@ export function etaSecondsLabel(ms = etaIncludeMs()): string {
   return `${Math.max(1, Math.round(ms / 1000))}s`;
 }
 
-export function logTxClocks(kind: string, hash: string, clocks: TxClocks) {
+export function logTxClocks(kind: string, _hash: string, clocks: TxClocks, status = "unknown") {
   const prove = proveMs(clocks);
   const include = includeMs(clocks);
-  console.info('[arxon-tx]', {
+  console.info('[arxon-tx] ' + JSON.stringify({
     kind,
-    hash,
+    status,
     prepare_ms: clocks.proofStartAt ? clocks.proofStartAt - clocks.tapAt : null,
     prove_ms: prove,
     submit_ms: clocks.sentAt && clocks.provedAt ? clocks.sentAt - clocks.provedAt : null,
@@ -94,6 +94,6 @@ export function logTxClocks(kind: string, hash: string, clocks: TxClocks) {
     include_ms: include,
     prove: prove == null ? null : formatClockMs(prove),
     include: include == null ? null : formatClockMs(include),
-  });
+  }));
 }
 
