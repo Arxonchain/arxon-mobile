@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { getAddress, type Address } from 'viem';
+import { withVaultReceipts } from '@/chainWallet/vaultReceipts';
 import { loadActivity, mergeChainActivity, mergeIncoming, pushActivity, type ActivityItem } from '@/chainWallet/activity';
 import { fetchMainnetActivity } from '@/chainWallet/mainnetHistory';
 import { bitcoinBalance, sendBitcoin } from '@/chainWallet/bitcoinSend';
@@ -353,7 +354,10 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const wc = useWc();
   const mode = useWalletModeActions();
   const [words, setWords] = useState<string[] | null>(null);
-  const [activity, setActivity] = useState<LiveActivity[]>([]);
+  const [rawActivity, setActivity] = useState<ActivityItem[]>([]);
+  const activity = useMemo(() => groupActivity(
+    withVaultReceipts(rawActivity, wallet.locked ? [] : wallet.notes, wallet.shieldedPk)
+  ), [rawActivity, wallet.locked, wallet.notes, wallet.shieldedPk]);
   const [arx, setArx] = useState<string | null>(null);
   const [defaults, setDefaults] = useState(readDefaultPrivacy);
   const [codes, setCodes] = useState(() => listDisclosureCodes());
@@ -444,7 +448,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancel = false;
     void loadActivity().then((items) => {
-      if (!cancel) setActivity(groupActivity(items));
+      if (!cancel) setActivity(items);
     });
     void loadListedTokens().then((rows) => {
       if (!cancel) setListed(rows);
@@ -474,7 +478,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         void wallet.refreshBalance();
         void refreshPrices();
         setBalTick((n) => n + 1);
-        void loadActivity().then((items) => setActivity(groupActivity(items)));
+        void loadActivity().then((items) => setActivity(items));
       }
       setTick((n) => n + 1);
     };
@@ -507,7 +511,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           void wallet.refreshBalance();
           void refreshPrices();
           setBalTick((n) => n + 1);
-          void loadActivity().then((items) => setActivity(groupActivity(items)));
+          void loadActivity().then((items) => setActivity(items));
         }).then((handle) => {
           appHandle = handle;
         }),
@@ -895,7 +899,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
             if (!isBtcAddress(dest)) throw new Error('Enter a Bitcoin address. It usually starts with bc1.');
             const hash = await sendBitcoin(wallet.mnemonic, wallet.accountIndex, dest, amount);
             await pushActivity({ hash, kind: 'transfer', from: alt?.btc || '', to: dest, amount, maskBits: 0, at: Date.now(), token: 'BTC', network: 'bitcoin' });
-            setActivity(groupActivity(await loadActivity()));
+            setActivity(await loadActivity());
             setBalTick((n) => n + 1);
             trackFlight({ ...flying, phase: 'done', hash });
             return;
@@ -905,7 +909,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
             ? await sendSolana(wallet.mnemonic, wallet.accountIndex, dest, amount)
             : await sendSolanaStable(wallet.mnemonic, wallet.accountIndex, symbol === 'USDC' ? 'USDC' : 'USDT', dest, amount);
           await pushActivity({ hash, kind: 'transfer', from: alt?.sol || '', to: dest, amount, maskBits: 0, at: Date.now(), token: symbol, network: 'solana' });
-          setActivity(groupActivity(await loadActivity()));
+          setActivity(await loadActivity());
           setBalTick((n) => n + 1);
           trackFlight({ ...flying, phase: 'done', hash });
           return;
@@ -920,7 +924,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         if (wallet.network !== 'ethereum') await wallet.setNetwork('ethereum');
         const hash = await wallet.sendEthereum(symbol, addr, amount);
         await pushActivity({ hash, kind: 'transfer', from: wallet.address || alt?.eth || '', to: dest, amount, maskBits: 0, at: Date.now(), token: symbol, network: 'ethereum' });
-        setActivity(groupActivity(await loadActivity()));
+        setActivity(await loadActivity());
         trackFlight({ ...flying, phase: 'done', hash });
       } catch (e) {
         const pending = e instanceof PendingTxError;
@@ -942,13 +946,13 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const ingestMainnet = useCallback(async () => {
     const addrs = addrsNow();
     if (!addrs.eth && !addrs.sol && !addrs.btc) {
-      setActivity(groupActivity(await loadActivity()));
+      setActivity(await loadActivity());
       return;
     }
     try {
       const rows = await fetchMainnetActivity(addrs);
       const next = await mergeChainActivity(rows);
-      setActivity(groupActivity(next));
+      setActivity(next);
       debugWalletLog('HIST', 'liveFrame.tsx:ingest', 'mainnet history', {
         sol: addrs.sol ? addrs.sol.slice(-6) : '',
         eth: addrs.eth ? addrs.eth.slice(-6) : '',
@@ -957,7 +961,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         kept: next.filter((row) => row.network && row.network !== 'arxon').length,
       });
     } catch {
-      setActivity(groupActivity(await loadActivity()));
+      setActivity(await loadActivity());
     }
   }, [alt?.btc, alt?.eth, alt?.sol, wallet.address]);
 
@@ -1006,7 +1010,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           token: `${from.symbol}→${to.symbol}`,
           network: from.chain === 'bitcoin' ? 'bitcoin' : from.chain === 'solana' ? 'solana' : 'ethereum',
         });
-        setActivity(groupActivity(await loadActivity()));
+        setActivity(await loadActivity());
         trackFlight({ ...flying, phase: 'done', hash: result.hash });
         void swapStatus({
           txHash: result.hash,
@@ -1382,7 +1386,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           .then(async (hashes) => {
             if (!hashes.length) return;
             await mergeIncoming(wallet.rpcUrl || DEFAULT_RPC, hashes, address);
-            setActivity(groupActivity(await loadActivity()));
+            setActivity(await loadActivity());
           })
           .catch(() => {
             /* The saved list is already on screen. */
@@ -1418,7 +1422,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           .then(async (hashes) => {
             if (!hashes.length) return;
             await mergeIncoming(wallet.rpcUrl || DEFAULT_RPC, hashes, address);
-            setActivity(groupActivity(await loadActivity()));
+            setActivity(await loadActivity());
           })
           .catch(() => {
             /* The saved list is already on screen. */
@@ -1519,6 +1523,7 @@ function groupActivity(items: ActivityItem[]): LiveActivity[] {
     const age = ageDays <= 0 ? 0 : ageDays === 1 ? 1 : 14;
     const current = groups.get(day) ?? { day, age, items: [] };
     const model =
+      item.kind === 'receive' && item.network === 'arxon' && item.to === '' ? 'private' :
       item.kind === 'shield' || item.kind === 'unshield' || item.kind === 'private'
         ? item.kind
         : item.kind === 'transfer'
@@ -1617,3 +1622,4 @@ function toLiveInspect(row: InspectedTx): LiveInspect {
 
 void hiddenCount;
 void checkUnlockPassword;
+

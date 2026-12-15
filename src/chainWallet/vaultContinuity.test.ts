@@ -1,3 +1,4 @@
+import { withVaultReceipts } from './vaultReceipts';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { hexToBytes, toHex, type Hex } from 'viem';
 import { deriveShieldedSkHex } from './shieldedDerive';
@@ -14,7 +15,7 @@ vi.mock('./storage', () => ({
     getNotes: async () => null,
     clearNotes: async () => {},
     getShieldedSk: async () => null,
-    getLeaves: async () => null,
+    getLeaves: async () => JSON.stringify(leaves),
     setLeaves: async () => {},
     clearShieldedSk: async () => {},
   },
@@ -102,4 +103,30 @@ describe('vault continuity', () => {
     localStorage.setItem('arxon.shieldedSkBox', 'broken');
     await expect(readShieldedSk()).rejects.toThrow();
   });
+});
+
+it('credits a private receipt automatically and repairs history without double counting', async () => {
+  const map = new Map(outputs);
+  const hash = le(99n),
+    at = 1760000000000;
+  const origin = { hash, at, inputs: [le(digest(4n, digest(2n, field(sk)), field(input.cm)))] };
+  for (const o of [payment, change]) map.set(o.cm, [o.cm, o.cv, o.cipher, origin]);
+  const scan = inspectVault(peer, peerPk, leaves, used, [], map);
+  expect(scan.found).toHaveLength(0);
+  expect(scan.incoming.map((n) => n.cm)).toEqual([payment.cm]);
+  const sender = inspectVault(sk, pk, leaves, used, [], map);
+  expect(sender.incoming).toHaveLength(0);
+  expect(sender.found.map((n) => n.cm)).toEqual([change.cm]);
+  await saveNotes([payment]);
+  const backfill = inspectVault(peer, peerPk, leaves, used, await loadNotes(), map);
+  expect(backfill.incoming).toHaveLength(0);
+  await saveNotes(backfill.updates);
+  await saveNotes([payment]);
+  const saved = await loadNotes();
+  expect(shieldedTotal(saved)).toBe(400000000000000000n);
+  const history = withVaultReceipts([], saved, peerPk);
+  expect(history).toMatchObject([{ hash, at, amount: '0.4', kind: 'receive' }]);
+  expect(withVaultReceipts(history, [...saved, ...saved], peerPk)).toEqual(history);
+  expect(withVaultReceipts([], saved, pk)).toEqual([]);
+  expect(inspectVault(peer, peerPk, leaves, used, saved, map).updates).toEqual([]);
 });

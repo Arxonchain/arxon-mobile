@@ -104,7 +104,35 @@ export function inspectVault(
         spent: false,
       });
   }
-  return { found, updates };
+  // A private transfer may also return change to the payer. Compare its public
+  // spent identifiers locally. Never query the network with a wallet nullifier.
+  const incoming: StoredNote[] = [];
+  const ownInputs = new Set<bigint>();
+  // A fresh install may no longer store the input that funded the change.
+  const candidates = [...found, ...journal].filter(
+    (n) => !n.received && outputs.get(n.cm)?.[3] && field(n.pk) === owner,
+  );
+  if (candidates.length) {
+    for (const cm of leaves) ownInputs.add(digest(4n, nk, field(cm)));
+    for (const note of candidates) {
+      const source = outputs.get(note.cm)?.[3];
+      if (
+        !source ||
+        !source.inputs.length ||
+        !source.inputs.every((x) => used.has(field(x)) && !ownInputs.has(field(x)))
+      )
+        continue;
+      const received = { hash: source.hash, at: source.at };
+      if (!saved.has(note.cm)) {
+        incoming.push({ ...note, received });
+      } else {
+        const index = updates.findIndex((n) => n.cm === note.cm);
+        if (index < 0) updates.push({ ...note, received });
+        else updates[index] = { ...updates[index], received };
+      }
+    }
+  }
+  return { found: found.filter((n) => !incoming.some((i) => i.cm === n.cm)), updates, incoming };
 }
 
 // Cache only public leaves. Recheck the registry even when the tree root is unchanged.
@@ -139,9 +167,13 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     if (!leaves?.length || !active()) throw Error();
     const rows = await publicOutputs(leaves).catch(() => new Map<Hex, Output>());
     const used = await registry();
-    const { found, updates } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows);
+    const { found, updates, incoming } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows);
     if ((await readShieldedSk()) !== sk || !active()) return;
-    if (updates.length) await saveNotes(updates);
+    if (incoming.length) {
+      await saveLeaves(leaves);
+      if (!active()) return;
+    }
+    if (updates.length || incoming.length) await saveNotes([...updates, ...incoming]);
     if (rows.size !== leaves.length) throw Error('Vault history incomplete');
     const missing = found.filter((n) => !declined.has(n.cm));
     if (!missing.length || !active()) return;

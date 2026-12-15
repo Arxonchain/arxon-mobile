@@ -37,8 +37,9 @@ function outputsFromInput(input: Hex | undefined): OutputWire[] {
   return [];
 }
 
-export type Output = [Hex, Hex, Hex];
-const key = 'arxon.publicVault.v1.7171';
+export type Origin = { hash: Hex; at: number; inputs: Hex[] };
+export type Output = [Hex, Hex, Hex, Origin?];
+const key = 'arxon.publicVault.v2.7171';
 const word = /^0x[a-f0-9]{64}$/;
 async function page(suffix: string) {
   const res = await fetch(SCAN_URL + '/feed/' + PRECOMPILE.submit + suffix + '.json', {
@@ -59,7 +60,12 @@ export async function publicOutputs(leaves: Hex[]) {
     for (const row of JSON.parse(localStorage.getItem(key) || '[]')) {
       if (
         Array.isArray(row) &&
-        row.length === 3 &&
+        (row.length === 3 ||
+          (row.length === 4 &&
+            word.test(row[3]?.hash) &&
+            Number.isSafeInteger(row[3].at) &&
+            Array.isArray(row[3].inputs) &&
+            row[3].inputs.every((x: string) => word.test(x)))) &&
         tree.has(row[0]) &&
         word.test(row[1]) &&
         /^0x(?:[a-f0-9]{2}){1,166}$/.test(row[2])
@@ -101,7 +107,20 @@ export async function publicOutputs(leaves: Hex[]) {
               receipt.blockHash !== tx.blockHash
             )
               return;
-            for (const o of rows) result.set(o.cm, [o.cm, o.cv, o.encryptedNote]);
+            const decoded = decodeFunctionData({ abi: SUBMIT_ABI, data: tx.input });
+            let origin: Origin | undefined;
+            if (decoded.functionName === 'submitPrivateTransfer') {
+              const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+              if (block.hash !== receipt.blockHash) throw Error('Unconfirmed payment block');
+              const at = Number(block.timestamp) * 1000;
+              if (!Number.isSafeInteger(at) || at <= 0) throw Error();
+              origin = { hash, at, inputs: decoded.args[1].map((i) => i.nullifier) };
+            }
+            for (const o of rows)
+              result.set(
+                o.cm,
+                origin ? [o.cm, o.cv, o.encryptedNote, origin] : [o.cm, o.cv, o.encryptedNote],
+              );
           }),
         );
         if (result.size === tree.size) break;

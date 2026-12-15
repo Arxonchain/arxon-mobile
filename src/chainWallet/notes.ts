@@ -11,6 +11,7 @@ export type StoredNote = {
   pk: Hex;
   leafIndex: number;
   spent: boolean;
+  received?: { hash: Hex; at: number };
 };
 
 async function loadJson<T>(read: () => Promise<string | null>, fallback: T): Promise<T> {
@@ -51,7 +52,7 @@ export function mergeNotes(current: StoredNote[], incoming: StoredNote[]) {
       old.cv.toLowerCase() !== row.cv.toLowerCase())) {
       throw Error('Conflicting vault records. Original data preserved.');
     }
-    byCommitment.set(id, { ...row, spent: Boolean(old?.spent || row.spent) });
+    byCommitment.set(id, { ...row, received: old?.received ?? row.received, spent: Boolean(old?.spent || row.spent) });
   }
   return Array.from(byCommitment.values());
 }
@@ -74,7 +75,10 @@ export async function saveNotes(notes: StoredNote[]): Promise<void> {
       }
     };
     check();
-    const payload = JSON.stringify(mergeNotes(await loadNotes(), notes));
+    const merged = mergeNotes(await loadNotes(), notes);
+    const positions = new Map((await loadLeaves()).map((cm, i) => [cm.toLowerCase(), i]));
+    for (const row of merged) row.leafIndex = positions.get(row.cm.toLowerCase()) ?? row.leafIndex;
+    const payload = JSON.stringify(merged);
     if (pass) {
       const box = await sealSecret(pass, payload);
       if (await openSecret(pass, box) !== payload) throw Error('Vault encryption check failed.');
@@ -238,4 +242,5 @@ export function pickNote(notes: StoredNote[], amountWei: bigint): StoredNote {
 export function shieldedTotal(notes: StoredNote[]): bigint {
   return notes.filter((n) => !n.spent).reduce((s, n) => s + BigInt(n.amountWei), BigInt(0));
 }
+
 
