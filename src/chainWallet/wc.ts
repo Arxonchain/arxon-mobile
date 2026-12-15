@@ -60,7 +60,7 @@ export async function initWalletKit(projectId: string): Promise<Kit> {
     throw new Error('WalletConnect Project ID is empty. Paste it in Settings (cloud.reown.com).');
   }
   if (kit && kitProjectId === id) return kit;
-  const core = new Core({ projectId: id });
+  const core = new Core({ projectId: id, relayUrl: 'wss://relay.walletconnect.com' });
   kit = await WalletKit.init({
     core,
     metadata: METADATA,
