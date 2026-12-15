@@ -70,7 +70,7 @@ export async function checkDeposits(mode:string,address:string,pk:string,rpc:str
     const {found,spentMatches,existing}=inspectVault(sk,pk,leaves,used,await loadNotes());
     if (!active()) return;
     const summary='First '+outputs.length+' outputs checked. Already saved: '+existing+'. Spent or marked spent: '+spentMatches+'. ';
-    if (!found.length) { window.alert(summary+'No additional verified notes for this key. Keep old backups.'); return; }
+    if (!found.length) return;
     const total=formatEther(found.reduce((v,n)=>v+BigInt(n.amountWei),0n));
     if (!window.confirm(summary+'Restore '+found.length+' missing notes worth '+total+' tARX locally? No transaction will be sent.')) return;
     const latest=await registry();
