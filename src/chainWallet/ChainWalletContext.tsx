@@ -74,7 +74,7 @@ import { scanIncomingNotes } from './scanNotes';
 import { deriveShieldedSkHex } from './shieldedDerive';
 import { parseWalletSecret } from './walletEnvelope';
 import { asBits, type PrivacyFlags } from './privacy';
-import { proveKeys, proveShield, proveTransfer, proveUnshield, warmProver, type NoteSecrets } from './prove';
+import { proveKeys, proveShield, proveTransfer, proveUnshield, prepareProver, warmProver, type NoteSecrets } from './prove';
 import { storage } from './storage';
 import { shieldCalldata, transferCalldata, unshieldCalldata } from './submit801';
 
@@ -631,6 +631,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const clocks = startClocks();
       onPhase?.('Processing');
       const wei = requireWei(amount);
+      const warmAt = Date.now();
+      await prepareProver();
+      clocks.warmWaitMs = Date.now() - warmAt;
       const savedKey = await readShieldedSk();
       if (!savedKey || !shieldedPk) throw Error('Unlock the vault and wait for the key before shielding.');
       const expiry = await newExpiry(rpcUrl);
@@ -639,9 +642,11 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         amountWei: wei,
         maskBits: asBits(flags),
         expiryBlock: expiry,
+        onMetrics: (m) => { clocks.worker = m; },
         skHex: savedKey,
       });
       stampProved(clocks);
+      logTxClocks('vault', '', clocks, 'proved');
       onPhase?.('Proved');
       if (proof.pk_hex.toLowerCase() !== shieldedPk.toLowerCase() || await readShieldedSk() !== savedKey) {
         throw Error('Vault changed. No deposit submitted.');
@@ -693,6 +698,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       if (!mnemonic) throw new Error('No wallet');
       const clocks = startClocks();
       onPhase?.('Processing');
+      const warmAt = Date.now();
+      await prepareProver();
+      clocks.warmWaitMs = Date.now() - warmAt;
       const live = await loadLiveNotes(rpcUrl);
       const wei = requireWei(amount);
       const sk = await readShieldedSk();
@@ -707,12 +715,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         amountWei: wei,
         maskBits: asBits(flags),
         expiryBlock: expiry,
+        onMetrics: (m) => { clocks.worker = m; },
         skHex: sk,
         recipientPk,
         note: { amountWei: note.amountWei, rho: note.rho, leafIndex: note.leafIndex },
         leaves: live.leaves,
       });
       stampProved(clocks);
+      logTxClocks('vault', '', clocks, 'proved');
       onPhase?.('Proved');
       await assertKnownAnchor(rpcUrl, proof.anchor);
       const data = transferCalldata(proof);
@@ -749,6 +759,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       if (!mnemonic) throw new Error('No wallet');
       const clocks = startClocks();
       onPhase?.('Processing');
+      const warmAt = Date.now();
+      await prepareProver();
+      clocks.warmWaitMs = Date.now() - warmAt;
       const live = await loadLiveNotes(rpcUrl);
       const wei = requireWei(amount);
       const sk = await readShieldedSk();
@@ -763,12 +776,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         amountWei: wei,
         maskBits: asBits(flags),
         expiryBlock: expiry,
+        onMetrics: (m) => { clocks.worker = m; },
         skHex: sk,
         recipient: to,
         note: { amountWei: note.amountWei, rho: note.rho, leafIndex: note.leafIndex },
         leaves: live.leaves,
       });
       stampProved(clocks);
+      logTxClocks('vault', '', clocks, 'proved');
       onPhase?.('Proved');
       await assertKnownAnchor(rpcUrl, proof.anchor);
       const data = unshieldCalldata(proof, to);

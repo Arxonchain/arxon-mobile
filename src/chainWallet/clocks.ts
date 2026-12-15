@@ -2,6 +2,8 @@ export type TxPhase = 'Processing' | 'Proved' | 'In block';
 
 export type TxClocks = {
   tapAt: number;
+  warmWaitMs?: number;
+  worker?: {queueMs:number;setupMs:number;computeMs:number};
   proofStartAt?: number;
   provedAt?: number;
   sentAt?: number;
@@ -87,6 +89,10 @@ export function logTxClocks(kind: string, _hash: string, clocks: TxClocks, statu
   console.info('[arxon-tx] ' + JSON.stringify({
     kind,
     status,
+    warm_wait_ms: clocks.warmWaitMs ?? null,
+    worker_queue_ms: clocks.worker?.queueMs ?? null,
+    worker_setup_ms: clocks.worker?.setupMs ?? null,
+    worker_compute_ms: clocks.worker?.computeMs ?? null,
     prepare_ms: clocks.proofStartAt ? clocks.proofStartAt - clocks.tapAt : null,
     prove_ms: prove,
     submit_ms: clocks.sentAt && clocks.provedAt ? clocks.sentAt - clocks.provedAt : null,

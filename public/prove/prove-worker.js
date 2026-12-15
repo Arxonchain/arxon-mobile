@@ -2,6 +2,7 @@
    Same wasm functions and JSON as the page prover. */
 let boot = null;
 let chain = Promise.resolve();
+let ready = false;
 
 function load(jsUrl, wasmUrl) {
   if (!boot) {
@@ -19,24 +20,31 @@ function load(jsUrl, wasmUrl) {
 self.onmessage = (event) => {
   const data = event.data || {};
   chain = chain.then(async () => {
+    const queueMs = Math.max(0, Date.now() - (data.queuedAt || Date.now()));
+    const start = performance.now();
     let api;
     try {
       api = await load(data.jsUrl, data.wasmUrl);
     } catch (e) {
       boot = null;
+      ready = false;
       const message = e && e.message ? e.message : String(e);
       self.postMessage({ id: data.id, ok: false, error: message, boot: true });
       return;
     }
     try {
-      if (data.method === 'warm') {
+      if (data.method !== 'keys' && !ready) {
         api.warm();
+        ready = true;
+      }
+      if (data.method === 'warm') {
         self.postMessage({ id: data.id, ok: true, result: true });
         return;
       }
-      if (data.method !== 'keys') api.warm();
+      const computeStart = performance.now();
       const result = JSON.parse(api[data.method](JSON.stringify(data.body)));
-      self.postMessage({ id: data.id, ok: true, result });
+      const metrics = { queueMs, setupMs: Math.round(computeStart-start), computeMs: Math.round(performance.now()-computeStart) };
+      self.postMessage({ id: data.id, ok: true, result, metrics });
     } catch (e) {
       const message = e && e.message ? e.message : String(e);
       self.postMessage({ id: data.id, ok: false, error: message, boot: false });

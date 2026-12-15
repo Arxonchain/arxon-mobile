@@ -1,8 +1,6 @@
 import { debugWalletLog } from './debugWalletIngest';
 
 export const PROVE_URL = 'http://127.0.0.1:17871';
-const WASM_JS_REMOTE = 'https://rpc-test.arxonchain.xyz/prove/arxon_prove.js';
-const WASM_BIN_REMOTE = 'https://rpc-test.arxonchain.xyz/prove/arxon_prove_bg.wasm';
 
 function localProve(name: string) {
   const base = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
@@ -72,12 +70,16 @@ type WasmBindgen = ((url: string) => Promise<unknown>) & {
 let wasm: WasmBindgen | null = null;
 let wasmLoad: Promise<WasmBindgen | null> | null = null;
 
-type WorkerJob = { id: number; ok: boolean; result?: unknown; error?: string; boot?: boolean };
+export type ProofMetrics = { queueMs: number; setupMs: number; computeMs: number };
+type WorkerJob = { metrics?: ProofMetrics; id: number; ok: boolean; result?: unknown; error?: string; boot?: boolean };
 
 let proveWorker: Worker | null = null;
 let workerBroken = false;
+let warming: Promise<boolean> | null = null;
+let proving = false;
+type OnMetrics = (metrics: ProofMetrics) => void;
 let workerSeq = 0;
-const workerWaiters = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+const workerWaiters = new Map<number, { metrics?: OnMetrics; resolve: (value: unknown) => void; reject: (error: Error) => void }>();
 
 function proveAsset(name: string) {
   return new URL(localProve(name), window.location.href).toString();
@@ -93,6 +95,7 @@ function workerHandle() {
       if (!job) return;
       workerWaiters.delete(event.data.id);
       if (event.data.boot) workerBroken = true;
+      if (event.data.metrics) job.metrics?.(event.data.metrics);
       if (event.data.ok) job.resolve(event.data.result);
       else job.reject(new Error(event.data.error || 'Proof failed'));
     };
@@ -112,14 +115,15 @@ function workerHandle() {
   }
 }
 
-function callWorker<T>(method: 'keys' | 'shield' | 'transfer' | 'unshield' | 'warm', body: unknown): Promise<T> | null {
+function callWorker<T>(method: 'keys' | 'shield' | 'transfer' | 'unshield' | 'warm', body: unknown, metrics?: OnMetrics): Promise<T> | null {
   const worker = workerHandle();
   if (!worker) return null;
   const id = ++workerSeq;
   return new Promise((resolve, reject) => {
-    workerWaiters.set(id, { resolve: (value) => resolve(value as T), reject });
+    workerWaiters.set(id, { metrics, resolve: (value) => resolve(value as T), reject });
     worker.postMessage({
       id,
+      queuedAt: Date.now(),
       method,
       body,
       jsUrl: proveAsset('arxon_prove.js'),
@@ -156,25 +160,9 @@ async function loadWasm(): Promise<WasmBindgen | null> {
         const localJs = localProve('arxon_prove.js');
         const localBin = localProve('arxon_prove_bg.wasm');
         const local = await probeJs(localJs);
-        const remote = !local && (await probeJs(WASM_JS_REMOTE));
-        if (!remote && !local) {
-          throw new Error('prover JS missing');
-        }
-        const js = local ? localJs : WASM_JS_REMOTE;
-        const bin = local ? localBin : WASM_BIN_REMOTE;
-        // #region agent log
-        let jsHost = 'bad';
-        try {
-          jsHost = new URL(js, window.location.href).host;
-        } catch {
-          jsHost = 'bad';
-        }
-        debugWalletLog('E', 'prove.ts:loadWasm', 'prover script source', {
-          source: local ? 'local' : 'remote',
-          jsHost,
-          bodyHasSkHex: true,
-        });
-        // #endregion
+        if (!local) throw new Error('Bundled prover missing');
+        const js = localJs;
+        const bin = localBin;
         const existing = document.querySelector(`script[data-arxon-prove="1"]`);
         if (!existing && !windowBindgen()) {
           await new Promise<void>((resolve, reject) => {
@@ -202,17 +190,18 @@ async function loadWasm(): Promise<WasmBindgen | null> {
   return wasmLoad;
 }
 
-async function call<T>(
+async function runLocal<T>(
   method: 'keys' | 'shield' | 'transfer' | 'unshield',
-  body: unknown
+  body: unknown,
+  metrics?: OnMetrics
 ): Promise<T> {
   if (onWeb() && !workerBroken) {
-    const pending = callWorker<T>(method, body);
+    const pending = callWorker<T>(method, body, metrics);
     if (pending) {
       try {
         return await pending;
       } catch (e) {
-        if (!workerBroken) throw e;
+        if (!workerBroken || method !== 'keys') throw e;
       }
     }
   }
@@ -220,10 +209,12 @@ async function call<T>(
     try {
       const api = await loadWasm();
       if (api) {
-        if (method !== 'keys') {
-          api.warm();
-        }
-        return JSON.parse(api[method](JSON.stringify(body))) as T;
+        const start = performance.now();
+        if (method !== 'keys') api.warm();
+        const ready = performance.now();
+        const result = JSON.parse(api[method](JSON.stringify(body))) as T;
+        metrics?.({ queueMs: 0, setupMs: Math.round(ready-start), computeMs: Math.round(performance.now()-ready) });
+        return result;
       }
     } catch {
       /* fall through to the in-app error below */
@@ -240,15 +231,36 @@ async function call<T>(
   throw new Error('In-app prover is not ready yet. Open Send again in a moment.');
 }
 
-/** Warm Halo2 in the worker after Home is on screen. Never run this on the UI thread. */
-export async function warmProver() {
-  if (!onWeb()) return;
-  try {
+async function call<T>(method: 'keys' | 'shield' | 'transfer' | 'unshield', body: unknown, metrics?: OnMetrics): Promise<T> {
+  if (method === 'keys') return runLocal<T>(method, body);
+  if (proving) throw new Error('A proof is already running. Wait for it to finish.');
+  proving = true;
+  try { return await runLocal<T>(method, body, metrics); }
+  finally { proving = false; }
+}
+
+// Join the same local warm-up before reserving a proof window.
+export async function prepareProver() {
+  if (!onWeb()) throw Error('Wallet unavailable');
+  if (proving) throw Error('A proof is already running. Wait for it to finish.');
+  if (!warming || workerBroken) {
     const pending = callWorker<boolean>('warm', {});
-    if (pending) await pending;
-  } catch {
-    /* first send still loads the prover */
+    if (!pending) {
+      // Preserve bundled WebView fallback for explicit calls, without warming it in the background.
+      if (!await loadWasm()) throw Error('Local prover unavailable. Reopen the wallet.');
+      return;
+    }
+    warming = pending.catch(() => {
+      warming = null;
+      throw Error('Local prover setup failed. Reopen the wallet.');
+    });
   }
+  await warming;
+}
+
+export async function warmProver() {
+  if (!onWeb() || !workerHandle()) return;
+  try { await prepareProver(); } catch { /* Report setup failure on explicit payment. */ }
 }
 
 export function proveKeys(skHex?: string | null) {
@@ -259,6 +271,7 @@ export function proveShield(input: {
   amountWei: bigint;
   maskBits: number;
   expiryBlock: number;
+  onMetrics?: OnMetrics;
   skHex?: string | null;
   token?: string | null;
 }): Promise<ShieldProof> {
@@ -268,13 +281,14 @@ export function proveShield(input: {
     expiry_block: input.expiryBlock,
     sk_hex: input.skHex ?? null,
     token: input.token ?? null,
-  });
+  }, input.onMetrics);
 }
 
 export function proveTransfer(input: {
   amountWei: bigint;
   maskBits: number;
   expiryBlock: number;
+  onMetrics?: OnMetrics;
   skHex: string;
   recipientPk: string;
   note: { amountWei: string; rho: string; leafIndex: number };
@@ -294,13 +308,14 @@ export function proveTransfer(input: {
     },
     leaves: input.leaves,
     token: input.token ?? null,
-  });
+  }, input.onMetrics);
 }
 
 export function proveUnshield(input: {
   amountWei: bigint;
   maskBits: number;
   expiryBlock: number;
+  onMetrics?: OnMetrics;
   skHex: string;
   recipient: string;
   note: { amountWei: string; rho: string; leafIndex: number };
@@ -320,5 +335,5 @@ export function proveUnshield(input: {
     },
     leaves: input.leaves,
     token: input.token ?? null,
-  });
+  }, input.onMetrics);
 }
