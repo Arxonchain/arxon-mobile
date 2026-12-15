@@ -1,3 +1,4 @@
+import { compare } from './compare.mjs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -117,14 +118,19 @@ function build(dir) {
   try {
     run(adb,['push',exe,remote])
     run(adb,['shell','chmod','700',remote])
-    run(adb,['shell','RAYON_NUM_THREADS=2','RUST_MIN_STACK=8388608',remote])
+    if (mode === '--compare') {
+      compare(threads => run(adb,['shell','RAYON_NUM_THREADS='+threads,'RUST_MIN_STACK=8388608',remote],
+        {stdio:['ignore','pipe','inherit'],encoding:'utf8'}))
+    } else {
+      run(adb,['shell','RAYON_NUM_THREADS=2','RUST_MIN_STACK=8388608',remote])
+    }
   } finally {
     run(adb,['shell','rm','-f',remote])
   }
 }
 
 try {
-  if (!['--check','--host','--android','--library'].includes(mode)) throw Error('Expected --check, --host, --android or --library')
+  if (!['--check','--host','--android','--compare','--library'].includes(mode)) throw Error('Expected --check, --host, --android, --compare or --library')
   check()
   if (mode !== '--check') {
     const dir = mkdtempSync(join(tmpdir(),'arx-'))

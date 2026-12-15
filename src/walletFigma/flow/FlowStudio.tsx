@@ -1,3 +1,4 @@
+import { watchVaultScreen } from '@/chainWallet/vaultPolling';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -194,6 +195,10 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
   const flightToast = useRef<string | null>(null);
   const [menu, setMenu] = useState(!app);
   const [net, setNet] = useState<WalletNet>('mainnet');
+  const watchingVault = app && (id === 'testnet' || id === 'shielded-wallet' || id === 'public-wallet');
+  useEffect(() => {
+    if (watchingVault) return watchVaultScreen();
+  }, [watchingVault]);
   const stageRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<string | null>(null);
   const backRef = useRef<() => void>(() => {});

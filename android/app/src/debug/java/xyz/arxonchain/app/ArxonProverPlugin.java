@@ -21,6 +21,22 @@ public final class ArxonProverPlugin extends Plugin {
     private static final AtomicBoolean BUSY = new AtomicBoolean();
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(
         task -> new Thread(null, task, "arxon-prover", 8L << 20));
+    // Accessed only on WORKER. The setup uses public circuit data and no wallet input.
+    private static boolean ready;
+    private static final AtomicBoolean BOOT = new AtomicBoolean();
+    private static String prepare() {
+        if (ready) return "true";
+        long start = SystemClock.elapsedRealtime();
+        try {
+            ready = "true".equals(compute(0, "{}"));
+        } catch (LinkageError | RuntimeException unavailable) {
+            ready = false;
+        }
+        Log.i("ArxonProver", ready ? "Native ready ms=" + (SystemClock.elapsedRealtime() - start)
+            : "Native setup failed");
+        return ready ? "true" : null;
+    }
+
     private static native String compute(int method, String body);
 
     @Override public void load() {
@@ -49,19 +65,20 @@ public final class ArxonProverPlugin extends Plugin {
                         reply.postMessage("[" + id + ",0,null]");
                         return;
                     }
+                    long queued = SystemClock.elapsedRealtime();
                     WORKER.execute(() -> {
                         long begin = SystemClock.elapsedRealtime();
                         String output = null;
                         try {
-                            output = compute(method, body);
+                            output = method == 0 ? prepare() : compute(method, body);
                         } catch (LinkageError | RuntimeException ignored) {
                             // Never log payloads, prover errors or keys.
                         } finally {
                             BUSY.set(false);
                         }
                         long ms = SystemClock.elapsedRealtime() - begin;
-                        if (method == 0) Log.i("ArxonProver", output == null ?
-                            "Native setup failed" : "Native ready ms=" + ms);
+                        if (method == 0 && output != null)
+                            Log.i("ArxonProver", "Wallet setup wait ms=" + (SystemClock.elapsedRealtime() - queued));
                         String response = "[" + id + "," + ms + "," + output + "]";
                         ui.post(() -> {
                             try { reply.postMessage(response); }
@@ -69,6 +86,12 @@ public final class ArxonProverPlugin extends Plugin {
                         });
                     });
                 });
+            // A request arriving during boot waits behind this task on the same executor.
+            // Never reserve BUSY for startup or queue any spending key before unlock.
+            if (BOOT.compareAndSet(false, true)) {
+                Log.i("ArxonProver", "Starting public setup");
+                WORKER.execute(() -> prepare());
+            }
         } catch (LinkageError | RuntimeException unavailable) {
             Log.i("ArxonProver", "Native library unavailable");
         }

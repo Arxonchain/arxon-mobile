@@ -1,3 +1,4 @@
+import { pollVault } from './vaultPolling';
 import {
   createContext,
   useCallback,
@@ -428,13 +429,17 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     if (!ready || !mnemonic || !shieldedPk) return;
     let cancelled = false, running = false;
     let previous: string | null = null, last = 0;
+    let probeFailed = false;
     const standard = rpcUrl.replace(/\/$/, '') === DEFAULT_RPC;
     const refresh = async (force: boolean) => {
       if (cancelled || running || syncing.current || document.hidden) return;
       running = true;
       try {
         // Start the first scan immediately. Never mark a failed or incomplete scan as current.
-        const probe = standard ? vaultSignal() : Promise.resolve(null);
+        const probe = standard ? vaultSignal().then(value => {
+          probeFailed = !value;
+          return value;
+        }) : Promise.resolve(null);
         if (!force) {
           const next = await probe;
           if (cancelled || document.hidden || syncing.current) return;
@@ -451,15 +456,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         running = false;
       }
     };
-    const resume = () => { void refresh(true); };
-    resume();
-    if (!standard) return () => { cancelled = true; };
-    document.addEventListener('visibilitychange', resume);
-    const timer = window.setInterval(() => { void refresh(false); }, 20000);
+    if (!standard) {
+      void refresh(true);
+      return () => { cancelled = true; };
+    }
+    const stop = pollVault(refresh, () => probeFailed || retrySync.current);
     return () => {
       cancelled = true;
-      document.removeEventListener('visibilitychange', resume);
-      window.clearInterval(timer);
+      stop();
     };
   }, [ready, mnemonic, shieldedPk, refreshNotes, rpcUrl]);
 

@@ -15,3 +15,9 @@ From the mobile root run `node tools/prover-bench/routing.test.mjs` and `node to
 Use CAPACITOR_BUNDLE_LOCAL=true and VITE_ARXON_PHRASE_CHECK=0 with cap:sync:wallet and assembleDebug. Check the APK contains lib/arm64-v8a/libarxon_prover.so. Open the bundled debug wallet and unlock. Look for ArxonProver Native ready in logcat. The arxon-tx timing JSON includes prover, worker_compute_ms, prove_ms and total_ms. Compare cold and warm measurements separately. No phrase, note data or proof body belongs in logs.
 
 Only bundled https://localhost top-level frames receive the native service. Public key derivation remains on the existing path. Unsupported WebViews and builds without the library retain WASM. An error after native dispatch stops that operation. No automatic payment retry. The 120-second timeout stops waiting, not the underlying native computation. Reopen after timeout. This debug build is for testnet validation, not distribution.
+
+## Compare worker counts
+
+Run `node tools/prover-bench/run.mjs --compare` with a cool phone. It compiles the synthetic example once and runs four fresh processes with 2, 3, 3 and 2 Rayon workers, pausing 15 seconds between runs. This balances ordering effects but cannot eliminate thermal throttling. Compare all timings and process peak memory, not just the fastest sample. The benchmark does not change the wallet's two-worker library. VmHWM is for each synthetic process, not total wallet memory.
+
+The bundled debug app starts deterministic public setup when its native bridge loads. Native ready measures the setup computation. Wallet setup wait measures remaining queue and execution time on the first WebView warm request. Neither measures total time to unlock. The existing arxon-tx warm_wait_ms measures additional preparation wait at payment time.

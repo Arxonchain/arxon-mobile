@@ -100,17 +100,24 @@ export async function publicOutputs(leaves: Hex[], useDeviceCache = true) {
             if (tx.hash !== hash || !tx.blockHash || tx.to?.toLowerCase() !== PRECOMPILE.submit) return;
             const rows = outputsFromInput(tx.input).filter((o) => tree.has(o.cm) && !result.has(o.cm));
             if (!rows.length) return;
-            const receipt = await client.getTransactionReceipt({ hash });
+            const decoded = decodeFunctionData({ abi: SUBMIT_ABI, data: tx.input });
+            // Both requests are for public transaction data. Bind the timestamp to the
+            // exact mined block and still require the successful receipt before credit.
+            const [receipt, mined] = await Promise.all([
+              client.getTransactionReceipt({ hash }),
+              decoded.functionName === 'submitPrivateTransfer' && tx.blockNumber != null
+                ? client.getBlock({ blockNumber: tx.blockNumber })
+                : Promise.resolve(null),
+            ]);
             if (
               receipt.status !== 'success' ||
               receipt.transactionHash !== hash ||
               receipt.blockHash !== tx.blockHash
             )
               return;
-            const decoded = decodeFunctionData({ abi: SUBMIT_ABI, data: tx.input });
             let origin: Origin | undefined;
             if (decoded.functionName === 'submitPrivateTransfer') {
-              const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+              const block = mined ?? await client.getBlock({ blockNumber: receipt.blockNumber });
               if (block.hash !== receipt.blockHash) throw Error('Unconfirmed payment block');
               const at = Number(block.timestamp) * 1000;
               if (!Number.isSafeInteger(at) || at <= 0) throw Error();

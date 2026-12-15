@@ -95,6 +95,15 @@ function workerHandle() {
       const job = workerWaiters.get(event.data.id);
       if (!job) return;
       workerWaiters.delete(event.data.id);
+      // On native builds only key derivation needs WASM. Release its heap once
+      // every queued operation has replied. A later unlock can spawn a new worker.
+      if (worker === proveWorker && !workerWaiters.size && nativeBridge()) {
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.terminate();
+        proveWorker = null;
+        warming = null;
+      }
       if (event.data.boot) workerBroken = true;
       if (event.data.metrics) job.metrics?.(event.data.metrics);
       if (event.data.ok) job.resolve(event.data.result);

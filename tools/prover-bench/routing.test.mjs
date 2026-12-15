@@ -21,8 +21,9 @@ const bridge = {postMessage(text) {
 globalThis.window = {location:new URL('https://localhost/'),ArxonLocalProof:bridge}
 window.top = window
 globalThis.document = {}
-let workerCalls = 0
+let workerCalls = 0, terminated = 0
 globalThis.Worker = class {
+  terminate() { terminated++ }
   postMessage({id}) {
     workerCalls++
     queueMicrotask(()=>this.onmessage({data:{id,ok:true,result:true,metrics:{computeMs:1}}}))
@@ -39,6 +40,11 @@ fail = true
 await assert.rejects(api.proveTransfer(input),/Native proof failed/)
 assert.deepEqual(calls,[0,1,2,3,2])
 assert.equal(workerCalls,0)
+await Promise.all([api.proveKeys('dummy'),api.proveKeys('dummy')])
+assert.equal(terminated,1)
+await api.proveKeys('dummy')
+assert.equal(terminated,2)
+workerCalls = 0
 for (const state of ['iframe','remote','missing']) {
   window.top = state === 'iframe' ? {} : window
   window.location = new URL(state === 'remote' ? 'https://example.com/' : 'https://localhost/')
@@ -46,4 +52,5 @@ for (const state of ['iframe','remote','missing']) {
   await api.proveShield({...input,onMetrics:m=>assert.equal(m.backend,'wasm')})
 }
 assert.equal(workerCalls,3)
+assert.equal(terminated,2)
 console.log('Passed native dispatch, warm-up, concurrency, failure and fallback checks')
