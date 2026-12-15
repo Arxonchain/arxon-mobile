@@ -1,7 +1,6 @@
 import { formatEther, type Hex } from 'viem';
 
 import { fetchNoteLeafCount, fetchNoteLeaves, fetchNoteLeavesRange } from './chain';
-import { debugWalletLog } from './debugWalletIngest';
 import { storage } from './storage';
 
 export type StoredNote = {
@@ -29,49 +28,66 @@ export async function loadNotes(): Promise<StoredNote[]> {
   const { openSecret } = await import('./cryptoBox');
   const pass = currentPassword();
   const box = sessionStore.getNotesBox();
-  if (box && pass) {
-    try {
-      const parsed = JSON.parse(await openSecret(pass, box)) as StoredNote[];
-      if (Array.isArray(parsed)) return parsed;
-    } catch {
-      /* fall through to plaintext */
+  if (!pass && (box || sessionStore.hasPassword())) return [];
+  if (!box && localStorage.getItem('arxon.notesBox') !== null) throw Error('Unreadable vault. Local notes preserved.');
+  const encrypted = box && pass ? parseNotes(await openSecret(pass, box)) : [];
+  const plain = await storage.getNotes();
+  return mergeNotes(encrypted, plain ? parseNotes(plain) : []);
+}
+
+function parseNotes(raw: string): StoredNote[] {
+  const rows = JSON.parse(raw);
+  if (!Array.isArray(rows)) throw Error('Invalid vault records. Original data preserved.');
+  return rows;
+}
+
+export function mergeNotes(current: StoredNote[], incoming: StoredNote[]) {
+  const byCommitment = new Map<string, StoredNote>();
+  for (const row of [...current, ...incoming]) {
+    const id = row.cm.toLowerCase();
+    const old = byCommitment.get(id);
+    if (old && (old.pk.toLowerCase() !== row.pk.toLowerCase() ||
+      old.rho.toLowerCase() !== row.rho.toLowerCase() || old.amountWei !== row.amountWei ||
+      old.cv.toLowerCase() !== row.cv.toLowerCase())) {
+      throw Error('Conflicting vault records. Original data preserved.');
     }
+    byCommitment.set(id, { ...row, spent: Boolean(old?.spent || row.spent) });
   }
-  return loadJson(storage.getNotes, []);
+  return Array.from(byCommitment.values());
 }
 
 export async function loadLeaves(): Promise<Hex[]> {
   return loadJson(storage.getLeaves, []);
 }
 
+let writes = Promise.resolve();
+
+// Serialize read/merge/seal so a delayed refresh cannot erase a new note or undo a spend.
 export async function saveNotes(notes: StoredNote[]): Promise<void> {
   const { currentPassword, sessionStore } = await import('./session');
-  const { sealSecret } = await import('./cryptoBox');
+  const { sealSecret, openSecret } = await import('./cryptoBox');
   const pass = currentPassword();
-  const payload = JSON.stringify(notes);
-  if (pass) {
-    sessionStore.setNotesBox(await sealSecret(pass, payload));
-    await storage.clearNotes();
-    // #region agent log
-    debugWalletLog('C', 'notes.ts:saveNotes', 'notes written encrypted', {
-      encrypted: true,
-      noteCount: notes.length,
-      unspent: notes.filter((n) => !n.spent).length,
-      plaintextNotesPresent: !!localStorage.getItem('arxon.notes'),
-      notesBoxPresent: !!localStorage.getItem('arxon.notesBox'),
-    }, 'post-fix');
-    // #endregion
-    return;
-  }
-  await storage.setNotes(payload);
-  // #region agent log
-  debugWalletLog('C', 'notes.ts:saveNotes', 'notes written plaintext', {
-    encrypted: false,
-    noteCount: notes.length,
-    unspent: notes.filter((n) => !n.spent).length,
-    notesWithRho: notes.filter((n) => typeof n.rho === 'string' && n.rho.length > 8).length,
-  }, 'post-fix');
-  // #endregion
+  const run = writes.then(async () => {
+    const check = () => {
+      if (pass !== currentPassword() || (!pass && (sessionStore.hasPassword() || sessionStore.getNotesBox()))) {
+        throw Error('Unlock the wallet before saving vault records.');
+      }
+    };
+    check();
+    const payload = JSON.stringify(mergeNotes(await loadNotes(), notes));
+    if (pass) {
+      const box = await sealSecret(pass, payload);
+      if (await openSecret(pass, box) !== payload) throw Error('Vault encryption check failed.');
+      check();
+      sessionStore.setNotesBox(box);
+      await storage.clearNotes();
+    } else {
+      check();
+      await storage.setNotes(payload);
+    }
+  });
+  writes = run.catch(() => {});
+  await run;
 }
 
 export async function saveLeaves(leaves: Hex[]): Promise<void> {

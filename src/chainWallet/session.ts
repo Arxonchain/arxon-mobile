@@ -240,8 +240,7 @@ export async function migratePlainSecrets(password: string, mnemonic?: string | 
   }
   const plainNotes = await storage.getNotes();
   if (plainNotes) {
-    sessionStore.setNotesBox(await sealSecret(password, plainNotes));
-    await storage.clearNotes();
+    await saveNotes(await loadNotes());
   }
   // #region agent log
   debugWalletLog('C', 'session.ts:migratePlainSecrets', 'notes at rest after migrate', {
@@ -254,7 +253,7 @@ export async function migratePlainSecrets(password: string, mnemonic?: string | 
 export async function dropPlainSecretsIfEncrypted() {
   if (sessionStore.getBox()) await storage.clearMnemonic();
   if (sessionStore.getSkBox()) await storage.clearShieldedSk();
-  if (sessionStore.getNotesBox()) await storage.clearNotes();
+  // saveNotes clears legacy records only after a verified encrypted merge.
 }
 
 export async function unlockWithPassword(password: string): Promise<string | null> {
@@ -264,8 +263,11 @@ export async function unlockWithPassword(password: string): Promise<string | nul
   if (box) {
     try {
       const opened = parseWalletSecret(await openSecret(password, box));
-      if (opened.sk) await persistShieldedSk(opened.sk);
-      if (opened.notes?.length) await saveNotes(opened.notes);
+      if (opened.sk && !sessionStore.getSkBox() && !(await storage.getShieldedSk())) await persistShieldedSk(opened.sk);
+      // The envelope may predate a deposit or spend. Prefer the live journal.
+      if (opened.notes?.length && !sessionStore.getNotesBox() && !(await storage.getNotes())) {
+        await saveNotes(opened.notes);
+      }
       return opened.mnemonic;
     } catch {
       return null;

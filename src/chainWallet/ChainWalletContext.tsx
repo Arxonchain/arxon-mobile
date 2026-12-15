@@ -261,12 +261,12 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     const localNotes = await loadNotes();
     let skHex = saved;
     let derivedFromMnemonic = false;
-    let discardedUnusedRandom = false;
-    if (mnemonic && (localNotes.length === 0 || !saved)) {
+    const discardedUnusedRandom = false;
+    if (mnemonic && !saved) {
       try {
         const derived = deriveShieldedSkHex(mnemonic, accountIndex);
         derivedFromMnemonic = true;
-        discardedUnusedRandom = !!saved && localNotes.length === 0 && saved.toLowerCase() !== derived.toLowerCase();
+
         skHex = derived;
       } catch {
         derivedFromMnemonic = false;
@@ -444,11 +444,16 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     const opened = parseWalletSecret(phrase);
     assertWalletSecret(opened.mnemonic, 'phrase');
     resolveAccount(opened.mnemonic, 0);
+    const existing = await loadNotes();
+    if (existing.length && opened.notes?.length &&
+        opened.notes.some(n => !existing.some(e => e.pk.toLowerCase() === n.pk.toLowerCase()))) {
+      throw Error('Use a separate wallet for a different shielded key.');
+    }
     sessionStore.markImported();
     if (opened.sk) await persistShieldedSk(opened.sk);
     if (opened.notes?.length) {
       await saveNotes(opened.notes);
-      setNotes(opened.notes);
+      setNotes(await loadNotes());
     }
     await persistWalletSecret(opened.mnemonic);
     setMnemonic(opened.mnemonic);
