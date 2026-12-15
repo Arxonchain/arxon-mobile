@@ -1,3 +1,4 @@
+import { WalletScanButton } from './WalletScanButton';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { START_URL } from '@/chainWallet/chain';
@@ -212,6 +213,7 @@ function MainnetHome({ id, go, back, behind }: { id: string; go: Go; back?: () =
           </button>
         </div>
         <div style={{ display: 'flex', gap: compact ? 8 : 10 }}>
+          <WalletScanButton home="circle" />
           <CircleBtn label="Search" onClick={() => go('search')}><FigmaImg src={art('search.svg')} width={20} height={20} /></CircleBtn>
           <CircleBtn label="Notifications" onClick={() => go('notifications')}><FigmaImg src={art('bell.svg')} width={20} height={20} /></CircleBtn>
         </div>
@@ -355,6 +357,7 @@ function LiveMainnetHome({
         <header style={{ height: 42, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <LiveAvatar photo={photo} accountIndex={live?.accountIndex ?? 0} onOpen={() => setAccountsMode('list')} />
           <div style={{ display: 'flex', alignItems: 'center', height: 36, borderRadius: 18, overflow: 'hidden', flexShrink: 0, boxSizing: 'border-box', ...headerGlass }}>
+            <WalletScanButton home="pill" />
             <button type="button" aria-label="Search" onClick={() => go('search')} style={{ width: 40, height: 36, border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
               <FigmaImg src={art('search.svg')} width={16} height={16} />
             </button>
@@ -569,7 +572,8 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
             </button>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <CircleBtn label="Search" onClick={() => go('search')}><FigmaImg src={art('search.svg')} width={20} height={20} /></CircleBtn>
+            <WalletScanButton home="circle" />
+          <CircleBtn label="Search" onClick={() => go('search')}><FigmaImg src={art('search.svg')} width={20} height={20} /></CircleBtn>
             <CircleBtn label="Notifications" onClick={() => go('notifications')}><FigmaImg src={art('bell.svg')} width={20} height={20} /></CircleBtn>
           </div>
         </header>
@@ -750,6 +754,7 @@ function LiveTestnetHome({
         <header style={{ height: 42, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <LiveAvatar photo={photo} accountIndex={live?.accountIndex ?? 0} onOpen={() => setAccountsMode('list')} />
           <div style={{ display: 'flex', alignItems: 'center', height: 36, borderRadius: 18, overflow: 'hidden', flexShrink: 0, boxSizing: 'border-box', ...headerGlass }}>
+            <WalletScanButton home="pill" />
             <button type="button" aria-label="Search" onClick={() => go('search')} style={{ width: 40, height: 36, border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
               <FigmaImg src={art('search.svg')} width={16} height={16} />
             </button>
