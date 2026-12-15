@@ -96,9 +96,14 @@ function inspect(slot,apk) {
   const aapt = buildTools()
   verify(slot,query(aapt,['dump','badging',apk]),query(aapt,['dump','xmltree',apk,'AndroidManifest.xml']),query(aapt,['list',apk]))
 }
+// Gradle uses the directory basename as its default root project name.
+export function createLabDir(parent) {
+  return mkdtempSync(join(parent,'arl-'))
+}
+
 function build(slot, apk) {
   const source = join(root,'android')
-  const dir = mkdtempSync(join(root,'.arl-'))
+  const dir = createLabDir(root)
   try {
     cpSync(source,dir,{recursive:true,filter:path=>{
       const parts = relative(source,path).split(sep)

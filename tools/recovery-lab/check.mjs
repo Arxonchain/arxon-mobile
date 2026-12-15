@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { stage, verify } from './run.mjs'
+import { createLabDir, stage, verify } from './run.mjs'
 
 const base = fileURLToPath(new URL('../../android/app/',import.meta.url))
 for (const slot of ['A','B']) {
-  const dir = mkdtempSync(join(tmpdir(),'lab-fixture-'))
+  const dir = createLabDir(tmpdir())
   const id = 'xyz.arxonchain.app.recovery'+slot.toLowerCase()
   const path = p => join(dir,'app',p)
   const write = (p,text) => {mkdirSync(dirname(path(p)),{recursive:true});writeFileSync(path(p),text)}
   const read = p => readFileSync(path(p),'utf8')
   const assets = 'src/main/assets/'
   try {
+    assert.match(basename(dir), /^arl-[a-zA-Z0-9]+$/, "Invalid Gradle root directory name")
     for (const p of ['build.gradle','src/main/AndroidManifest.xml','src/debug/AndroidManifest.xml',
       'src/main/res/values/strings.xml','src/main/java/xyz/arxonchain/app/MainActivity.java'])
       write(p,readFileSync(join(base,p)))
