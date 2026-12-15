@@ -49,7 +49,6 @@ type Kit = Awaited<ReturnType<typeof WalletKit.init>>;
 
 let kit: Kit | null = null;
 let kitProjectId = '';
-let activeCore: Core | undefined;
 
 export function wcReady(): boolean {
   return kit != null;
@@ -67,7 +66,6 @@ export async function initWalletKit(projectId: string): Promise<Kit> {
     metadata: METADATA,
     signConfig: { disableRequestQueue: true },
   });
-  activeCore = core;
   kitProjectId = id;
   return kit;
 }
@@ -472,17 +470,8 @@ async function within<T>(task: Promise<T>, ms: number, code: string) {
 
 export async function pairWalletLink(uri: string) {
   const wallet = getWalletKit();
-  const relay = activeCore?.relayer;
-  if (!relay) throw new Error('WC_START');
   if (navigator.onLine === false) throw new Error('WC_OFFLINE');
-  if (relay.connected === false && typeof relay.transportOpen === 'function') {
-    try {
-      await within(relay.transportOpen(), 12000, 'WC_RELAY');
-    } catch {
-      if (!relay.connected) throw new Error('WC_RELAY');
-    }
-    if (!relay.connected) throw new Error('WC_RELAY');
-  }
-  if (wallet !== kit) throw new Error('WC_START');
+  // Core skips transportOpen without topics. pair() registers the first
+  // subscription, so a disconnected relay is normal on the first scan.
   await within(wallet.pair({ uri }), 25000, 'WC_PAIR_TIMEOUT');
 }
