@@ -52,12 +52,12 @@ async function page(suffix: string) {
   return rows;
 }
 // Public ciphertexts only. The initial cache is optional and never sets the scan limit.
-export async function publicOutputs(leaves: Hex[]) {
+export async function publicOutputs(leaves: Hex[], useDeviceCache = true) {
   const tree = new Set(leaves),
     result = new Map<Hex, Output>();
   for (const row of bootstrap) if (tree.has(row[0])) result.set(row[0], row);
   try {
-    for (const row of JSON.parse(localStorage.getItem(key) || '[]')) {
+    for (const row of JSON.parse((useDeviceCache && localStorage.getItem(key)) || '[]')) {
       if (
         Array.isArray(row) &&
         (row.length === 3 ||
@@ -126,7 +126,7 @@ export async function publicOutputs(leaves: Hex[]) {
         if (result.size === tree.size) break;
       }
       try {
-        localStorage.setItem(key, JSON.stringify([...result.values()]));
+        if (useDeviceCache) localStorage.setItem(key, JSON.stringify([...result.values()]));
       } catch {
         /* Optional cache */
       }
@@ -135,3 +135,4 @@ export async function publicOutputs(leaves: Hex[]) {
   }
   return result;
 }
+

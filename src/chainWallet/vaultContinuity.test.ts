@@ -1,3 +1,4 @@
+import {compareRecovery} from './vaultRecoveryCheck';
 import { withVaultReceipts } from './vaultReceipts';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { hexToBytes, toHex, type Hex } from 'viem';
@@ -130,3 +131,16 @@ it('credits a private receipt automatically and repairs history without double c
   expect(withVaultReceipts([], saved, pk)).toEqual([]);
   expect(inspectVault(peer, peerPk, leaves, used, saved, map).updates).toEqual([]);
 });
+
+it('reconstructs from a phrase with no saved journal and compares individual commitments',()=>{
+  expect(compareRecovery(phrase,0,leaves.slice(63),used,outputs,pk,[change])).toContain('Rebuilt 0.6 tARX');
+  expect(compareRecovery(phrase,0,leaves.slice(63),used,outputs,pk,[{...change,cm:payment.cm}])).toContain('Partial match');
+  expect(compareRecovery(phrase,1,leaves.slice(63),used,outputs,pk,[change])).toContain('Key mismatch');
+  expect(()=>compareRecovery(phrase,0,leaves,used,outputs,pk,[change])).toThrow();
+});
+it('cannot silently use a saved note when the chain ciphertext is unavailable',()=>{
+  const partial=new Map(outputs);
+  partial.set(change.cm,[change.cm,change.cv,'0x']);
+  expect(compareRecovery(phrase,0,leaves.slice(63),used,partial,pk,[change])).toContain('Partial match');
+});
+

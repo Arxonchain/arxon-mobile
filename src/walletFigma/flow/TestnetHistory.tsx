@@ -1,3 +1,4 @@
+import { PhraseCheck } from './PhraseCheck';
 import { useState } from 'react';
 import { font } from '@/walletFigma/tokens';
 import { useLiveFrame, type LiveActivity } from './liveFrame';
@@ -51,6 +52,7 @@ export function TestnetHistory({ go, limit, place: lockedPlace, tone }: { go: Go
           </div>
         </>
       )}
+      {limit && live?.app && import.meta.env.VITE_ARXON_PHRASE_CHECK === '1' ? <PhraseCheck /> : null}
       <CardLoad kind="rows" n={limit ?? 5}>
       {rows.length === 0 ? (
         <p style={{ margin: '4px 0 0', fontSize: 13, color: '#8b9097', lineHeight: 1.4 }}>
@@ -123,3 +125,4 @@ function Chip({ label, on, onClick }: { label: string; on: boolean; onClick: () 
     </button>
   );
 }
+

@@ -25,7 +25,7 @@ async function query(method: string, params: unknown[]) {
 }
 
 // Fetch the entire public registry. Never send individual wallet nullifiers to RPC.
-async function registry() {
+export async function registry() {
   const head = await query('chain_getBlockHash', []);
   if (!/^0x[a-f0-9]{64}$/.test(head)) throw Error();
   const n = await query('state_getStorage', [count, head]);
@@ -200,4 +200,5 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     throw Error('Vault sync incomplete');
   }
 }
+
 
