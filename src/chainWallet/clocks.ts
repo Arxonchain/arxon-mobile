@@ -1,4 +1,4 @@
-export type TxPhase = 'Processing' | 'Proved' | 'In block';
+export type TxPhase = 'Processing' | 'Proving' | 'Proved' | 'Submitted' | 'In block' | 'Synced' | 'Sync delayed' | 'Reverted' | 'Unknown';
 
 export type TxClocks = {
   tapAt: number;
@@ -10,7 +10,7 @@ export type TxClocks = {
   inBlockAt?: number;
 };
 
-export type TxPhaseFn = (phase: TxPhase) => void;
+export type TxPhaseFn = (phase: TxPhase, hash?: string) => void;
 
 export function startClocks(): TxClocks {
   return { tapAt: Date.now() };

@@ -1,3 +1,5 @@
+import type { TxPhase, TxPhaseFn } from '@/chainWallet/clocks';
+import { vaultLabels, vaultProgress } from '@/chainWallet/vaultProgress';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { getAddress, type Address } from 'viem';
@@ -92,6 +94,7 @@ export type LiveActivity = {
 export type LiveSendMode = 'home' | 'vault' | 'private' | 'unshield';
 
 export type TxFlight = {
+  stage?: TxPhase;
   screen: string;
   done: string;
   title: string;
@@ -378,19 +381,23 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const [flight, setFlight] = useState<TxFlight | null>(null);
   const [notices, setNotices] = useState<WalletNotice[]>([]);
   const nidSeq = useRef(0);
-  const trackFlight = useCallback((next: TxFlight) => {
-    setFlight(next);
+  const trackFlight = useCallback((next: TxFlight, updateOnly = false) => {
+    setFlight(current => updateOnly && current?.nid !== next.nid ? current : next);
     const body = next.phase === 'processing'
-      ? 'Going through'
+      ? (next.stage ? vaultLabels[next.stage] : 'Going through')
       : next.phase === 'done'
         ? 'Completed'
         : (next.detail || 'Failed');
-    const resume = next.phase === 'done' ? 'activity' : next.screen;
+    const resume = next.phase === 'done' || next.hash ? 'activity' :
+      next.stage && next.phase === 'processing' ? next.done : next.screen;
     setNotices((prev) => [
       { id: next.nid, title: next.title, body, status: next.phase, resume, at: Date.now() },
       ...prev.filter((row) => row.id !== next.nid),
     ].slice(0, 12));
   }, []);
+  const followVault = useCallback((flight: TxFlight): TxPhaseFn => (stage, hash) => {
+    trackFlight({ ...flight, ...vaultProgress(stage, hash) }, true);
+  }, [trackFlight]);
   const startFlight = useCallback((meta: Pick<TxFlight, 'screen' | 'done' | 'title'>): TxFlight => {
     nidSeq.current += 1;
     const next: TxFlight = { ...meta, nid: `tx-${nidSeq.current}`, phase: 'processing' };
@@ -818,15 +825,13 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           if (wallet.network !== 'arxon') await wallet.setNetwork('arxon');
         }
         if (mode === 'vault') {
-          const hash = await wallet.sendShielded(amount, paymentFlags ?? VAULT_FLAGS);
-          trackFlight({ ...flying, phase: 'done', hash });
+          await wallet.sendShielded(amount, paymentFlags ?? VAULT_FLAGS, followVault(flying));
           return;
         }
         if (mode === 'unshield') {
           const dest = to.trim();
           if (!/^0x[0-9a-fA-F]{40}$/.test(dest)) throw new Error('Unshield needs a 0x address.');
-          const hash = await wallet.sendUnshield(getAddress(dest) as Address, amount, paymentFlags ?? UNSHIELD_FLAGS);
-          trackFlight({ ...flying, phase: 'done', hash });
+          await wallet.sendUnshield(getAddress(dest) as Address, amount, paymentFlags ?? UNSHIELD_FLAGS, followVault(flying));
           return;
         }
         if (mode === 'private') {
@@ -837,8 +842,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
             : flags.hideSender || flags.hideReceiver || flags.hideAmount
               ? flags
               : VAULT_FLAGS;
-          const hash = await wallet.sendPrivate(dest, amount, privateFlags);
-          trackFlight({ ...flying, phase: 'done', hash });
+          await wallet.sendPrivate(dest, amount, privateFlags, followVault(flying));
           return;
         }
         const dest = to.trim();
@@ -927,6 +931,10 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         setActivity(await loadActivity());
         trackFlight({ ...flying, phase: 'done', hash });
       } catch (e) {
+        if (e instanceof PendingTxError && flying.screen !== 'send-review') {
+          followVault(flying)('Unknown', e.hash);
+          return;
+        }
         const pending = e instanceof PendingTxError;
         const detail = pending ? (e instanceof Error ? e.message : 'Transaction submitted') : plainTxError(e);
         trackFlight({ ...flying, phase: pending ? 'done' : 'error', detail, hash: e instanceof PendingTxError ? e.hash : flying.hash });
@@ -934,7 +942,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         throw new Error(detail);
       }
     },
-    [wallet, startFlight, trackFlight],
+    [wallet, startFlight, trackFlight, followVault],
   );
 
   const addrsNow = () => ({
@@ -1300,9 +1308,12 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       const flying = startFlight({ screen: 'vault-review', done: 'vault-done', title: 'Shield in' });
       try {
         if (wallet.network !== 'arxon') await wallet.setNetwork('arxon');
-        const hash = await wallet.sendShielded(amount, VAULT_FLAGS);
-        trackFlight({ ...flying, phase: 'done', hash });
+        await wallet.sendShielded(amount, VAULT_FLAGS, followVault(flying));
       } catch (e) {
+        if (e instanceof PendingTxError && flying.screen !== 'send-review') {
+          followVault(flying)('Unknown', e.hash);
+          return;
+        }
         const pending = e instanceof PendingTxError;
         const detail = pending ? (e instanceof Error ? e.message : 'Transaction submitted') : plainTxError(e);
         trackFlight({ ...flying, phase: pending ? 'done' : 'error', detail, hash: e instanceof PendingTxError ? e.hash : flying.hash });
@@ -1314,9 +1325,12 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       const flying = startFlight({ screen: 'move-home', done: 'move-home-done', title: 'Move to Home' });
       try {
         if (wallet.network !== 'arxon') await wallet.setNetwork('arxon');
-        const hash = await wallet.sendUnshield(wallet.address, amount, UNSHIELD_FLAGS);
-        trackFlight({ ...flying, phase: 'done', hash });
+        await wallet.sendUnshield(wallet.address, amount, UNSHIELD_FLAGS, followVault(flying));
       } catch (e) {
+        if (e instanceof PendingTxError && flying.screen !== 'send-review') {
+          followVault(flying)('Unknown', e.hash);
+          return;
+        }
         const pending = e instanceof PendingTxError;
         const detail = pending ? (e instanceof Error ? e.message : 'Transaction submitted') : plainTxError(e);
         trackFlight({ ...flying, phase: pending ? 'done' : 'error', detail, hash: e instanceof PendingTxError ? e.hash : flying.hash });
@@ -1491,6 +1505,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     flight,
     notices,
     startFlight,
+    followVault,
     trackFlight,
     labelRev,
     refreshing,

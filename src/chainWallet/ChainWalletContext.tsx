@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { formatEther, parseEther, type Address } from 'viem';
 
+import { nativeBridge } from './nativeProver';
 import { vaultSignal, syncDue } from './vaultSync';
 import { pushActivity, saveClocks } from './activity';
 import { assertKnownAnchor, DEFAULT_RPC, liveRpcUrl, PendingTxError, PRECOMPILE, publicClient, waitIncluded, walletClient } from './chain';
@@ -146,6 +147,7 @@ async function settleAfterSubmit(
   afterOk: () => Promise<void>,
   confirmedTitle: string,
   confirmedBody: string,
+  onPhase?: TxPhaseFn,
 ) {
   try {
     const receipt = await waitIncluded(rpcUrl, hash);
@@ -154,19 +156,28 @@ async function settleAfterSubmit(
     if (included != null) rememberIncludeMs(included);
     logTxClocks(kind, hash, clocks, receipt.status);
     await saveClocks(hash, clocks).catch(() => undefined);
+    if (onPhase && receipt.status !== 'success' && receipt.status !== 'reverted') {
+      onPhase('Unknown', hash);
+      return;
+    }
     if (receipt.status !== 'success') {
+      onPhase?.('Reverted', hash);
       notifyTx('Send failed', `${amount} tARX did not go through.`, `tx-fail-${hash}`);
       return;
     }
     try {
+      onPhase?.('In block', hash);
       await afterOk();
     } catch {
+      onPhase?.('Sync delayed', hash);
       notifyTx('Transaction confirmed', 'Vault sync incomplete. Reopen your wallet. Do not resend.', `tx-sync-${hash}`);
       return;
     }
+    onPhase?.('Synced', hash);
     notifyTx(confirmedTitle, confirmedBody, `tx-ok-${hash}`);
   } catch (e) {
-    if (e instanceof PendingTxError) {
+    if (onPhase || e instanceof PendingTxError) {
+      onPhase?.('Unknown', hash);
       notifyTx('Still sending', `${amount} tARX is still going through.`, `tx-wait-${hash}`);
       return;
     }
@@ -388,6 +399,11 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready || !mnemonic) return;
+    // Native setup runs off the UI thread and shares one promise with explicit payments.
+    if (nativeBridge()) {
+      void warmProver();
+      return;
+    }
     const warm = () => {
       void warmProver();
     };
@@ -560,6 +576,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const unlockSession = useCallback(async (password: string) => {
     const secret = await unlockWithPassword(password);
     if (!secret) return false;
+    // Start public proving-key setup during restoration, only after password validation.
+    if (nativeBridge()) void warmProver();
     await migratePlainSecrets(password, secret);
     const restored = await loadNotes();
     setNotes(restored);
@@ -637,6 +655,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const savedKey = await readShieldedSk();
       if (!savedKey || !shieldedPk) throw Error('Unlock the vault and wait for the key before shielding.');
       const expiry = await newExpiry(rpcUrl);
+      onPhase?.('Proving');
       clocks.proofStartAt = Date.now();
       const proof = await proveShield({
         amountWei: wei,
@@ -660,6 +679,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
           gas: BigInt(8_000_000),
       }, accountIndex);
       stampSent(clocks);
+      onPhase?.('Submitted', hash);
       await pushActivity({
         hash,
         kind: 'shield',
@@ -670,10 +690,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         token: 'tARX',
         network: 'arxon',
         clocks: { ...clocks },
-      });
-      notifyTx(TITLE_SHIELD, creditedToYourVaultCopy(amount), `tx-sent-${hash}`);
+      }).catch(() => setNotesError('Submitted. History update delayed. Do not resend.'));
+      notifyTx('Transaction submitted', 'Waiting for confirmation.', `tx-sent-${hash}`);
       void settleAfterSubmit(rpcUrl, hash, clocks, 'shield', amount, async () => {
-        onPhase?.('In block');
         await commitOutputs(
           [
             {
@@ -687,7 +706,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
           proof.pk_hex
         );
         void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
-      }, TITLE_SHIELD, creditedToYourVaultCopy(amount));
+      }, TITLE_SHIELD, creditedToYourVaultCopy(amount), onPhase);
       return hash;
     },
     [mnemonic, rpcUrl, refreshNotes, accountIndex, shieldedPk]
@@ -710,6 +729,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         wei,
       );
       const expiry = await newExpiry(rpcUrl);
+      onPhase?.('Proving');
       clocks.proofStartAt = Date.now();
       const proof = await proveTransfer({
         amountWei: wei,
@@ -728,6 +748,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const data = transferCalldata(proof);
       const hash = await submitRelayed(rpcUrl, data, () => checkExpiry(rpcUrl, proof.expiry_block));
       stampSent(clocks);
+      onPhase?.('Submitted', hash);
       await pushActivity({
         hash,
         kind: 'private',
@@ -738,15 +759,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         token: 'tARX',
         network: 'arxon',
         clocks: { ...clocks },
-      });
+      }).catch(() => setNotesError('Submitted. History update delayed. Do not resend.'));
       pendingCms.current.add(note.cm.toLowerCase());
-      notifyTx(TITLE_PRIVATE, walletReceivesCopy(amount, recipientPk), `tx-sent-${hash}`);
+      notifyTx('Transaction submitted', 'Waiting for confirmation.', `tx-sent-${hash}`);
       void settleAfterSubmit(rpcUrl, hash, clocks, 'private pay', amount, async () => {
-        onPhase?.('In block');
         pendingCms.current.delete(note.cm.toLowerCase());
         await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
         void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
-      }, TITLE_PRIVATE, creditedToTheirVaultCopy(amount, recipientPk)).finally(() => {
+      }, TITLE_PRIVATE, creditedToTheirVaultCopy(amount, recipientPk), onPhase).finally(() => {
         pendingCms.current.delete(note.cm.toLowerCase());
       });
       return hash;
@@ -771,6 +791,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         wei,
       );
       const expiry = await newExpiry(rpcUrl);
+      onPhase?.('Proving');
       clocks.proofStartAt = Date.now();
       const proof = await proveUnshield({
         amountWei: wei,
@@ -789,6 +810,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const data = unshieldCalldata(proof, to);
       const hash = await submitRelayed(rpcUrl, data, () => checkExpiry(rpcUrl, proof.expiry_block));
       stampSent(clocks);
+      onPhase?.('Submitted', hash);
       await pushActivity({
         hash,
         kind: 'unshield',
@@ -799,16 +821,15 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         token: 'tARX',
         network: 'arxon',
         clocks: { ...clocks },
-      });
+      }).catch(() => setNotesError('Submitted. History update delayed. Do not resend.'));
       pendingCms.current.add(note.cm.toLowerCase());
-      notifyTx(TITLE_UNSHIELD, walletReceivesCopy(amount, to), `tx-sent-${hash}`);
+      notifyTx('Transaction submitted', 'Waiting for confirmation.', `tx-sent-${hash}`);
       void settleAfterSubmit(rpcUrl, hash, clocks, 'unshield', amount, async () => {
-        onPhase?.('In block');
         pendingCms.current.delete(note.cm.toLowerCase());
         await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
         void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
         void refreshBalance().catch(() => setNotesError('Unshield confirmed. Refresh your public balance.'));
-      }, TITLE_UNSHIELD, creditedToWalletCopy(amount, to)).finally(() => {
+      }, TITLE_UNSHIELD, creditedToWalletCopy(amount, to), onPhase).finally(() => {
         pendingCms.current.delete(note.cm.toLowerCase());
       });
       return hash;

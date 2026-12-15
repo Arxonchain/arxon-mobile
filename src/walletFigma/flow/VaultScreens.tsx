@@ -19,8 +19,7 @@ import { applyNetwork, listNetworks, selectedNetwork } from './homeNetworks';
 import { briefAddr } from './briefAddr';
 import { isTxCancelled, plainTxError } from '@/chainWallet/txError';
 import { FailSheet } from './FailSheet';
-import { etaSecondsLabel } from '@/chainWallet/clocks';
-import { recipientCreditedInCopy, vaultCreditedInCopy } from '@/chainWallet/txNotify';
+import { vaultLabels } from '@/chainWallet/vaultProgress';
 import { warmProver } from '@/chainWallet/prove';
 import { TestnetHistory } from './TestnetHistory';
 import { clusterBlue, FROST_PLACEHOLDER_CSS, frostAvail, frostField, frostIcon, frostInput, frostPanel, FrostLine, FrostNote, HintCard, itemCard, LiveHead, liveGhost, livePrimary, PullHint } from './LiveScroll';
@@ -1114,38 +1113,39 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
     go('vault-failed');
   }, [failed, live, go]);
   useEffect(() => {
-    if (!hash || failed || live?.flight?.phase === 'processing' || !live?.app) return;
+    if (!hash || failed || live?.flight?.phase !== 'done' || live.flight.done !== id || !live.app) return;
     void live.openTx(hash, { detail: 'short' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash, failed, live?.flight?.phase]);
   const backHome = id === 'move-home-done';
-  const eta = etaSecondsLabel();
-  const going = !!live?.app && live.flight?.phase === 'processing';
+  const stage = live?.flight?.stage;
+  const going = !!live?.app && (live.flight?.done !== id || live.flight.phase !== 'done');
+  const unknown = stage === 'Unknown';
+  const status = stage ? vaultLabels[stage] : going ? 'Preparing wallet' : 'Confirmed';
   const liveSent = !!live?.app && !failed && !going;
   const title = going
     ? (id === 'vault-done' ? 'Shielding' : id === 'priv-done' ? 'Sending' : id === 'unshield-done' ? 'Unshielding' : id === 'move-home-done' ? 'Moving' : 'Sending')
     : liveSent
-    ? 'Payment successful'
+    ? (id === 'vault-done' ? 'Shield confirmed' : id === 'priv-done' ? 'Payment confirmed' : backHome ? 'Transfer confirmed' : 'Unshield confirmed')
     : id === 'vault-done' ? 'Shielded' : id === 'move-home-done' ? 'Moved to Home' : id === 'priv-done' ? 'Private pay sent' : id === 'unshield-done' ? 'Unshielded' : 'Move failed';
   const shown = `${qty(num(amount || '0'))} ${liveTicker('ARX', !!live?.app)}`;
   const vaultNow = live?.app ? `${Number(live.shielded || 0).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${liveTicker('ARX', true)}` : undefined;
-  const credit = id === 'vault-done' ? vaultCreditedInCopy(eta) : recipientCreditedInCopy(eta);
   const dest = to?.trim() ? briefAddr(to) : vaultDest(id === 'priv-done', live?.app ? live.address : undefined);
-  const liveStatus: [string, string, string?] = going ? ['Status', 'Pending'] : ['Status', 'Successful'];
+  const liveStatus: [string, string, string?] = ['Status', status];
   const rows: [string, string, string?][] = failed
     ? [['Network fee', 'No fee charged'], ['Vault', 'Not moved'], ['Status', 'Failed']]
     : id === 'vault-done'
       ? live?.app
-        ? [['Where it is', 'Your Vault'], liveStatus, ...(going ? [] : [['Credit', credit] as [string, string]])]
+        ? [['To', 'Your Vault'], liveStatus]
         : [['Where it is', 'Your Vault'], ['Vault balance', vaultNow ?? 'Hidden'], ['Status', 'Successful']]
       : id === 'move-home-done'
         ? [['Home balance now', live?.app ? live.publicArx : '$1,188.60'], ['Vault balance', vaultNow ?? '$210.00'], liveStatus]
         : id === 'priv-done'
           ? live?.app
-            ? [['To', dest || 'Shielded note'], ['Network fee', feeText(true)], liveStatus, ...(going ? [] : [['Credit', credit] as [string, string]])]
+            ? [['To', dest || 'Shielded note'], ['Network fee', feeText(true)], liveStatus]
             : [['To', 'Shielded note'], ['Network fee', feeText(false)], ['Status', 'Successful'], ['Vault balance now', vaultNow ?? '$315.00']]
           : live?.app
-            ? [['To', dest], ['Network fee', feeText(true)], liveStatus, ...(going ? [] : [['Credit', credit] as [string, string]])]
+            ? [['To', dest], ['Network fee', feeText(true)], liveStatus]
             : [['To', vaultDest(false, live?.app ? live.address : undefined)], ['Network fee', feeText(!!live?.app)], ['Status', 'Successful'], ['Vault balance now', vaultNow ?? '$210.00']];
   function viewReceipt() {
     if (hash) void live?.openTx(hash, { detail: 'short' });
@@ -1164,7 +1164,7 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
         ]}
         primary="Try again"
         secondary="Back to Vault"
-        onPrimary={() => go('vault-review')}
+        onPrimary={() => go(live?.flight?.screen === 'priv-review' ? 'priv-review' : live?.flight?.screen === 'unshield-review' ? 'unshield-review' : 'vault-review')}
         onSecondary={fundedVault}
         extra={hash ? (
           <button type="button" onClick={viewReceipt} style={{ ...liveGhost, height: 40, marginTop: 4, color: '#0c1018', borderColor: 'rgba(12,16,24,0.16)' }}>
@@ -1178,18 +1178,38 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
     return (
       <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box', padding: '0 18px 28px' }}>
         <PhoneStatus />
-        <div style={{ marginTop: 110, width: 96, height: 96, borderRadius: 48, background: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <FigmaImg src="/wallet-figma/claim/check.svg" width={44} height={44} />
-        </div>
+        {going ? (
+          <div aria-hidden="true" style={{ marginTop: 110, width: 96, height: 96, borderRadius: 48, boxSizing: 'border-box',
+            border: '5px solid #1c2a44', borderTopColor: '#accafe', animation: unknown ? 'none' : 'vaultspin 1s linear infinite',
+            display: 'grid', placeItems: 'center', color: '#accafe', fontSize: 32 }}>
+            {unknown ? '?' : null}
+          </div>
+        ) : (
+          <div style={{ marginTop: 110, width: 96, height: 96, borderRadius: 48, background: '#accafe', display: 'grid', placeItems: 'center' }}>
+            <FigmaImg src="/wallet-figma/claim/check.svg" width={44} height={44} />
+          </div>
+        )}
         <p style={{ margin: '22px 0 0', fontSize: 22, fontWeight: 700 }}>{title}</p>
         <p style={{ margin: '8px 0 0', fontSize: 28, fontWeight: 700 }}>{shown}</p>
         <div style={{ marginTop: 22, width: '100%', padding: '8px 14px', ...frostPanel }}>
           {rows.map(([label, value]) => <FrostLine key={label} label={label} value={value} />)}
         </div>
-        {going ? null : (
+        <div role="status" aria-live="polite" style={{ marginTop: 18, width: '100%', textAlign: 'center', fontSize: 13, color: '#b6c4d8', lineHeight: 1.5 }}>
+          {unknown || stage === 'Sync delayed' ? live.flight?.detail : going ?
+            stage === 'Submitted' ? 'Waiting for Arxon Testnet. Do not resend.' :
+            stage === 'In block' ? 'Confirmed on-chain. Refreshing your wallet.' :
+            stage === 'Proving' ? 'Your device is creating the proof locally.' :
+            stage === 'Proved' ? 'Proof ready. Sending to Arxon Testnet.' :
+            'Keep the wallet open while it prepares.' : null}
+        </div>
+        {going && !unknown ? null : (
           <div style={{ marginTop: 'auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button type="button" onClick={() => backHome ? go('home-funded') : fundedVault()} style={livePrimary}>Done</button>
-            <button type="button" onClick={viewReceipt} style={liveGhost}>View private receipt</button>
+            <button type="button" onClick={() => {
+              live.clearFlight();
+              if (backHome) go('home-funded');
+              else fundedVault();
+            }} style={livePrimary}>Done</button>
+            {hash && !unknown && <button type="button" onClick={viewReceipt} style={liveGhost}>View private receipt</button>}
           </div>
         )}
       </div>

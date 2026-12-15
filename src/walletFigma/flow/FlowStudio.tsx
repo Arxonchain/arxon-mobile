@@ -327,7 +327,7 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
 
   useEffect(() => {
     if (!app || !live?.app || !live.flight) return;
-    if (live.flight.phase === 'processing' || live.flight.detail) return;
+    if (live.flight.stage || live.flight.phase === 'processing' || live.flight.detail) return;
     if (id === live.flight.done) live.clearFlight();
   }, [app, id, live]);
 
