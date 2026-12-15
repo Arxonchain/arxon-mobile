@@ -20,6 +20,7 @@ import {
   getSdkError,
   getWalletKit,
   initWalletKit,
+  pairWalletLink,
   listSessions,
   rpcFail,
   rpcResult,
@@ -148,7 +149,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setError(null);
     try {
-      await getWalletKit().pair({ uri: trimmed });
+      await pairWalletLink(trimmed);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       throw e;

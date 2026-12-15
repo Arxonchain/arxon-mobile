@@ -90,3 +90,5 @@ const primary: CSSProperties = { width: '100%', height: 48, marginTop: 16, borde
 const outline: CSSProperties = { width: '100%', height: 48, marginTop: 12, borderRadius: 12, border: '1px solid #2a3447', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
 const textBtn: CSSProperties = { marginTop: 8, width: '100%', minHeight: 44, border: 'none', background: 'none', color: '#accafe', fontFamily: font.sans, fontSize: 15, fontWeight: 600, cursor: 'pointer' };
 const accountRow: CSSProperties = { width: '100%', minHeight: 64, border: 'none', borderRadius: 14, background: '#1c2025', color: '#fff', fontFamily: font.sans, display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', cursor: 'pointer', boxSizing: 'border-box' };
+
+export const walletSheet = { dim, sheet, handle, title, copy, primary };
