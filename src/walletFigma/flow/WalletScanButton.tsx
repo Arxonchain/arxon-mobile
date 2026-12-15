@@ -14,10 +14,17 @@ export function WalletScanButton({ home }: { home?: 'pill' | 'circle' }) {
   useEffect(() => { if (live?.wcKind) { setPairing(''); setNotice(null); } }, [live?.wcKind]);
 
   useEffect(() => {
+    if (pairing === 'Connecting to dapp') {
+      // A slow SDK subscription is still active. Don't report a failed handshake.
+      const slow = window.setTimeout(() => setPairing(current =>
+        current === 'Connecting to dapp' ? 'Still connecting' : current
+      ), 25000);
+      return () => window.clearTimeout(slow);
+    }
     if (pairing !== 'Waiting for request') return;
     const timeout = window.setTimeout(() => {
       setPairing('');
-      setNotice('The dapp did not send a request. Keep the portal open and scan a new code. (WC_REQUEST)');
+      setNotice('No request received yet. Keep the portal open and scan a new code. (WC_REQUEST)');
     }, 25000);
     return () => window.clearTimeout(timeout);
   }, [pairing]);
@@ -53,8 +60,6 @@ export function WalletScanButton({ home }: { home?: 'pill' | 'circle' }) {
       setPairing('');
       setNotice(!read ? (message === 'permission' ? 'Allow camera access for Arxon Wallet.' : 'Camera could not start. Try again.')
         : message === 'WC_OFFLINE' ? 'Your phone is offline. Reconnect and scan again.'
-        : message === 'WC_RELAY' ? 'WalletConnect could not reach the relay. Switch between WiFi and mobile data, then scan again. (WC_RELAY)'
-        : message === 'WC_PAIR_TIMEOUT' ? 'The relay connected but pairing timed out. Keep the portal open and scan a fresh code. (WC_PAIR_TIMEOUT)'
         : /expired|already paired|already exists/i.test(message) ? 'This code expired or was used. Generate a new one.'
         : /not ready|not initialized|not started|WC_START/i.test(message) ? 'WalletConnect is not ready. Reopen the wallet and try again.'
         : /timeout|timed out|socket|relay|network/i.test(message) ? 'QR read. WalletConnect network error. Try another network.'
@@ -85,7 +90,9 @@ export function WalletScanButton({ home }: { home?: 'pill' | 'circle' }) {
           <div aria-live="polite">
             <h2 style={ui.title}>{pairing || 'Couldn’t connect'}</h2>
             <p style={{ ...ui.copy, margin: '0 auto 10px', maxWidth: 300, fontSize: 14, color: '#b4bbc6' }}>
-              {notice || (pairing === 'Waiting for request' ? 'Keep the dapp open. You’ll review its request here.' : 'QR code scanned. WalletConnect is setting up your connection.')}
+              {notice || (pairing === 'Still connecting'
+                ? 'Pairing is taking longer than usual. Keep the portal open. You can hide this screen while you wait.'
+                : pairing === 'Waiting for request' ? 'Keep the dapp open. You’ll review its request here.' : 'QR code scanned. WalletConnect is setting up your connection.')}
             </p>
           </div>
           <button type="button" style={ui.primary} onClick={pairing ? dismiss : () => void scanWalletLink()}>

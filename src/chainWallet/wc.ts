@@ -457,21 +457,10 @@ export async function disconnectAll() {
 
 export { getSdkError };
 
-async function within<T>(task: Promise<T>, ms: number, code: string) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([task, new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(code)), ms);
-    })]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export async function pairWalletLink(uri: string) {
   const wallet = getWalletKit();
   if (navigator.onLine === false) throw new Error('WC_OFFLINE');
   // Core skips transportOpen without topics. pair() registers the first
   // subscription, so a disconnected relay is normal on the first scan.
-  await within(wallet.pair({ uri }), 25000, 'WC_PAIR_TIMEOUT');
+  await wallet.pair({ uri });
 }
