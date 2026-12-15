@@ -1,5 +1,5 @@
 import { indexPaymentTimes } from './paymentTimes';
-import { formatEther, type Hex } from 'viem';
+import { type Hex } from 'viem';
 import { currentTree, spentCountKey as count } from './vaultSync';
 import { DEFAULT_RPC, publicClient } from './chain';
 import { decryptNote, toHex } from './noteCipher';
@@ -8,7 +8,7 @@ import { currentPassword, readShieldedSk, sessionStore } from './session';
 import { field, digest } from './vaultHash';
 import { publicOutputs, type Output } from './liveOutputs';
 
-const declined = new Set<string>();
+
 // Twox128(NullifierRegistry) followed by Twox128(storage item).
 const prefix = '0x54f07c022b388cd2d1fc2a50438d440d';
 const spent = prefix + '85339c907952920c9c82b8f62ea3c236';
@@ -69,6 +69,14 @@ export function inspectVault(
   const nk = digest(2n, secret);
   const found: StoredNote[] = [];
   const updates: StoredNote[] = [];
+  const owned = new Map<Hex, bigint>();
+  const spentValues = new Map<bigint, bigint>();
+  function record(cm: Hex, wei: bigint) {
+    owned.set(cm, wei);
+    const nf = digest(4n, nk, field(cm));
+    if (used.has(nf)) spentValues.set(nf, wei);
+    return used.has(nf);
+  }
   const saved = new Map(journal.map((n) => [n.cm.toLowerCase(), n]));
   for (const [leafIndex, cm] of leaves.entries()) {
     const old = saved.get(cm);
@@ -77,7 +85,7 @@ export function inspectVault(
       const wei = BigInt(old.amountWei);
       if (wei < 0n || wei % 1000000000n || digest(3n, owner, wei / 1000000000n, field(old.rho)) !== field(cm))
         throw Error();
-      const spent = old.spent || used.has(digest(4n, nk, field(cm)));
+      const spent = record(cm, wei) || old.spent;
       if (spent !== old.spent || leafIndex !== old.leafIndex) updates.push({ ...old, spent, leafIndex });
       continue;
     }
@@ -93,7 +101,7 @@ export function inspectVault(
       digest(9n, amount, field(toHex(plain.blinding))) !== field(cv)
     )
       throw Error();
-    if (used.has(digest(4n, nk, field(cm)))) continue;
+    if (amount <= 0n || record(cm, amount * 1000000000n)) continue;
     if (amount > 0n)
       found.push({
         cm,
@@ -113,7 +121,7 @@ export function inspectVault(
   const candidates = [...found, ...journal].filter(
     (n) => !n.received && outputs.get(n.cm)?.[3] && field(n.pk) === owner,
   );
-  if (candidates.length) {
+  if (candidates.length || owned.size) {
     for (const cm of leaves) ownInputs.add(digest(4n, nk, field(cm)));
     for (const note of candidates) {
       const source = outputs.get(note.cm)?.[3];
@@ -133,7 +141,7 @@ export function inspectVault(
       }
     }
   }
-  return { found: found.filter((n) => !incoming.some((i) => i.cm === n.cm)), updates, incoming };
+  return { found: found.filter((n) => !incoming.some((i) => i.cm === n.cm)), updates, incoming, owned, spentValues, ownInputs };
 }
 
 export async function checkDeposits(address: string, pk: string, rpc: string) {
@@ -153,25 +161,14 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     const rows = await publicOutputs(leaves).catch(() => new Map<Hex, Output>());
     indexPaymentTimes(rows.values());
     const used = await registry();
-    const { found, updates, incoming } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows);
+    const { found, updates, incoming, owned, spentValues, ownInputs } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows);
     if ((await readShieldedSk()) !== sk || !active()) return;
     if (updates.length || incoming.length) await saveNotes([...updates, ...incoming]);
     if (rows.size !== leaves.length) throw Error('Vault history incomplete');
-    const missing = found.filter((n) => !declined.has(n.cm));
-    if (!missing.length || !active()) return;
-    const total = formatEther(missing.reduce((v, n) => v + BigInt(n.amountWei), 0n));
-    if (
-      !window.confirm(
-        'Restore ' +
-          missing.length +
-          ' verified vault notes worth ' +
-          total +
-          ' tARX locally? No transaction will be sent.',
-      )
-    ) {
-      for (const n of missing) declined.add(n.cm);
-      return;
-    }
+    const history = { owned, spentValues, used, ownInputs };
+    if (!active()) return;
+    if (!found.length) return history;
+    const missing = found;
     const latest = await registry();
     if (
       latest.size !== used.size ||
@@ -183,7 +180,8 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     const backup = sessionStore.getNotesBox();
     const backupName = 'arxon.vaultBeforeRecovery.7171.' + address.toLowerCase();
     if (backup && !localStorage.getItem(backupName)) localStorage.setItem(backupName, JSON.stringify(backup));
-    if ((await currentTree(rpc))?.length !== leaves.length) throw Error();
+    const tree = await currentTree(rpc);
+    if (tree.length !== leaves.length || tree.some((cm, i) => cm !== leaves[i]) || !active()) throw Error();
     await saveLeaves(leaves);
     if (!active()) return;
     await saveNotes(missing);
@@ -193,9 +191,7 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
       !missing.every((n) => saved.some((m) => m.cm === n.cm && !m.spent && m.amountWei === n.amountWei))
     )
       throw Error();
-    window.alert(
-      'Verified ' + total + ' tARX in saved records. Check your shielded balance. No transfer was sent.',
-    );
+    return history;
   } catch {
     throw Error('Vault sync incomplete');
   }

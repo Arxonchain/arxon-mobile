@@ -3,7 +3,7 @@ import { vaultLabels, vaultProgress } from '@/chainWallet/vaultProgress';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { getAddress, type Address } from 'viem';
-import { withVaultReceipts } from '@/chainWallet/vaultReceipts';
+import { mergeVaultHistory, withVaultReceipts } from '@/chainWallet/vaultReceipts';
 import { loadActivity, mergeChainActivity, mergeIncoming, pushActivity, type ActivityItem } from '@/chainWallet/activity';
 import { fetchMainnetActivity } from '@/chainWallet/mainnetHistory';
 import { bitcoinBalance, sendBitcoin } from '@/chainWallet/bitcoinSend';
@@ -359,8 +359,8 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const [words, setWords] = useState<string[] | null>(null);
   const [rawActivity, setActivity] = useState<ActivityItem[]>([]);
   const activity = useMemo(() => groupActivity(
-    withVaultReceipts(rawActivity, wallet.locked ? [] : wallet.notes, wallet.shieldedPk)
-  ), [rawActivity, wallet.locked, wallet.notes, wallet.shieldedPk]);
+    mergeVaultHistory(withVaultReceipts(rawActivity, wallet.locked ? [] : wallet.notes, wallet.shieldedPk), wallet.vaultHistory)
+  ), [rawActivity, wallet.locked, wallet.notes, wallet.shieldedPk, wallet.vaultHistory]);
   const [arx, setArx] = useState<string | null>(null);
   const [defaults, setDefaults] = useState(readDefaultPrivacy);
   const [codes, setCodes] = useState(() => listDisclosureCodes());

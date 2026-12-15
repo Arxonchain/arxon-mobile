@@ -13,7 +13,7 @@ import { formatEther, parseEther, type Address } from 'viem';
 
 import { nativeBridge } from './nativeProver';
 import { vaultSignal, syncDue } from './vaultSync';
-import { pushActivity, saveClocks } from './activity';
+import { type ActivityItem, pushActivity, saveClocks } from './activity';
 import { assertKnownAnchor, DEFAULT_RPC, liveRpcUrl, PendingTxError, PRECOMPILE, publicClient, waitIncluded, walletClient } from './chain';
 import {
   includeMs,
@@ -100,6 +100,7 @@ type ChainWalletState = {
   notesStatus: string | null;
   keysError: string | null;
   notes: StoredNote[];
+  vaultHistory?: ActivityItem[];
   shieldedBalance: string;
   createWallet: () => Promise<string>;
   importWallet: (phrase: string) => Promise<void>;
@@ -228,6 +229,12 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const [notesStatus, setNotesStatus] = useState<string | null>(null);
   const [keysError, setKeysError] = useState<string | null>(null);
   const rpcGen = useRef(0);
+  const [history, setHistory] = useState<{ pk: string; address: string; items: ActivityItem[] } | null>(null);
+  const historyGen = useRef(0);
+  useEffect(() => {
+    setHistory(null);
+    return () => { historyGen.current++; };
+  }, [locked, address, shieldedPk, rpcUrl]);
   const syncing = useRef(false);
   const retrySync = useRef(false);
   const pendingCms = useRef(new Set<string>());
@@ -264,7 +271,28 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const active = () => pass === currentPassword() && index === sessionStore.accountIndex();
       try {
         const { checkDeposits } = await import('./checkDeposits');
-        if (active()) await checkDeposits(address, shieldedPk, rpcUrl);
+        if (!active()) return;
+        const generation = ++historyGen.current;
+        const evidence = await checkDeposits(address, shieldedPk, rpcUrl);
+        const valid = () => active() && generation === historyGen.current;
+        // History may need older explorer pages. Release the balance sync immediately.
+        if (evidence && valid()) {
+          void import('./vaultHistory').then(async ({ recoverHistory }) => {
+            if (!valid()) return;
+            const result = await recoverHistory(evidence, valid);
+            if (!result || !valid()) return;
+            if (result.incomplete) setNotesError('Vault history incomplete. Refresh to retry.');
+            setHistory(previous => {
+              const rows = new Map<string, ActivityItem>();
+              if (result.incomplete && previous?.pk === shieldedPk && previous.address === address)
+                for (const item of previous.items) rows.set(item.hash, item);
+              for (const item of result.items) rows.set(item.hash, item);
+              return { pk: shieldedPk, address, items: Array.from(rows.values()) };
+            });
+          }).catch(() => {
+            if (valid()) setNotesError('Vault history incomplete. Refresh to retry.');
+          });
+        } else if (valid()) setHistory(null);
       } catch {
         retrySync.current = true;
         if (active()) setNotesError('Vault sync incomplete. Saved records retained. Refresh to retry.');
@@ -906,6 +934,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     notesStatus,
     keysError,
     notes,
+    vaultHistory: !locked && history && history.pk === shieldedPk && history.address === address &&
+      rpcUrl.replace(/\/$/, '') === DEFAULT_RPC ? history.items : undefined,
     shieldedBalance,
     createWallet,
     importWallet,

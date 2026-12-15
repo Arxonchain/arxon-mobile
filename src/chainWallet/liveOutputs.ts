@@ -41,7 +41,7 @@ export type Origin = { hash: Hex; at: number; inputs: Hex[] };
 export type Output = [Hex, Hex, Hex, Origin?];
 const key = 'arxon.publicVault.v2.7171';
 const word = /^0x[a-f0-9]{64}$/;
-async function page(suffix: string) {
+export async function page(suffix: string) {
   const res = await fetch(SCAN_URL + '/feed/' + PRECOMPILE.submit + suffix + '.json', {
     cache: 'no-store',
     signal: AbortSignal.timeout(30000),

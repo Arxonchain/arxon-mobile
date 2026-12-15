@@ -38,3 +38,15 @@ export function withVaultReceipts(
   return result.sort((a, b) => b.at - a.at);
 }
 
+
+export function mergeVaultHistory(local: ActivityItem[], recovered?: ActivityItem[]): ActivityItem[] {
+  if (!recovered?.length) return local;
+  const rows = new Map(recovered.map(row => [row.hash.toLowerCase(), row]));
+  for (const item of local) {
+    const key = item.hash.toLowerCase();
+    const match = rows.get(key);
+    if (!match) rows.set(key, item);
+    else rows.set(key, { ...item, ...match, to: item.to || match.to, amount: item.amount || match.amount });
+  }
+  return Array.from(rows.values()).sort((a, b) => b.at - a.at);
+}

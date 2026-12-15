@@ -133,13 +133,17 @@ function main() {
     console.log('Both lab APKs verified. No apps installed.')
     return
   }
-  requireThat(mode === '--install','Use --build or --install A or --install B')
+  const update = mode === '--update'
+  requireThat(update || mode === '--install','Use --build, --install A/B or --update A/B')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
   inspect(slot,apk(slot))
   const installed = query(adb,['shell','pm','list','packages','-u','--user','0',id])
-  requireThat(!installed.includes('package:'+id),'Lab already exists or retained data. Stop and keep it intact.')
-  execFileSync(adb,['install','--user','0','-R',apk(slot)],{stdio:'inherit'})
+  if (update) {
+    const current = query(adb,['shell','pm','list','packages','--user','0',id])
+    requireThat(current.split(/\r?\n/).includes('package:'+id),'Expected an existing lab in owner profile')
+  } else requireThat(!installed.includes('package:'+id),'Lab already exists or retained data. Stop and keep it intact.')
+  execFileSync(adb,['install','--user','0',update ? '-r' : '-R',apk(slot)],{stdio:'inherit'})
   requireThat(query(adb,['shell','pm','path','--user','0',id]).includes('package:'),'Install could not be verified')
   console.log('Installed',id)
 }
