@@ -195,7 +195,12 @@ export async function fetchNoteLeafCount(rpcUrl: string): Promise<number | null>
 
 export async function fetchNoteLeavesRange(rpcUrl: string, from: number, to: number): Promise<Hex[] | null> {
   if (from >= to) return [];
-  const client = publicClient(rpcUrl);
+  const client = rpcUrl === DEFAULT_RPC
+    ? createPublicClient({
+        chain: ARXON,
+        transport: http(rpcUrl, { batch: { batchSize: LEAF_BATCH, wait: 0 }, timeout: 60_000 }),
+      })
+    : publicClient(rpcUrl);
   const out: Hex[] = [];
   try {
   for (let start = from; start < to; start += LEAF_BATCH) {
@@ -319,3 +324,4 @@ export async function assertKnownArx20Anchor(rpcUrl: string, token: Hex, anchor:
     );
   }
 }
+

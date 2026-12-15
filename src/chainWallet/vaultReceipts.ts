@@ -1,3 +1,4 @@
+import { confirmedPaymentTimes } from './paymentTimes';
 import { formatEther } from 'viem';
 import type { ActivityItem } from './activity';
 import type { StoredNote } from './notes';
@@ -10,6 +11,7 @@ export function withVaultReceipts(
   pk: string | null,
 ): ActivityItem[] {
   if (!pk) return items;
+  items = confirmedPaymentTimes(items);
   const seen = new Set<string>();
   const groups = new Map<string, { at: number; wei: bigint }>();
   for (const n of notes) {
@@ -35,3 +37,4 @@ export function withVaultReceipts(
     });
   return result.sort((a, b) => b.at - a.at);
 }
+

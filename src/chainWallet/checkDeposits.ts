@@ -1,5 +1,7 @@
+import { indexPaymentTimes } from './paymentTimes';
 import { formatEther, type Hex } from 'viem';
-import { DEFAULT_RPC, publicClient, VIEW_ABI, PRECOMPILE, fetchNoteLeaves } from './chain';
+import { currentTree, spentCountKey as count } from './vaultSync';
+import { DEFAULT_RPC, publicClient } from './chain';
 import { decryptNote, toHex } from './noteCipher';
 import { loadNotes, saveNotes, saveLeaves, type StoredNote } from './notes';
 import { currentPassword, readShieldedSk, sessionStore } from './session';
@@ -10,7 +12,6 @@ const declined = new Set<string>();
 // Twox128(NullifierRegistry) followed by Twox128(storage item).
 const prefix = '0x54f07c022b388cd2d1fc2a50438d440d';
 const spent = prefix + '85339c907952920c9c82b8f62ea3c236';
-const count = prefix + 'e8f870fe9db213273774c6fc5efc7355';
 async function query(method: string, params: unknown[]) {
   const res = await fetch(DEFAULT_RPC + '/', {
     method: 'POST',
@@ -135,24 +136,6 @@ export function inspectVault(
   return { found: found.filter((n) => !incoming.some((i) => i.cm === n.cm)), updates, incoming };
 }
 
-// Cache only public leaves. Recheck the registry even when the tree root is unchanged.
-let verifiedTree: { root: Hex; leaves: Hex[] } | undefined;
-async function currentTree(rpc: string) {
-  const client = publicClient(rpc);
-  const root = () =>
-    client.readContract({
-      address: PRECOMPILE.view,
-      abi: VIEW_ABI,
-      functionName: 'getNoteTreeRoot',
-    });
-  const before = await root().catch(() => null);
-  if (before && verifiedTree?.root === before) return verifiedTree.leaves;
-  const fresh = await fetchNoteLeaves(rpc);
-  if (!fresh) throw Error();
-  if (before && before === (await root())) verifiedTree = { root: before, leaves: fresh };
-  return fresh;
-}
-
 export async function checkDeposits(address: string, pk: string, rpc: string) {
   const pass = currentPassword(),
     index = sessionStore.accountIndex();
@@ -164,15 +147,14 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     const sk = await readShieldedSk();
     if (!sk || !active()) throw Error();
     const leaves = await currentTree(rpc);
-    if (!leaves?.length || !active()) throw Error();
+    if (!active()) return;
+    await saveLeaves(leaves);
+    if (!leaves.length) { indexPaymentTimes([]); return; }
     const rows = await publicOutputs(leaves).catch(() => new Map<Hex, Output>());
+    indexPaymentTimes(rows.values());
     const used = await registry();
     const { found, updates, incoming } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows);
     if ((await readShieldedSk()) !== sk || !active()) return;
-    if (incoming.length) {
-      await saveLeaves(leaves);
-      if (!active()) return;
-    }
     if (updates.length || incoming.length) await saveNotes([...updates, ...incoming]);
     if (rows.size !== leaves.length) throw Error('Vault history incomplete');
     const missing = found.filter((n) => !declined.has(n.cm));
@@ -218,3 +200,4 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     throw Error('Vault sync incomplete');
   }
 }
+

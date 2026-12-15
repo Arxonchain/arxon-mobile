@@ -1,6 +1,7 @@
 import { formatEther, type Hex } from 'viem';
 
-import { fetchNoteLeafCount, fetchNoteLeaves, fetchNoteLeavesRange } from './chain';
+import { currentTree } from './vaultSync';
+import { DEFAULT_RPC, fetchNoteLeafCount, fetchNoteLeaves, fetchNoteLeavesRange } from './chain';
 import { storage } from './storage';
 
 export type StoredNote = {
@@ -210,8 +211,7 @@ export function notesOnChain(notes: StoredNote[], leaves: Hex[]): StoredNote[] {
 }
 
 export async function loadLiveNotes(rpcUrl: string): Promise<{ leaves: Hex[]; notes: StoredNote[] }> {
-  await hydrateLeaves(rpcUrl);
-  const chain = await fetchNoteLeaves(rpcUrl);
+  const chain = rpcUrl.replace(/\/$/, '') === DEFAULT_RPC ? await currentTree(DEFAULT_RPC) : await fetchNoteLeaves(rpcUrl);
   if (!chain) {
     throw new Error('Could not read note-tree leaves from 0x800. Check RPC.');
   }
@@ -220,7 +220,10 @@ export async function loadLiveNotes(rpcUrl: string): Promise<{ leaves: Hex[]; no
       'No notes on this chain yet. Shield in first. Notes from the old Alice node cannot be spent here.'
     );
   }
-  return { leaves: chain, notes: notesOnChain(await loadNotes(), chain) };
+  // The proof must use positions from the same tree as the returned leaves.
+  const positions = new Map(chain.map((cm, i) => [cm.toLowerCase(), i]));
+  const notes = notesOnChain(await loadNotes(), chain).map(n => ({...n, leafIndex: positions.get(n.cm.toLowerCase())!}));
+  return { leaves: chain, notes };
 }
 
 export function pickNote(notes: StoredNote[], amountWei: bigint): StoredNote {
@@ -242,5 +245,6 @@ export function pickNote(notes: StoredNote[], amountWei: bigint): StoredNote {
 export function shieldedTotal(notes: StoredNote[]): bigint {
   return notes.filter((n) => !n.spent).reduce((s, n) => s + BigInt(n.amountWei), BigInt(0));
 }
+
 
 

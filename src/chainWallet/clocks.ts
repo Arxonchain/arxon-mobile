@@ -2,6 +2,7 @@ export type TxPhase = 'Processing' | 'Proved' | 'In block';
 
 export type TxClocks = {
   tapAt: number;
+  proofStartAt?: number;
   provedAt?: number;
   sentAt?: number;
   inBlockAt?: number;
@@ -31,10 +32,10 @@ export function formatClockMs(ms: number): string {
   return `${Math.round(ms / 1000)}s`;
 }
 
-/** Prove wall time from tap. Not mixed with inclusion. */
+/** Proof phase only when a start marker exists. Not mixed with inclusion. */
 export function provedText(clocks?: TxClocks | null): string | null {
   if (!clocks?.provedAt) return null;
-  return `Proved ${formatClockMs(clocks.provedAt - clocks.tapAt)}`;
+  return `Proved ${formatClockMs(clocks.provedAt - (clocks.proofStartAt ?? clocks.tapAt))}`;
 }
 
 /** Inclusion wait from send accepted. Not mixed with prove. */
@@ -45,7 +46,7 @@ export function inBlockText(clocks?: TxClocks | null): string | null {
 
 export function proveMs(clocks: TxClocks): number | null {
   if (!clocks.provedAt) return null;
-  return clocks.provedAt - clocks.tapAt;
+  return clocks.provedAt - (clocks.proofStartAt ?? clocks.tapAt);
 }
 
 export function includeMs(clocks: TxClocks): number | null {
@@ -86,9 +87,13 @@ export function logTxClocks(kind: string, hash: string, clocks: TxClocks) {
   console.info('[arxon-tx]', {
     kind,
     hash,
+    prepare_ms: clocks.proofStartAt ? clocks.proofStartAt - clocks.tapAt : null,
     prove_ms: prove,
+    submit_ms: clocks.sentAt && clocks.provedAt ? clocks.sentAt - clocks.provedAt : null,
+    total_ms: clocks.inBlockAt ? clocks.inBlockAt - clocks.tapAt : null,
     include_ms: include,
     prove: prove == null ? null : formatClockMs(prove),
     include: include == null ? null : formatClockMs(include),
   });
 }
+

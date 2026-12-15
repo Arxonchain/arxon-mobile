@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { formatEther, parseEther, type Address } from 'viem';
 
+import { vaultSignal, syncDue } from './vaultSync';
 import { pushActivity, saveClocks } from './activity';
 import { assertKnownAnchor, DEFAULT_RPC, liveRpcUrl, PendingTxError, PRECOMPILE, publicClient, waitIncluded, walletClient } from './chain';
 import {
@@ -224,6 +225,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const [keysError, setKeysError] = useState<string | null>(null);
   const rpcGen = useRef(0);
   const syncing = useRef(false);
+  const retrySync = useRef(false);
   const pendingCms = useRef(new Set<string>());
 
   const address = useMemo(() => {
@@ -241,7 +243,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     try {
       setNotesError(null);
       setNotesStatus('Reading note tree from chain…');
-      await hydrateLeaves(rpcUrl, (msg) => setNotesStatus(msg));
+      if (rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC) await hydrateLeaves(rpcUrl, (msg) => setNotesStatus(msg));
       setNotesStatus(null);
     } catch (e) {
       setNotesStatus(null);
@@ -253,12 +255,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     if (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC) {
       if (!currentPassword() || syncing.current) return;
       syncing.current = true;
+      retrySync.current = false;
       const pass = currentPassword(), index = sessionStore.accountIndex();
       const active = () => pass === currentPassword() && index === sessionStore.accountIndex();
       try {
         const { checkDeposits } = await import('./checkDeposits');
         if (active()) await checkDeposits(address, shieldedPk, rpcUrl);
       } catch {
+        retrySync.current = true;
         if (active()) setNotesError('Vault sync incomplete. Saved records retained. Refresh to retry.');
       } finally {
         syncing.current = false;
@@ -414,15 +418,39 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready || !mnemonic || !shieldedPk) return;
-    const refresh = () => {
-      if (!document.hidden && !syncing.current) void refreshNotes().catch(() => setNotesError('Vault refresh incomplete.'));
+    let cancelled = false, running = false;
+    let previous: string | null = null, last = 0;
+    const standard = rpcUrl.replace(/\/$/, '') === DEFAULT_RPC;
+    const refresh = async (force: boolean) => {
+      if (cancelled || running || syncing.current || document.hidden) return;
+      running = true;
+      try {
+        // Start the first scan immediately. Never mark a failed or incomplete scan as current.
+        const probe = standard ? vaultSignal() : Promise.resolve(null);
+        if (!force) {
+          const next = await probe;
+          if (cancelled || document.hidden || syncing.current) return;
+          if (next && !retrySync.current && !syncDue(previous, next, last, Date.now())) return;
+          if (!next && last && Date.now() - last < 120000 && !retrySync.current) return;
+        }
+        await refreshNotes();
+        previous = retrySync.current ? null : await probe;
+        last = Date.now();
+      } catch {
+        previous = null;
+        if (!cancelled) setNotesError('Vault refresh incomplete.');
+      } finally {
+        running = false;
+      }
     };
-    refresh();
-    if (rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC) return;
-    document.addEventListener('visibilitychange', refresh);
-    const timer = window.setInterval(refresh, 120000);
+    const resume = () => { void refresh(true); };
+    resume();
+    if (!standard) return () => { cancelled = true; };
+    document.addEventListener('visibilitychange', resume);
+    const timer = window.setInterval(() => { void refresh(false); }, 20000);
     return () => {
-      document.removeEventListener('visibilitychange', refresh);
+      cancelled = true;
+      document.removeEventListener('visibilitychange', resume);
       window.clearInterval(timer);
     };
   }, [ready, mnemonic, shieldedPk, refreshNotes, rpcUrl]);
@@ -614,6 +642,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const expiry = await expiryBlock(rpcUrl);
       const savedKey = await readShieldedSk();
       if (!savedKey || !shieldedPk) throw Error('Unlock the vault and wait for the key before shielding.');
+      clocks.proofStartAt = Date.now();
       const proof = await proveShield({
         amountWei: wei,
         maskBits: asBits(flags),
@@ -659,7 +688,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
           ],
           proof.pk_hex
         );
-        await refreshNotes();
+        void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
       }, TITLE_SHIELD, creditedToYourVaultCopy(amount));
       return hash;
     },
@@ -671,7 +700,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       if (!mnemonic) throw new Error('No wallet');
       const clocks = startClocks();
       onPhase?.('Processing');
-      const live = await loadLiveNotes(rpcUrl);
+      const [live, expiry] = await Promise.all([loadLiveNotes(rpcUrl), expiryBlock(rpcUrl)]);
       const wei = requireWei(amount);
       const sk = await readShieldedSk();
       if (!sk) throw new Error('No shielded key. Shield once first.');
@@ -679,7 +708,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         live.notes.filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
         wei,
       );
-      const expiry = await expiryBlock(rpcUrl);
+      clocks.proofStartAt = Date.now();
       const proof = await proveTransfer({
         amountWei: wei,
         maskBits: asBits(flags),
@@ -712,7 +741,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         onPhase?.('In block');
         pendingCms.current.delete(note.cm.toLowerCase());
         await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
-        await refreshNotes();
+        void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
       }, TITLE_PRIVATE, creditedToTheirVaultCopy(amount, recipientPk)).finally(() => {
         pendingCms.current.delete(note.cm.toLowerCase());
       });
@@ -726,7 +755,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       if (!mnemonic) throw new Error('No wallet');
       const clocks = startClocks();
       onPhase?.('Processing');
-      const live = await loadLiveNotes(rpcUrl);
+      const [live, expiry] = await Promise.all([loadLiveNotes(rpcUrl), expiryBlock(rpcUrl)]);
       const wei = requireWei(amount);
       const sk = await readShieldedSk();
       if (!sk) throw new Error('No shielded key. Shield once first.');
@@ -734,7 +763,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         live.notes.filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
         wei,
       );
-      const expiry = await expiryBlock(rpcUrl);
+      clocks.proofStartAt = Date.now();
       const proof = await proveUnshield({
         amountWei: wei,
         maskBits: asBits(flags),
@@ -767,8 +796,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         onPhase?.('In block');
         pendingCms.current.delete(note.cm.toLowerCase());
         await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
-        await refreshNotes();
-        await refreshBalance();
+        void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
+        void refreshBalance().catch(() => setNotesError('Unshield confirmed. Refresh your public balance.'));
       }, TITLE_UNSHIELD, creditedToWalletCopy(amount, to)).finally(() => {
         pendingCms.current.delete(note.cm.toLowerCase());
       });
@@ -869,4 +898,5 @@ export function useChainWallet() {
   if (!ctx) throw new Error('useChainWallet outside ChainWalletProvider');
   return ctx;
 }
+
 
