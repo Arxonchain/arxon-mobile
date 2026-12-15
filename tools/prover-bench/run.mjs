@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { tmpdir, homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 
@@ -49,6 +50,45 @@ function check() {
   if (missing.length) throw Error('Missing or unavailable: ' + missing.join(', '))
 }
 
+function library(dir, crate, file) {
+  // Reuse the benchmark's pinned workspace. Only the temporary manifest changes.
+  const manifest = join(crate, 'Cargo.toml')
+  const lock = join(dir, 'Cargo.lock')
+  const locked = readFileSync(lock, 'utf8').replaceAll('\r\n','\n')
+  const hook = 'name = "arxon-prove"\nversion = "0.1.0"\ndependencies = [\n'
+  if (!locked.includes(hook) || !locked.includes('name = "rayon"\nversion = "1.10.0"'))
+    throw Error('Unexpected prover lockfile')
+  writeFileSync(lock, locked.replace(hook, hook + ' "rayon",\n'))
+  writeFileSync(manifest, readFileSync(manifest,'utf8') + `
+rayon = "=1.10.0"
+
+[[example]]
+name = "arxon_android"
+path = "examples/android.rs"
+crate-type = ["staticlib"]
+`)
+  mkdirSync(join(crate,'examples'),{recursive:true})
+  writeFileSync(join(crate,'examples','android.rs'), file('android.rs'))
+  writeFileSync(join(dir,'bridge.c'), file('bridge.c'))
+  const out = join(dir,'target')
+  run('rustup',['run','stable','cargo','build','--locked','--release','-p','arxon-prove',
+    '--example','arxon_android','--target-dir',out,'--target',target], {cwd:dir,env})
+  const name = 'libarxon_prover.so'
+  const symbol = 'Java_xyz_arxonchain_app_ArxonProverPlugin_compute'
+  writeFileSync(join(dir,'exports.map'), '{ global: ' + symbol + '; local: *; };')
+  run(env.CC_aarch64_linux_android, ['--target=aarch64-linux-android24','-shared','-fPIC',
+    '-Wl,--no-undefined','-Wl,-z,max-page-size=16384','-Wl,--gc-sections','-Wl,--version-script=exports.map',
+    '-Wl,-soname,'+name,'-O2','-o',name,'bridge.c',
+    join(out,target,'release','examples','libarxon_android.a'),'-ldl','-lm','-llog','-latomic'],{cwd:dir})
+  const nm = join(dirname(env.CC_aarch64_linux_android),'llvm-nm.exe')
+  if (!read(nm,['-D','--defined-only',join(dir,name)]).includes(symbol))
+    throw Error('JNI entry missing')
+  const dest = fileURLToPath(new URL('../../android/app/src/debug/jniLibs/arm64-v8a/',import.meta.url))
+  mkdirSync(dest,{recursive:true})
+  copyFileSync(join(dir,name),join(dest,name))
+  console.log('Native ARM64 debug library ready')
+}
+
 function build(dir) {
   const git = (...args) => run('git', ['-C', dir, ...args])
   git('init','-q')
@@ -61,6 +101,7 @@ function build(dir) {
   const hook = 'use arxon_zk::prove;'
   if (src.split(hook).length !== 2) throw Error('Unexpected prover imports')
   const file = name => readFileSync(new URL(name,import.meta.url),'utf8')
+  if (mode === '--library') return library(dir, crate, file)
   writeFileSync(lib,src.replace(hook, () => file('verify.rs')))
   mkdirSync(join(crate,'examples'),{recursive:true})
   writeFileSync(join(crate,'examples','phone.rs'), file('phone.rs'))
@@ -83,7 +124,7 @@ function build(dir) {
 }
 
 try {
-  if (!['--check','--host','--android'].includes(mode)) throw Error('Expected --check, --host or --android')
+  if (!['--check','--host','--android','--library'].includes(mode)) throw Error('Expected --check, --host, --android or --library')
   check()
   if (mode !== '--check') {
     const dir = mkdtempSync(join(tmpdir(),'arx-'))

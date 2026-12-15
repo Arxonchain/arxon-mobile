@@ -1,2 +1,4 @@
 /build/*
 !/build/.npmkeep
+
+/src/debug/jniLibs/arm64-v8a/libarxon_prover.so

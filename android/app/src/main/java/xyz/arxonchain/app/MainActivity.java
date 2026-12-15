@@ -54,6 +54,15 @@ public class MainActivity extends BridgeActivity {
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
+    // Debug source set only. Register before Capacitor starts the first navigation.
+    if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+      try {
+        registerPlugin(Class.forName("xyz.arxonchain.app.ArxonProverPlugin")
+            .asSubclass(com.getcapacitor.Plugin.class));
+      } catch (ClassNotFoundException | LinkageError unavailable) {
+        // Bundled WebAssembly remains available.
+      }
+    }
     registerPlugin(ArxonBiometricPlugin.class);
     setTheme(R.style.AppTheme_NoActionBar);
     WebView.setWebContentsDebuggingEnabled(true);

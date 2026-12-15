@@ -27,3 +27,11 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+
+// Only the debug proof bridge uses AndroidX WebKit directly.
+project(':app') { appProject ->
+    plugins.withId('com.android.application') {
+        appProject.dependencies.add('debugImplementation', "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}")
+    }
+}

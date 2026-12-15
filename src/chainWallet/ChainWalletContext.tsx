@@ -387,7 +387,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, [ready, mnemonic, ensureKeys]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !mnemonic) return;
     const warm = () => {
       void warmProver();
     };
@@ -406,7 +406,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         window.cancelIdleCallback(idle);
       }
     };
-  }, [ready]);
+  }, [ready, mnemonic]);
 
   useEffect(() => {
     if (!ready || !mnemonic || !shieldedPk) return;

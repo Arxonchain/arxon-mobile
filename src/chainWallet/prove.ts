@@ -1,3 +1,4 @@
+import { nativeBridge, proveNative, warmNative } from './nativeProver';
 import { debugWalletLog } from './debugWalletIngest';
 
 export const PROVE_URL = 'http://127.0.0.1:17871';
@@ -70,7 +71,7 @@ type WasmBindgen = ((url: string) => Promise<unknown>) & {
 let wasm: WasmBindgen | null = null;
 let wasmLoad: Promise<WasmBindgen | null> | null = null;
 
-export type ProofMetrics = { queueMs: number; setupMs: number; computeMs: number };
+export type ProofMetrics = { backend?: "native" | "wasm"; queueMs: number; setupMs: number; computeMs: number };
 type WorkerJob = { metrics?: ProofMetrics; id: number; ok: boolean; result?: unknown; error?: string; boot?: boolean };
 
 let proveWorker: Worker | null = null;
@@ -235,7 +236,17 @@ async function call<T>(method: 'keys' | 'shield' | 'transfer' | 'unshield', body
   if (method === 'keys') return runLocal<T>(method, body);
   if (proving) throw new Error('A proof is already running. Wait for it to finish.');
   proving = true;
-  try { return await runLocal<T>(method, body, metrics); }
+  try {
+    const bridge = nativeBridge();
+    if (bridge) {
+      const begin = performance.now();
+      return await proveNative<T>(bridge, method, body, computeMs => metrics?.({
+        backend: 'native', computeMs, setupMs: 0,
+        queueMs: Math.max(0, Math.round(performance.now() - begin) - computeMs),
+      }));
+    }
+    return await runLocal<T>(method, body, m => metrics?.({ ...m, backend: 'wasm' }));
+  }
   finally { proving = false; }
 }
 
@@ -243,6 +254,11 @@ async function call<T>(method: 'keys' | 'shield' | 'transfer' | 'unshield', body
 export async function prepareProver() {
   if (!onWeb()) throw Error('Wallet unavailable');
   if (proving) throw Error('A proof is already running. Wait for it to finish.');
+  const bridge = nativeBridge();
+  if (bridge) {
+    await warmNative(bridge);
+    return;
+  }
   if (!warming || workerBroken) {
     const pending = callWorker<boolean>('warm', {});
     if (!pending) {
@@ -259,7 +275,7 @@ export async function prepareProver() {
 }
 
 export async function warmProver() {
-  if (!onWeb() || !workerHandle()) return;
+  if (!onWeb() || (!nativeBridge() && !workerHandle())) return;
   try { await prepareProver(); } catch { /* Report setup failure on explicit payment. */ }
 }
 

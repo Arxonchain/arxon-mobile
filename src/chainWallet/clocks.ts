@@ -3,7 +3,7 @@ export type TxPhase = 'Processing' | 'Proved' | 'In block';
 export type TxClocks = {
   tapAt: number;
   warmWaitMs?: number;
-  worker?: {queueMs:number;setupMs:number;computeMs:number};
+  worker?: {backend?: "native" | "wasm";queueMs:number;setupMs:number;computeMs:number};
   proofStartAt?: number;
   provedAt?: number;
   sentAt?: number;
@@ -90,6 +90,7 @@ export function logTxClocks(kind: string, _hash: string, clocks: TxClocks, statu
     kind,
     status,
     warm_wait_ms: clocks.warmWaitMs ?? null,
+    prover: clocks.worker?.backend ?? null,
     worker_queue_ms: clocks.worker?.queueMs ?? null,
     worker_setup_ms: clocks.worker?.setupMs ?? null,
     worker_compute_ms: clocks.worker?.computeMs ?? null,
