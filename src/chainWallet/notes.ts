@@ -167,10 +167,16 @@ export async function adoptIncomingNotes(
  */
 export async function commitOutputs(
   outputs: { cm: Hex; cv: Hex; rho: Hex; amountWei: string; pk: Hex }[],
-  ourPk: string | null
+  ourPk: string | null,
+  spentCm?: Hex
 ): Promise<void> {
   const leaves = await loadLeaves();
   const notes = await loadNotes();
+  if (spentCm) {
+    const input = notes.find(n => n.cm.toLowerCase() === spentCm.toLowerCase());
+    if (!input || !ourPk || input.pk.toLowerCase() !== ourPk.toLowerCase()) throw Error('Vault changed. Refresh this wallet.');
+    input.spent = true;
+  }
   for (const o of outputs) {
     const existing = leaves.findIndex((l) => l.toLowerCase() === o.cm.toLowerCase());
     const leafIndex = existing >= 0 ? existing : leaves.length;
@@ -181,8 +187,9 @@ export async function commitOutputs(
       }
     }
   }
-  await saveLeaves(leaves);
+  // One encrypted journal write for the input and change.
   await saveNotes(notes);
+  await saveLeaves(leaves);
 }
 
 export async function markSpent(cm: Hex): Promise<void> {
@@ -231,3 +238,4 @@ export function pickNote(notes: StoredNote[], amountWei: bigint): StoredNote {
 export function shieldedTotal(notes: StoredNote[]): bigint {
   return notes.filter((n) => !n.spent).reduce((s, n) => s + BigInt(n.amountWei), BigInt(0));
 }
+

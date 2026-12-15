@@ -61,7 +61,7 @@ import {
   loadLeaves,
   loadLiveNotes,
   loadNotes,
-  markSpent,
+  mergeNotes,
   notesOnChain,
   pickNote,
   saveNotes,
@@ -165,7 +165,12 @@ async function settleAfterSubmit(
       notifyTx('Send failed', `${amount} tARX did not go through.`, `tx-fail-${hash}`);
       return;
     }
-    await afterOk();
+    try {
+      await afterOk();
+    } catch {
+      notifyTx('Transaction confirmed', 'Vault sync incomplete. Reopen your wallet. Do not resend.', `tx-sync-${hash}`);
+      return;
+    }
     notifyTx(confirmedTitle, confirmedBody, `tx-ok-${hash}`);
   } catch (e) {
     if (e instanceof PendingTxError) {
@@ -218,6 +223,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const [notesStatus, setNotesStatus] = useState<string | null>(null);
   const [keysError, setKeysError] = useState<string | null>(null);
   const rpcGen = useRef(0);
+  const syncing = useRef(false);
   const pendingCms = useRef(new Set<string>());
 
   const address = useMemo(() => {
@@ -241,14 +247,27 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       setNotesStatus(null);
       setNotesError(e instanceof Error ? e.message : 'Could not read the note tree');
     }
-    const recovery = import.meta.env.VITE_ARXON_RECOVERY_TXS === 'scan7171' ? 'scan7171' : '';
-    if (recovery && shieldedPk && address) {
-      const { checkDeposits } = await import('./checkDeposits');
-      await checkDeposits(recovery, address, shieldedPk, rpcUrl);
-    }
     const leaves = await loadLeaves();
     setNotes(notesOnChain(await loadNotes(), leaves));
-    if (!shieldedPk || recovery) return;
+    if (!shieldedPk || !address) return;
+    if (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC) {
+      if (!currentPassword() || syncing.current) return;
+      syncing.current = true;
+      const pass = currentPassword(), index = sessionStore.accountIndex();
+      const active = () => pass === currentPassword() && index === sessionStore.accountIndex();
+      try {
+        const { checkDeposits } = await import('./checkDeposits');
+        if (active()) await checkDeposits(address, shieldedPk, rpcUrl);
+      } catch {
+        if (active()) setNotesError('Vault sync incomplete. Saved records retained. Refresh to retry.');
+      } finally {
+        syncing.current = false;
+        const journal = await loadNotes();
+        const tree = await loadLeaves();
+        if (active()) setNotes(notesOnChain(journal, tree));
+      }
+      return;
+    }
     void scanIncomingNotes(rpcUrl, shieldedPk, (msg) => setNotesStatus(msg))
       .then(async (added) => {
         setNotesStatus(null);
@@ -262,7 +281,12 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, [rpcUrl, shieldedPk, address]);
 
   const ensureKeys = useCallback(async () => {
-    const saved = await readShieldedSk();
+    let saved: string | null;
+    try { saved = await readShieldedSk(); } catch {
+      setShieldedPk(null);
+      setKeysError('Cannot open the saved vault key. Keep this wallet and backup.');
+      return;
+    }
     const localNotes = await loadNotes();
     let skHex = saved;
     let derivedFromMnemonic = false;
@@ -278,7 +302,11 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       }
     }
     try {
+      if (!skHex) throw Error('Could not derive the vault key.');
       const keys = await proveKeys(skHex);
+      if (localNotes.length && !localNotes.some(n => n.pk.toLowerCase() === keys.pk_hex.toLowerCase())) {
+        throw Error('Vault key mismatch. Keep the original backup.');
+      }
       await persistShieldedSk(keys.sk_hex);
       setShieldedPk(keys.pk_hex);
       setKeysError(null);
@@ -385,8 +413,19 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, [ready]);
 
   useEffect(() => {
-    if (ready && mnemonic && shieldedPk) void refreshNotes();
-  }, [ready, mnemonic, shieldedPk, refreshNotes]);
+    if (!ready || !mnemonic || !shieldedPk) return;
+    const refresh = () => {
+      if (!document.hidden && !syncing.current) void refreshNotes().catch(() => setNotesError('Vault refresh incomplete.'));
+    };
+    refresh();
+    if (rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC) return;
+    document.addEventListener('visibilitychange', refresh);
+    const timer = window.setInterval(refresh, 120000);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.clearInterval(timer);
+    };
+  }, [ready, mnemonic, shieldedPk, refreshNotes, rpcUrl]);
 
   const refreshBalance = useCallback(async (rpcOverride?: string) => {
     if (!address) {
@@ -454,8 +493,18 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         opened.notes.some(n => !existing.some(e => e.pk.toLowerCase() === n.pk.toLowerCase()))) {
       throw Error('Use a separate wallet for a different shielded key.');
     }
+    const currentSk = await readShieldedSk();
+    const candidate = opened.sk || deriveShieldedSkHex(opened.mnemonic, 0);
+    if (currentSk && currentSk.toLowerCase() !== candidate.toLowerCase()) {
+      throw Error('Backup key differs from this vault. Use a separate installation.');
+    }
+    if (opened.notes?.length) {
+      mergeNotes(existing, opened.notes);
+      const keys = await proveKeys(candidate);
+      if (opened.notes.some(n => n.pk.toLowerCase() !== keys.pk_hex.toLowerCase())) throw Error('Backup key mismatch.');
+    }
     sessionStore.markImported();
-    if (opened.sk) await persistShieldedSk(opened.sk);
+    if (opened.sk && !currentSk) await persistShieldedSk(opened.sk);
     if (opened.notes?.length) {
       await saveNotes(opened.notes);
       setNotes(await loadNotes());
@@ -563,15 +612,19 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       onPhase?.('Processing');
       const wei = requireWei(amount);
       const expiry = await expiryBlock(rpcUrl);
+      const savedKey = await readShieldedSk();
+      if (!savedKey || !shieldedPk) throw Error('Unlock the vault and wait for the key before shielding.');
       const proof = await proveShield({
         amountWei: wei,
         maskBits: asBits(flags),
         expiryBlock: expiry,
-        skHex: await readShieldedSk(),
+        skHex: savedKey,
       });
       stampProved(clocks);
       onPhase?.('Proved');
-      await persistShieldedSk(proof.sk_hex);
+      if (proof.pk_hex.toLowerCase() !== shieldedPk.toLowerCase() || await readShieldedSk() !== savedKey) {
+        throw Error('Vault changed. No deposit submitted.');
+      }
       setShieldedPk(proof.pk_hex);
       const hash = await sendLegacy(rpcUrl, mnemonic, {
         to: PRECOMPILE.submit,
@@ -610,7 +663,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       }, TITLE_SHIELD, creditedToYourVaultCopy(amount));
       return hash;
     },
-    [mnemonic, rpcUrl, refreshNotes, accountIndex]
+    [mnemonic, rpcUrl, refreshNotes, accountIndex, shieldedPk]
   );
 
   const sendPrivate = useCallback(
@@ -658,8 +711,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       void settleAfterSubmit(rpcUrl, hash, clocks, 'private pay', amount, async () => {
         onPhase?.('In block');
         pendingCms.current.delete(note.cm.toLowerCase());
-        await markSpent(note.cm);
-        await commitOutputs(await secretsToNotes(proof.notes), shieldedPk);
+        await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
         await refreshNotes();
       }, TITLE_PRIVATE, creditedToTheirVaultCopy(amount, recipientPk)).finally(() => {
         pendingCms.current.delete(note.cm.toLowerCase());
@@ -714,8 +766,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       void settleAfterSubmit(rpcUrl, hash, clocks, 'unshield', amount, async () => {
         onPhase?.('In block');
         pendingCms.current.delete(note.cm.toLowerCase());
-        await markSpent(note.cm);
-        await commitOutputs(await secretsToNotes(proof.notes), shieldedPk);
+        await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
         await refreshNotes();
         await refreshBalance();
       }, TITLE_UNSHIELD, creditedToWalletCopy(amount, to)).finally(() => {
@@ -818,3 +869,4 @@ export function useChainWallet() {
   if (!ctx) throw new Error('useChainWallet outside ChainWalletProvider');
   return ctx;
 }
+

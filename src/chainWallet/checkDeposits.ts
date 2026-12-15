@@ -1,91 +1,188 @@
 import { formatEther, type Hex } from 'viem';
-import { DEFAULT_RPC, publicClient, fetchNoteLeaves } from './chain';
+import { DEFAULT_RPC, publicClient, VIEW_ABI, PRECOMPILE, fetchNoteLeaves } from './chain';
 import { decryptNote, toHex } from './noteCipher';
 import { loadNotes, saveNotes, saveLeaves, type StoredNote } from './notes';
 import { currentPassword, readShieldedSk, sessionStore } from './session';
 import { field, digest } from './vaultHash';
-import { outputs } from './vaultOutputs';
+import { publicOutputs, type Output } from './liveOutputs';
 
-const checked = new Set<string>();
+const declined = new Set<string>();
 // Twox128(NullifierRegistry) followed by Twox128(storage item).
 const prefix = '0x54f07c022b388cd2d1fc2a50438d440d';
-const spent = prefix+'85339c907952920c9c82b8f62ea3c236';
-const count = prefix+'e8f870fe9db213273774c6fc5efc7355';
-async function query(method:string,params:unknown[]) {
-  const res=await fetch(DEFAULT_RPC+'/',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(45000)});
-  const data=await res.json();
-  if (!res.ok || data.error || data.result==null) throw Error();
+const spent = prefix + '85339c907952920c9c82b8f62ea3c236';
+const count = prefix + 'e8f870fe9db213273774c6fc5efc7355';
+async function query(method: string, params: unknown[]) {
+  const res = await fetch(DEFAULT_RPC + '/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error || data.result == null) throw Error();
   return data.result;
 }
 
 // Fetch the entire public registry. Never send individual wallet nullifiers to RPC.
 async function registry() {
-  const head=await query('chain_getBlockHash',[]);
+  const head = await query('chain_getBlockHash', []);
   if (!/^0x[a-f0-9]{64}$/.test(head)) throw Error();
-  const [keys,n]=await Promise.all([query('state_getKeysPaged',[spent,500,null,head]),query('state_getStorage',[count,head])]);
-  if (!Array.isArray(keys)||!/^0x[a-f0-9]{16}$/.test(n)||keys.length<29 ||
-      keys.length!==Number(BigInt('0x'+n.slice(2).match(/../g).reverse().join('')))) throw Error();
-  const set=new Set(keys.map((k:string)=>{
-    if (!k.startsWith(spent)||!/^0x[a-f0-9]{160}$/.test(k)) throw Error();
-    return field(k.slice(-64));
-  }));
-  if (set.size!==keys.length) throw Error();
+  const n = await query('state_getStorage', [count, head]);
+  if (typeof n !== 'string' || !/^0x[a-f0-9]{16}$/.test(n)) throw Error();
+  const total = Number(BigInt('0x' + n.slice(2).match(/../g)!.reverse().join('')));
+  if (!Number.isSafeInteger(total)) throw Error();
+  const set = new Set<bigint>();
+  let cursor: string | null = null;
+  while (set.size < total) {
+    const keys: unknown = await query('state_getKeysPaged', [spent, 500, cursor, head]);
+    if (!Array.isArray(keys) || !keys.length || keys.length > 500) throw Error();
+    for (const k of keys) {
+      if (
+        typeof k !== 'string' ||
+        !k.startsWith(spent) ||
+        !/^0x[a-f0-9]{160}$/.test(k) ||
+        (cursor && k <= cursor)
+      )
+        throw Error();
+      const nf = field(k.slice(-64));
+      if (set.has(nf)) throw Error();
+      set.add(nf);
+      cursor = k;
+    }
+  }
+  if (set.size !== total) throw Error();
   return set;
 }
 
-export function inspectVault(sk:string,pk:string,leaves:Hex[],used:Set<bigint>,journal:StoredNote[]) {
-  const secret=field(sk), owner=field(pk);
-  if (!secret || digest(1n,secret)!==owner) throw Error();
-  const nk=digest(2n,secret);
-  const found:StoredNote[]=[];
-  let spentMatches=0, existing=0;
-  for (const [leafIndex,[cm,cv,cipher]] of outputs.entries()) {
-    if (leaves[leafIndex]?.toLowerCase()!==cm) throw Error();
-    const old=journal.find(n=>n.cm.toLowerCase()===cm);
-    const plain=decryptNote(cipher,pk);
-    if (!plain && (!old || field(old.pk)!==owner)) continue;
-    const rho=plain ? toHex(plain.rho) : old!.rho;
-    const amount=plain ? plain.amount : BigInt(old!.amountWei)/1000000000n;
-    if (digest(3n,owner,amount,field(rho))!==field(cm) ||
-        (plain && digest(9n,amount,field(toHex(plain.blinding)))!==field(cv))) throw Error();
-    if (used.has(digest(4n,nk,field(cm))) || old?.spent) { spentMatches++; continue; }
-    if (old) { existing++; continue; }
-    if (amount>0n) found.push({cm,cv,pk:toHex(plain!.pk),rho,amountWei:(amount*1000000000n).toString(),leafIndex,spent:false});
+export function inspectVault(
+  sk: string,
+  pk: string,
+  leaves: Hex[],
+  used: Set<bigint>,
+  journal: StoredNote[],
+  outputs: Map<Hex, Output>,
+) {
+  const secret = field(sk),
+    owner = field(pk);
+  if (!secret || digest(1n, secret) !== owner) throw Error();
+  const nk = digest(2n, secret);
+  const found: StoredNote[] = [];
+  const updates: StoredNote[] = [];
+  const saved = new Map(journal.map((n) => [n.cm.toLowerCase(), n]));
+  for (const [leafIndex, cm] of leaves.entries()) {
+    const old = saved.get(cm);
+    if (old) {
+      if (field(old.pk) !== owner) continue;
+      const wei = BigInt(old.amountWei);
+      if (wei < 0n || wei % 1000000000n || digest(3n, owner, wei / 1000000000n, field(old.rho)) !== field(cm))
+        throw Error();
+      const spent = old.spent || used.has(digest(4n, nk, field(cm)));
+      if (spent !== old.spent || leafIndex !== old.leafIndex) updates.push({ ...old, spent, leafIndex });
+      continue;
+    }
+    const row = outputs.get(cm);
+    if (!row || row[0] !== cm) continue;
+    const [, cv, cipher] = row;
+    const plain = decryptNote(cipher, pk);
+    if (!plain || !plain.amount) continue;
+    const rho = toHex(plain.rho),
+      amount = plain.amount;
+    if (
+      digest(3n, owner, amount, field(rho)) !== field(cm) ||
+      digest(9n, amount, field(toHex(plain.blinding))) !== field(cv)
+    )
+      throw Error();
+    if (used.has(digest(4n, nk, field(cm)))) continue;
+    if (amount > 0n)
+      found.push({
+        cm,
+        cv,
+        pk: toHex(plain!.pk),
+        rho,
+        amountWei: (amount * 1000000000n).toString(),
+        leafIndex,
+        spent: false,
+      });
   }
-  return {found,spentMatches,existing};
+  return { found, updates };
 }
 
-export async function checkDeposits(mode:string,address:string,pk:string,rpc:string) {
-  const pass=currentPassword(), index=sessionStore.accountIndex();
-  if (!pass || checked.has(address) || mode!=='scan7171') return;
-  checked.add(address);
-  const active=()=>pass===currentPassword() && index===sessionStore.accountIndex();
+// Cache only public leaves. Recheck the registry even when the tree root is unchanged.
+let verifiedTree: { root: Hex; leaves: Hex[] } | undefined;
+async function currentTree(rpc: string) {
+  const client = publicClient(rpc);
+  const root = () =>
+    client.readContract({
+      address: PRECOMPILE.view,
+      abi: VIEW_ABI,
+      functionName: 'getNoteTreeRoot',
+    });
+  const before = await root().catch(() => null);
+  if (before && verifiedTree?.root === before) return verifiedTree.leaves;
+  const fresh = await fetchNoteLeaves(rpc);
+  if (!fresh) throw Error();
+  if (before && before === (await root())) verifiedTree = { root: before, leaves: fresh };
+  return fresh;
+}
+
+export async function checkDeposits(address: string, pk: string, rpc: string) {
+  const pass = currentPassword(),
+    index = sessionStore.accountIndex();
+  if (!pass) return;
+  const active = () => pass === currentPassword() && index === sessionStore.accountIndex();
   try {
-    if (rpc.replace(/\/$/,'')!==DEFAULT_RPC || await publicClient(rpc).getChainId()!==7171) throw Error();
-    const sk=await readShieldedSk();
+    if (rpc.replace(/\/$/, '') !== DEFAULT_RPC || (await publicClient(rpc).getChainId()) !== 7171)
+      throw Error();
+    const sk = await readShieldedSk();
     if (!sk || !active()) throw Error();
-    const [leaves,used]=await Promise.all([fetchNoteLeaves(rpc),registry()]);
-    if (!leaves || !active()) throw Error();
-    const {found,spentMatches,existing}=inspectVault(sk,pk,leaves,used,await loadNotes());
-    if (!active()) return;
-    const summary='First '+outputs.length+' outputs checked. Already saved: '+existing+'. Spent or marked spent: '+spentMatches+'. ';
-    if (!found.length) return;
-    const total=formatEther(found.reduce((v,n)=>v+BigInt(n.amountWei),0n));
-    if (!window.confirm(summary+'Restore '+found.length+' missing notes worth '+total+' tARX locally? No transaction will be sent.')) return;
-    const latest=await registry();
-    if (latest.size!==used.size || [...used].some(v=>!latest.has(v)) || await readShieldedSk()!==sk || !active()) throw Error();
-    const backup=sessionStore.getNotesBox();
-    const backupName='arxon.vaultBeforeRecovery.7171.'+address.toLowerCase();
-    if (backup && !localStorage.getItem(backupName)) localStorage.setItem(backupName,JSON.stringify(backup));
+    const leaves = await currentTree(rpc);
+    if (!leaves?.length || !active()) throw Error();
+    const rows = await publicOutputs(leaves).catch(() => new Map<Hex, Output>());
+    const used = await registry();
+    const { found, updates } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows);
+    if ((await readShieldedSk()) !== sk || !active()) return;
+    if (updates.length) await saveNotes(updates);
+    if (rows.size !== leaves.length) throw Error('Vault history incomplete');
+    const missing = found.filter((n) => !declined.has(n.cm));
+    if (!missing.length || !active()) return;
+    const total = formatEther(missing.reduce((v, n) => v + BigInt(n.amountWei), 0n));
+    if (
+      !window.confirm(
+        'Restore ' +
+          missing.length +
+          ' verified vault notes worth ' +
+          total +
+          ' tARX locally? No transaction will be sent.',
+      )
+    ) {
+      for (const n of missing) declined.add(n.cm);
+      return;
+    }
+    const latest = await registry();
+    if (
+      latest.size !== used.size ||
+      [...used].some((v) => !latest.has(v)) ||
+      (await readShieldedSk()) !== sk ||
+      !active()
+    )
+      throw Error();
+    const backup = sessionStore.getNotesBox();
+    const backupName = 'arxon.vaultBeforeRecovery.7171.' + address.toLowerCase();
+    if (backup && !localStorage.getItem(backupName)) localStorage.setItem(backupName, JSON.stringify(backup));
+    if ((await currentTree(rpc))?.length !== leaves.length) throw Error();
     await saveLeaves(leaves);
     if (!active()) return;
-    await saveNotes(found);
-    const saved=await loadNotes();
-    if (!active() || !found.every(n=>saved.some(m=>m.cm===n.cm && !m.spent && m.amountWei===n.amountWei))) throw Error();
-    window.alert('Verified '+total+' tARX in saved records. Check your shielded balance. No transfer was sent.');
+    await saveNotes(missing);
+    const saved = await loadNotes();
+    if (
+      !active() ||
+      !missing.every((n) => saved.some((m) => m.cm === n.cm && !m.spent && m.amountWei === n.amountWei))
+    )
+      throw Error();
+    window.alert(
+      'Verified ' + total + ' tARX in saved records. Check your shielded balance. No transfer was sent.',
+    );
   } catch {
-    checked.delete(address);
-    if (active()) window.alert('Vault check incomplete. Keep wallet data and backups. Do not repeat deposits.');
+    throw Error('Vault sync incomplete');
   }
 }

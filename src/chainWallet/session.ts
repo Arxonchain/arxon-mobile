@@ -217,12 +217,10 @@ export async function persistShieldedSk(sk: string) {
 export async function readShieldedSk(): Promise<string | null> {
   const pass = currentPassword();
   const box = sessionStore.getSkBox();
-  if (box && pass) {
-    try {
-      return await openSecret(pass, box);
-    } catch {
-      return null;
-    }
+  if (!box && localStorage.getItem('arxon.shieldedSkBox') !== null) throw Error('Unreadable vault key. Existing data preserved.');
+  if (box) {
+    if (!pass) throw Error('Unlock the vault first.');
+    return openSecret(pass, box);
   }
   return storage.getShieldedSk();
 }
@@ -234,7 +232,7 @@ export async function migratePlainSecrets(password: string, mnemonic?: string | 
     await storage.clearMnemonic();
   }
   const sk = await storage.getShieldedSk();
-  if (sk) {
+  if (sk && localStorage.getItem('arxon.shieldedSkBox') === null) {
     sessionStore.setSkBox(await sealSecret(password, sk));
     await storage.clearShieldedSk();
   }
@@ -263,9 +261,9 @@ export async function unlockWithPassword(password: string): Promise<string | nul
   if (box) {
     try {
       const opened = parseWalletSecret(await openSecret(password, box));
-      if (opened.sk && !sessionStore.getSkBox() && !(await storage.getShieldedSk())) await persistShieldedSk(opened.sk);
+      if (opened.sk && localStorage.getItem('arxon.shieldedSkBox') === null && !(await storage.getShieldedSk())) await persistShieldedSk(opened.sk);
       // The envelope may predate a deposit or spend. Prefer the live journal.
-      if (opened.notes?.length && !sessionStore.getNotesBox() && !(await storage.getNotes())) {
+      if (opened.notes?.length && localStorage.getItem('arxon.notesBox') === null && !(await storage.getNotes())) {
         await saveNotes(opened.notes);
       }
       return opened.mnemonic;
@@ -322,3 +320,4 @@ export function addHdAccount(label?: string): HdAccount {
   sessionStore.setAccountIndex(index);
   return next;
 }
+
