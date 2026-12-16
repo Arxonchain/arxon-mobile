@@ -36,7 +36,8 @@ for (let i=0;i<fixed.length;i++){
 }
 console.log('PASS V2 independent HPKE fixture, commitments, public-only rejection, wrong key, version, truncation and 166 mutations')
 
-export async function verifyAndroid(outputs) {
+export async function verifyAndroid(outputs,codec=2) {
+  assert.ok(codec===1 || codec===2)
   assert.equal(outputs.length,3)
   const decode=s=>{assert.match(s,/^0x[0-9a-f]{64}$/);return Buffer.from(s.slice(2),'hex')}
   const sender=await viewKeys(word(7n)), receiver=await viewKeys(word(8n))
@@ -46,12 +47,16 @@ export async function verifyAndroid(outputs) {
     const cm=decode(row.cm),cv=decode(row.cv)
     assert.match(row.encrypted_note,/^0x[0-9a-f]{332}$/)
     const wire=Buffer.from(row.encrypted_note.slice(2),'hex')
-    const msg=await openV2(mine,id,cm,cv,wire)
+    const msg=codec===2 ? await openV2(mine,id,cm,cv,wire) : decryptNote(wire,id.toString('hex'))
     assert.equal(msg?.amount,[300000000n,100000000n,200000000n][i])
-    assert.equal(digest(3n,asField(id),msg.amount,asField(msg.rho)),asField(cm))
-    assert.equal(digest(9n,msg.amount,asField(msg.blinding)),asField(cv))
+    assert.equal(digest(3n,asField(id),msg.amount,asField(Buffer.from(msg.rho))),asField(cm))
+    assert.equal(digest(9n,msg.amount,asField(Buffer.from(msg.blinding))),asField(cv))
     assert.equal(await openV2(other,otherId,cm,cv,wire),null)
-    assert.equal(decryptNote(wire,id.toString('hex')),null)
+    if(codec===2) assert.equal(decryptNote(wire,id.toString('hex')),null)
+    else {
+      assert.equal(decryptNote(wire,otherId.toString('hex')),null)
+      assert.equal(await openV2(mine,id,cm,cv,wire),null)
+    }
   }
-  console.log('PASS V2 Android deposit, payment and change, independent recipient checks')
+  console.log('PASS V'+codec+' Android deposit, payment and change, independent recipient checks')
 }

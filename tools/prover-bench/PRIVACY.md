@@ -21,3 +21,11 @@ RFC 9180 base mode with DHKEM X25519 HKDF-SHA256, HKDF-SHA256 and AES-256-GCM. E
 - Deploy compatible readers before enabling writers. Preserve V1 scans and legacy phrase recovery. Reject malformed V2 without a V1 retry. Verify mixed history, reorgs, account changes, spent notes and recovery on another physical device.
 - Include the same version checks in native and fallback paths, audit disclosure and notification data, and review asset separation before enabling tokens. The trial covers native tARX only.
 - A successful proof benchmark does not establish network acceptance, a safe migration or production confidentiality.
+
+## Matched Android comparison
+
+Run `node tools/prover-bench/check-timing.mjs` and then `node tools/prover-bench/run.mjs --compare-privacy`. Use one connected device and avoid unrelated work during the run. Only the comparison executable includes a runtime codec selector. The V2-only trial and normal wallet library remain separate.
+
+Both codecs use the same optimized executable and synthetic sender, receiver, amounts and output counts. Each trial starts a fresh process with three Rayon workers. The order is V1 V2 V2 V1 V2 V1 V1 V2 with five seconds between processes to balance order effects. Key warmup is separate. New note randomness and proof randomness are used throughout. CPU frequency and thermal state remain uncontrolled.
+
+Transfer timings are in milliseconds. Key covers sender view key derivation for change. Seal includes preparing and encrypting both outputs. The crypto summary uses their combined time. Prove measures elapsed time across the outer proof join, including benchmark verification preparation. C1 output, C2 balance and C3 spend overlap. Do not add those circuit durations together. Other covers the remaining transfer work, including tree, witnesses, digest, and serialization inside the prover. Verification happens after transfer timing. Each summary statistic is computed independently. Four samples per codec are diagnostic only. These timings exclude relay and block inclusion.

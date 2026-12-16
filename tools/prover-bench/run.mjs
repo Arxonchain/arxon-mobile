@@ -105,9 +105,14 @@ async function build(dir) {
   if (src.split(hook).length !== 2) throw Error('Unexpected prover imports')
   const file = name => readFileSync(new URL(name,import.meta.url),'utf8')
   if (mode === '--library') return library(dir, crate, file)
-  const trial = mode === '--privacy-v2'
+  const compareCodecs = mode === '--compare-privacy'
+  let trial = mode === '--privacy-v2' || compareCodecs
     ? await (await import('./stage-v2.mjs')).stageTrial(crate,src.replaceAll('\r\n','\n'),file)
     : null
+  if (compareCodecs) {
+    const {instrument}=await import('./timing.mjs')
+    trial=instrument(src.replaceAll('\r\n','\n'),{...trial,phone:trial.phone.replaceAll('\r\n','\n')},name=>file(name).replaceAll('\r\n','\n'))
+  }
   writeFileSync(lib,(trial?.src ?? src).replace(hook, () => file('verify.rs')))
   mkdirSync(join(crate,'examples'),{recursive:true})
   writeFileSync(join(crate,'examples','phone.rs'), trial?.phone ?? file('phone.rs'))
@@ -123,7 +128,12 @@ async function build(dir) {
   try {
     run(adb,['push',exe,remote])
     run(adb,['shell','chmod','700',remote])
-    if (trial) {
+    if (compareCodecs) {
+      const {comparePrivacy}=await import('./timing.mjs')
+      const {verifyAndroid}=await import('./check-v2.mjs')
+      await comparePrivacy(codec=>read(adb,['shell','RAYON_NUM_THREADS=3','RUST_MIN_STACK=8388608',
+        'ARXON_TRIAL_CODEC='+codec,remote]),verifyAndroid)
+    } else if (trial) {
       const output = read(adb,['shell','RAYON_NUM_THREADS=3','RUST_MIN_STACK=8388608',remote])
       const line = output.split(/\r?\n/).find(s=>s.startsWith('V2_OUTPUTS='))
       if (!line || !output.includes('PASS synthetic proofs verified')) throw Error('Missing verified Android outputs')
@@ -142,7 +152,7 @@ async function build(dir) {
 }
 
 try {
-  if (!['--check','--host','--android','--compare','--library','--privacy-v2'].includes(mode)) throw Error('Expected --check, --host, --android, --compare --library or --privacy-v2')
+  if (!['--check','--host','--android','--compare','--library','--privacy-v2','--compare-privacy'].includes(mode)) throw Error('Expected --check, --host, --android, --compare --library --privacy-v2 or --compare-privacy')
   if (mode === '--library') {
     const workers = process.argv[3] ?? '2'
     if (process.argv.length > 4 || !['2','3'].includes(workers)) throw Error('Expected --library 2 or --library 3')
