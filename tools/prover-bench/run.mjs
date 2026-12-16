@@ -92,7 +92,7 @@ crate-type = ["staticlib"]
   console.log('Library SHA256:',digest)
 }
 
-function build(dir) {
+async function build(dir) {
   const git = (...args) => run('git', ['-C', dir, ...args])
   git('init','-q')
   git('fetch','--no-tags','--depth=1','https://github.com/Arxonchain/arxon-node.git',revision)
@@ -105,11 +105,14 @@ function build(dir) {
   if (src.split(hook).length !== 2) throw Error('Unexpected prover imports')
   const file = name => readFileSync(new URL(name,import.meta.url),'utf8')
   if (mode === '--library') return library(dir, crate, file)
-  writeFileSync(lib,src.replace(hook, () => file('verify.rs')))
+  const trial = mode === '--privacy-v2'
+    ? await (await import('./stage-v2.mjs')).stageTrial(crate,src.replaceAll('\r\n','\n'),file)
+    : null
+  writeFileSync(lib,(trial?.src ?? src).replace(hook, () => file('verify.rs')))
   mkdirSync(join(crate,'examples'),{recursive:true})
-  writeFileSync(join(crate,'examples','phone.rs'), file('phone.rs'))
+  writeFileSync(join(crate,'examples','phone.rs'), trial?.phone ?? file('phone.rs'))
   const flags = mode === '--host' ? [] : ['--target',target]
-  run('rustup',['run','stable','cargo','build','--locked','--release','-p','arxon-prove',
+  run('rustup',['run','stable','cargo','build',...(trial?[]:['--locked']),'--release','-p','arxon-prove',
     '--example','phone','--target-dir',join(dir,'target'),...flags], {cwd:dir,env})
   const exe = join(dir,'target', flags[1] || '', 'release','examples','phone')
   if (mode === '--host') {
@@ -120,7 +123,14 @@ function build(dir) {
   try {
     run(adb,['push',exe,remote])
     run(adb,['shell','chmod','700',remote])
-    if (mode === '--compare') {
+    if (trial) {
+      const output = read(adb,['shell','RAYON_NUM_THREADS=3','RUST_MIN_STACK=8388608',remote])
+      const line = output.split(/\r?\n/).find(s=>s.startsWith('V2_OUTPUTS='))
+      if (!line || !output.includes('PASS synthetic proofs verified')) throw Error('Missing verified Android outputs')
+      const {verifyAndroid} = await import('./check-v2.mjs')
+      await verifyAndroid(JSON.parse(line.slice('V2_OUTPUTS='.length)))
+      console.log(output.split(/\r?\n/).filter(s=>!s.startsWith('V2_OUTPUTS=')).join('\n'))
+    } else if (mode === '--compare') {
       compare(threads => run(adb,['shell','RAYON_NUM_THREADS='+threads,'RUST_MIN_STACK=8388608',remote],
         {stdio:['ignore','pipe','inherit'],encoding:'utf8'}))
     } else {
@@ -132,7 +142,7 @@ function build(dir) {
 }
 
 try {
-  if (!['--check','--host','--android','--compare','--library'].includes(mode)) throw Error('Expected --check, --host, --android, --compare or --library')
+  if (!['--check','--host','--android','--compare','--library','--privacy-v2'].includes(mode)) throw Error('Expected --check, --host, --android, --compare --library or --privacy-v2')
   if (mode === '--library') {
     const workers = process.argv[3] ?? '2'
     if (process.argv.length > 4 || !['2','3'].includes(workers)) throw Error('Expected --library 2 or --library 3')
@@ -141,7 +151,7 @@ try {
   check()
   if (mode !== '--check') {
     const dir = mkdtempSync(join(tmpdir(),'arx-'))
-    try { build(dir) } finally { rmSync(dir,{recursive:true,force:true,maxRetries:3}) }
+    try { await build(dir) } finally { rmSync(dir,{recursive:true,force:true,maxRetries:3}) }
   }
 } catch (e) {
   console.error(e.message)
