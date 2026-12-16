@@ -166,6 +166,7 @@ type LiveFrame = {
   openTx: (hash: string, opts?: { detail?: 'short' | 'full' }) => Promise<void>;
   words: string[] | null;
   shielded: string;
+  portfolio?: { pair?: { publicAmount: string; shieldedAmount: string }; status: string };
   shieldedPk: string | null;
   vaultTokens: VaultHolding[];
   refreshVault: () => Promise<void>;
@@ -1171,6 +1172,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     },
     words,
     shielded: wallet.shieldedBalance,
+    portfolio: wallet.portfolio,
     shieldedPk: wallet.shieldedPk,
     vaultTokens,
     refreshVault,
@@ -1533,7 +1535,8 @@ function groupActivity(items: ActivityItem[]): LiveActivity[] {
   const now = Date.now();
   const groups = new Map<string, LiveActivity>();
   for (const item of items.slice(0, 80)) {
-    const ageDays = Math.floor((now - item.at) / 86_400_000);
+    const dayNumber = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+    const ageDays = dayNumber(new Date(now)) - dayNumber(new Date(item.at));
     const day = ageDays <= 0 ? 'Today' : ageDays === 1 ? 'Yesterday' : 'Earlier';
     const age = ageDays <= 0 ? 0 : ageDays === 1 ? 1 : 14;
     const current = groups.get(day) ?? { day, age, items: [] };

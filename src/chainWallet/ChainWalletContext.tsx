@@ -1,3 +1,4 @@
+import { stablePair, preview, remember, dropPreview, type Pair } from './portfolioSync';
 import { pollVault } from './vaultPolling';
 import {
   createContext,
@@ -100,6 +101,7 @@ type ChainWalletState = {
   notesStatus: string | null;
   keysError: string | null;
   notes: StoredNote[];
+  portfolio?: { pair?: Pair; status: string };
   vaultHistory?: ActivityItem[];
   shieldedBalance: string;
   createWallet: () => Promise<string>;
@@ -231,10 +233,6 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const rpcGen = useRef(0);
   const [history, setHistory] = useState<{ pk: string; address: string; items: ActivityItem[] } | null>(null);
   const historyGen = useRef(0);
-  useEffect(() => {
-    setHistory(null);
-    return () => { historyGen.current++; };
-  }, [locked, address, shieldedPk, rpcUrl]);
   const syncing = useRef(false);
   const retrySync = useRef(false);
   const pendingCms = useRef(new Set<string>());
@@ -248,7 +246,29 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     }
   }, [mnemonic, accountIndex]);
 
+  useEffect(() => {
+    setHistory(null);
+    return () => { historyGen.current++; };
+  }, [locked, address, shieldedPk, rpcUrl]);
+
   const shieldedBalance = useMemo(() => formatEther(shieldedTotal(notes)), [notes]);
+
+  const [snapshot, setSnapshot] = useState<{ owner: string; pair: Pair } | null>(null);
+  const [phase, setPhase] = useState('Syncing balances…');
+  const owner = JSON.stringify([rpcUrl, address, shieldedPk]);
+  const pair = !locked && snapshot?.owner === owner ? snapshot.pair : undefined;
+  useEffect(() => {
+    setSnapshot(null);
+    setPhase('Syncing balances…');
+    const pass = currentPassword();
+    if (!pass || locked || !address || !shieldedPk || rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC) return;
+    let cancelled = false;
+    void preview(pass, owner).then(items => {
+      if (items.length && !cancelled && currentPassword() === pass)
+        setHistory(existing => existing ?? { pk: shieldedPk, address, items });
+    });
+    return () => { cancelled = true; };
+  }, [owner, locked, rpcUrl, address, shieldedPk]);
 
   const refreshNotes = useCallback(async () => {
     try {
@@ -268,19 +288,44 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       syncing.current = true;
       retrySync.current = false;
       const pass = currentPassword(), index = sessionStore.accountIndex();
-      const active = () => pass === currentPassword() && index === sessionStore.accountIndex();
+      const generation = ++historyGen.current;
+      const active = () => generation === historyGen.current && pass === currentPassword() && index === sessionStore.accountIndex();
+      setPhase('Syncing balances…');
       try {
         const { checkDeposits } = await import('./checkDeposits');
         if (!active()) return;
-        const generation = ++historyGen.current;
-        const evidence = await checkDeposits(address, shieldedPk, rpcUrl);
-        const valid = () => active() && generation === historyGen.current;
+        let publicAmountAtCheck = '';
+        const result = await stablePair(async () => {
+          const [signal, wei] = await Promise.all([vaultSignal(), publicClient(rpcUrl).getBalance({ address })]);
+          publicAmountAtCheck = formatEther(wei);
+          return JSON.stringify([signal, publicAmountAtCheck]);
+        }, async () => {
+          const evidence = await checkDeposits(address, shieldedPk, rpcUrl);
+          if (!active()) throw Error();
+          const verified = notesOnChain(await loadNotes(), await loadLeaves());
+          return { evidence, publicAmount: publicAmountAtCheck, shieldedAmount: formatEther(shieldedTotal(verified)) };
+        });
+        if (!active()) return;
+        const { evidence, publicAmount, shieldedAmount } = result;
+        setSnapshot({ owner, pair: { publicAmount, shieldedAmount } });
+        setPhase(evidence ? 'Syncing history…' : '');
+        const valid = active;
         // History may need older explorer pages. Release the balance sync immediately.
         if (evidence && valid()) {
           void import('./vaultHistory').then(async ({ recoverHistory }) => {
             if (!valid()) return;
-            const result = await recoverHistory(evidence, valid);
+            const result = await recoverHistory(evidence, valid, batch => {
+              if (!valid()) return;
+              setHistory(previous => {
+                const old = previous?.pk === shieldedPk && previous.address === address ? previous.items : [];
+                const rows = new Map(old.map(item => [item.hash, item]));
+                for (const item of batch) rows.set(item.hash, item);
+                return { pk: shieldedPk, address, items: Array.from(rows.values()) };
+              });
+            });
             if (!result || !valid()) return;
+            setPhase(result.incomplete ? 'History incomplete' : '');
+            if (!result.incomplete && pass) void remember(pass, owner, result.items, valid);
             if (result.incomplete) setNotesError('Vault history incomplete. Refresh to retry.');
             setHistory(previous => {
               const rows = new Map<string, ActivityItem>();
@@ -290,10 +335,12 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
               return { pk: shieldedPk, address, items: Array.from(rows.values()) };
             });
           }).catch(() => {
+            if (valid()) setPhase('History incomplete');
             if (valid()) setNotesError('Vault history incomplete. Refresh to retry.');
           });
         } else if (valid()) setHistory(null);
       } catch {
+        if (active()) setPhase('Balance sync delayed');
         retrySync.current = true;
         if (active()) setNotesError('Vault sync incomplete. Saved records retained. Refresh to retry.');
       } finally {
@@ -314,7 +361,12 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         setNotesStatus(null);
       });
-  }, [rpcUrl, shieldedPk, address]);
+  }, [rpcUrl, shieldedPk, address, owner]);
+
+  useEffect(() => {
+    if (network === 'arxon' && pair && balance !== null && balance !== pair.publicAmount && !syncing.current)
+      void refreshNotes().catch(() => {});
+  }, [balance, network, refreshNotes]);
 
   const ensureKeys = useCallback(async () => {
     let saved: string | null;
@@ -640,6 +692,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    historyGen.current++;
+    dropPreview();
     await storage.clearMnemonic();
     await storage.clearShieldedSk();
     await storage.clearActivity();
@@ -934,6 +988,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     notesStatus,
     keysError,
     notes,
+    portfolio: rpcUrl.replace(/\/$/, '') === DEFAULT_RPC && shieldedPk ? { pair, status: phase } : undefined,
     vaultHistory: !locked && history && history.pk === shieldedPk && history.address === address &&
       rpcUrl.replace(/\/$/, '') === DEFAULT_RPC ? history.items : undefined,
     shieldedBalance,
@@ -963,5 +1018,6 @@ export function useChainWallet() {
   if (!ctx) throw new Error('useChainWallet outside ChainWalletProvider');
   return ctx;
 }
+
 
 

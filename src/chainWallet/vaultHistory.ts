@@ -115,7 +115,7 @@ function project(c: Call, e: Evidence): ActivityItem | null {
 
 // Scan the same public feed for every account, including spends with no output.
 // No address, note identifier or nullifier is sent in the requests.
-export async function recoverHistory(e: Evidence, active: () => boolean) {
+export async function recoverHistory(e: Evidence, active: () => boolean, publish?: (rows: ActivityItem[]) => void) {
   const seen = new Set<Hex>();
   const items: ActivityItem[] = [];
   let incomplete = false;
@@ -135,6 +135,7 @@ export async function recoverHistory(e: Evidence, active: () => boolean) {
       const refs = await page('.' + bucket + '.' + p);
       for (let i = 0; i < refs.length; i += 4) {
         if (!active()) return;
+        const start = items.length;
         await Promise.all(
           refs.slice(i, i + 4).map(async (ref) => {
             const hash = ref?.hash as Hex;
@@ -154,8 +155,10 @@ export async function recoverHistory(e: Evidence, active: () => boolean) {
             if (item) items.push(item);
           }),
         );
+        if (active() && items.length > start) publish?.(items.slice(start));
       }
     }
   }
   return { items: items.sort((a, b) => b.at - a.at), incomplete };
 }
+

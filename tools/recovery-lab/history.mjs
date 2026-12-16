@@ -1,8 +1,22 @@
-import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
+import { build, transformSync } from 'esbuild';
 import assert from 'node:assert/strict';
 import { encodeFunctionData, toHex, hexToBytes } from 'viem';
 import { fileURLToPath } from 'node:url';
 const dir = fileURLToPath(new URL('../../src/chainWallet/', import.meta.url));
+// Exercise initial hook arguments before effects run, including the address dependency.
+const provider = readFileSync(new URL('../../src/chainWallet/ChainWalletContext.tsx', import.meta.url), 'utf8');
+const start = provider.indexOf('export function ChainWalletProvider(');
+const end = provider.indexOf('  const shieldedBalance = useMemo', start);
+assert.ok(start >= 0 && end > start);
+const startup = provider.slice(start, end).replace('export function', 'function') + '\nreturn address; }';
+const { code } = transformSync(startup, { loader: 'tsx', target: 'esnext' });
+const initialize = new Function('useState', 'useRef', 'useMemo', 'useEffect', 'DEFAULT_RPC',
+  code + '\nreturn ChainWalletProvider({});');
+assert.equal(initialize(value => [value, () => {}], value => ({ current: value }),
+  fn => fn(), () => {}, 'lab'), null);
+console.log('PASS wallet provider startup');
+
 const modules = {
   chain:
     "export const PRECOMPILE={submit:'0x801'}, DEFAULT_RPC='lab', SCAN_URL='feed', publicClient=()=>globalThis.client",
@@ -17,7 +31,7 @@ const modules = {
 const bundle = await build({
   stdin: {
     resolveDir: dir,
-    contents: ['checkDeposits', 'vaultHistory', 'vaultReceipts', 'submit801', 'vaultHash']
+    contents: ['checkDeposits', 'vaultHistory', 'vaultReceipts', 'submit801', 'vaultHash', 'portfolioSync']
       .map((x) => 'export * from "./' + x + '"')
       .join('\n'),
   },
@@ -127,7 +141,10 @@ for (let run = 0; run < 2; run++) {
     notes.map((n) => n.cm),
     [a.cm],
   );
-  const { items: rows, incomplete } = await recoverHistory(evidence, () => true);
+  const batches = [];
+  const { items: rows, incomplete } = await recoverHistory(evidence, () => true, batch => batches.push(batch));
+  assert.ok(batches.length >= 2);
+  assert.equal(batches.flat().length, 4);
   assert.equal(incomplete, false);
   assert.deepEqual(
     rows.map((r) => [r.hash, r.kind, r.amount]),
@@ -150,3 +167,36 @@ for (let run = 0; run < 2; run++) {
 console.log(
   'PASS automatic recovery, spent notes, zero change, repeated scans, failed and unrelated spends, session cancellation, local history merge',
 );
+
+
+const pair = {publicAmount:'0.7998',shieldedAmount:'0.2'};
+assert.deepEqual(await api.stablePair(async ()=>'same', async ()=>pair), pair);
+const signals = ['before','after'];
+await assert.rejects(api.stablePair(async ()=>signals.shift(), async ()=>pair));
+let box;
+globalThis.localStorage = {setItem:(_, value)=>box=value,getItem:()=>box,removeItem:()=>box=null};
+const sample = [{hash:word(1),kind:'shield',amount:'0.23456789'}];
+await api.remember('test','ownerA',sample,()=>true);
+assert.ok(box && !box.includes('0.23456789') && !box.includes('ownerA'));
+assert.deepEqual(await api.preview('test','ownerA'),sample);
+assert.deepEqual(await api.preview('test','ownerB'),[]);
+assert.deepEqual(await api.preview('bad','ownerA'),[]);
+api.dropPreview();
+await api.remember('test','ownerA',sample,()=>false);
+assert.equal(box,null);
+console.log('PASS progressive history, balance consistency, encrypted preview, owner isolation, logout');
+
+// One received note followed by a private spend returning change.
+const incoming = note(7, 3), returned = note(8, 2);
+const none = { present: false, outputIndex: 0, id: word(0) };
+const foreign = { ...input(a), nullifier: word(91) };
+add(7, 'submitPrivateTransfer', [word(0), [foreign], [incoming], 7, 99n, none, none, proofs]);
+add(8, 'submitPrivateTransfer', [word(0), [input(incoming)], [{...a,cm:word(92)},returned], 7, 99n, none, none, proofs]);
+refs.splice(0, refs.length, txs.get(word(8)), txs.get(word(7)));
+const nf = field(input(incoming).nullifier);
+const recovered = await recoverHistory({
+  owned: new Map([[incoming.cm,3n*10n**17n],[returned.cm,2n*10n**17n]]),
+  spentValues: new Map([[nf,3n*10n**17n]]), used:new Set([nf,91n]), ownInputs:new Set([nf])
+},()=>true);
+assert.deepEqual(recovered.items.map(r=>[r.kind,r.amount]),[['private','0.1'],['receive','0.3']]);
+console.log('PASS private receipt and outgoing amount after change');

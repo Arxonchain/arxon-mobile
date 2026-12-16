@@ -704,11 +704,15 @@ function LiveTestnetHome({
   const [keyOpen, setKeyOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const refreshVault = live?.refreshVault;
-  const publicN = Number(String(live?.publicArx ?? '0').replace(/,/g, '')) || 0;
-  const shieldedN = Number(String(live?.shielded ?? '0').replace(/,/g, '')) || 0;
-  const portfolio = on ? tarxQty(publicN + shieldedN) : '0.00';
-  const publicAmt = on ? tarxQty(live?.publicArx) : '0.00';
-  const shieldedAmt = on ? tarxQty(live?.shielded) : '0.00';
+  const sync = live?.portfolio;
+  const waiting = on && sync && !sync.pair;
+  const pub = sync ? sync.pair?.publicAmount : live?.publicArx;
+  const vault = sync ? sync.pair?.shieldedAmount : live?.shielded;
+  const publicN = Number(String(pub ?? '0').replace(/,/g, '')) || 0;
+  const shieldedN = Number(String(vault ?? '0').replace(/,/g, '')) || 0;
+  const portfolio = waiting ? '—' : on ? tarxQty(publicN + shieldedN) : '0.00';
+  const publicAmt = waiting ? '—' : on ? tarxQty(pub) : '0.00';
+  const shieldedAmt = waiting ? '—' : on ? tarxQty(vault) : '0.00';
   const key = live?.shieldedPk || '';
 
   useEffect(() => {
@@ -766,7 +770,7 @@ function LiveTestnetHome({
 
         <div data-tour="testnet-portfolio" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }}>Total ARX portfolio</span>
+            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }} role="status">{on && sync?.status ? sync.status : 'Total ARX portfolio'}</span>
             <button type="button" aria-label={hidden ? 'Show balance' : 'Hide balance'} onClick={() => live?.toggleHide()} style={{ ...iconBtn, width: 22, height: 22, margin: 0 }}>
               <FigmaImg src={art(hidden ? 'eye-off.svg' : 'eye.svg')} width={14} height={14} />
             </button>
