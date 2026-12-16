@@ -39,3 +39,28 @@ export async function stageTrial(crate, src, file) {
   phone=once(phone,'let notes = sent[','println!("V2_OUTPUTS={}", json!([first["outputs"][0],sent["outputs"][0],sent["outputs"][1]]));\n    let notes = sent[')
   return {src,phone}
 }
+
+export function stageReceiver(trial,file) {
+  const fixed=file('check-v2.mjs').match(/const fixed = Buffer\.from\('([0-9a-f]{332})','hex'\)/)?.[1]
+  if(!fixed) throw Error('Missing independent HPKE fixture')
+  const src=trial.src+'\n'+once(file('receiver-check.rs'),'FIXED_WIRE',fixed)
+  let phone=trial.phone.replaceAll('\r\n','\n')
+  phone=once(phone,'let start = Instant::now();\n    warm_keys();',`arxon_prove::check_receiver()?;
+    println!("PASS native V2 fixture, wrong keys, commitments, lengths and 166 mutations");
+    let start = Instant::now();\n    warm_keys();`)
+  phone=once(phone,'let send = serde_json',`let deposit_note = arxon_prove::recover_fixture(
+        &sender.sk_hex, &receiver.sk_hex, &first["outputs"][0])?;
+    if deposit_note != first["note"] { return Err("deposit mismatch".into()); }
+    let send = serde_json`)
+  phone=once(phone,'first["note"]["rho"]','deposit_note["rho"]')
+  phone=once(phone,'let withdraw = serde_json',`let payment = arxon_prove::recover_fixture(
+        &receiver.sk_hex, &sender.sk_hex, &sent["outputs"][0])?;
+    let returned = arxon_prove::recover_fixture(
+        &sender.sk_hex, &receiver.sk_hex, &sent["outputs"][1])?;
+    if payment != notes[0] || returned != notes[1] { return Err("transfer mismatch".into()); }
+    let withdraw = serde_json`)
+  phone=once(phone,'notes[0]["rho"]','payment["rho"]')
+  phone=once(phone,'println!("PASS synthetic proofs verified");',
+    'println!("PASS native V2 deposit, payment, change and recovered spends");\n    println!("PASS synthetic proofs verified");')
+  return {src,phone}
+}

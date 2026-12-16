@@ -109,6 +109,7 @@ async function build(dir) {
   let trial = mode === '--privacy-v2' || compareCodecs
     ? await (await import('./stage-v2.mjs')).stageTrial(crate,src.replaceAll('\r\n','\n'),file)
     : null
+  if (mode === "--privacy-v2") trial = (await import("./stage-v2.mjs")).stageReceiver(trial,file)
   if (compareCodecs) {
     const {instrument}=await import('./timing.mjs')
     trial=instrument(src.replaceAll('\r\n','\n'),{...trial,phone:trial.phone.replaceAll('\r\n','\n')},name=>file(name).replaceAll('\r\n','\n'))
@@ -136,6 +137,7 @@ async function build(dir) {
     } else if (trial) {
       const output = read(adb,['shell','RAYON_NUM_THREADS=3','RUST_MIN_STACK=8388608',remote])
       const line = output.split(/\r?\n/).find(s=>s.startsWith('V2_OUTPUTS='))
+      if (!output.includes('PASS native V2 fixture,') || !output.includes('PASS native V2 deposit,')) throw Error('Missing native recovery checks')
       if (!line || !output.includes('PASS synthetic proofs verified')) throw Error('Missing verified Android outputs')
       const {verifyAndroid} = await import('./check-v2.mjs')
       await verifyAndroid(JSON.parse(line.slice('V2_OUTPUTS='.length)))
@@ -167,3 +169,4 @@ try {
   console.error(e.message)
   process.exitCode = 1
 }
+
