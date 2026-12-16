@@ -18,8 +18,9 @@ function once(source, old, replacement) {
   requireThat(source.split(old).length === 2, 'Unexpected Android template near ' + old)
   return source.replace(old, () => replacement)
 }
+const isV2 = slot => ['G','H','I','J'].includes(slot)
 function identity(slot) {
-  requireThat(['A','B','C','D','E','F','G','H'].includes(slot),'Choose a lab from A through H')
+  requireThat(['A','B','C','D','E','F','G','H','I','J'].includes(slot),'Choose a lab from A through J')
   return { id:original+'.recovery'+slot.toLowerCase(), label:'Arxon Lab '+slot }
 }
 
@@ -32,7 +33,7 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
   const edit = (file, transform) => writeFileSync(file,transform(read(file)))
   requireThat(!existsSync(join(app,'google-services.json')), 'Unexpected Firebase configuration')
   const native = join(app,'src/debug/jniLibs/arm64-v8a/libarxon_prover.so')
-  if (slot === 'G' || slot === 'H') {
+  if (isV2(slot)) {
     const source = join(libDir,'libarxon_prover.so')
     const hash = read(join(libDir,'sha256')).trim()
     requireThat(digest(source)===hash,'V2 library checksum mismatch')
@@ -80,7 +81,7 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
   edit(join(app,'capacitor.build.gradle'), src => src.replace(/^.*implementation project\(['"]:capacitor-push-notifications['"]\).*$/gm,''))
   edit(join(assets,'public/index.html'), src => once(src,'</head>',
     '<style>html::after{content:"LAB '+slot+' · TEST ONLY";position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483647;pointer-events:none;padding:2px 9px;border-radius:0 0 8px 8px;font:700 10px system-ui;letter-spacing:1px;background:'+
-    ({A:'#ffc660',B:'#70e5cc',C:'#9cc6ff',D:'#e6b2ff',E:'#b9e695',F:'#ffae96',G:'#86d4ff',H:'#ffabd6'}[slot])+';color:#12171e}</style></head>'))
+    ({A:'#ffc660',B:'#70e5cc',C:'#9cc6ff',D:'#e6b2ff',E:'#b9e695',F:'#ffae96',G:'#86d4ff',H:'#ffabd6',I:'#90efb8',J:'#ffd080'}[slot])+';color:#12171e}</style></head>'))
 }
 
 export function verify(slot,badging,tree,files) {
@@ -131,7 +132,7 @@ function build(slot, apk) {
     const built = join(dir,'app/build/outputs/apk/debug/app-debug.apk')
     inspect(slot,built)
     cpSync(built,apk)
-    if (slot === "G" || slot === "H") writeFileSync(apk+".sha256",digest(apk))
+    if (isV2(slot)) writeFileSync(apk+".sha256",digest(apk))
     console.log('Verified',identity(slot).id,digest(apk))
   } finally {
     rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:400})
@@ -156,10 +157,10 @@ function main() {
     return
   }
   const update = mode === '--update'
-  requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through H)')
+  requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through J)')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
-  if (slot === "G" || slot === "H") requireThat(digest(apk(slot))===read(apk(slot)+".sha256"),"Lab APK checksum mismatch")
+  if (isV2(slot)) requireThat(digest(apk(slot))===read(apk(slot)+".sha256"),"Lab APK checksum mismatch")
   inspect(slot,apk(slot))
   const installed = query(adb,['shell','pm','list','packages','-u','--user','0',id])
   if (update) {
