@@ -164,7 +164,13 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
   const showingKey = testnet && shielded;
   const shown = showingKey ? shieldedKey : address;
   const [copied, setCopied] = useState(false);
-  const [shieldQr, setShieldQr] = useState<string | null>(null);
+  const [shieldQr, setShieldQr] = useState<{ key: string; url: string } | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  async function retryKey() {
+    if (retrying || !live?.retryShieldedKey) return;
+    setRetrying(true);
+    try { await live.retryShieldedKey(); } finally { setRetrying(false); }
+  }
   const about = !testnet
     ? null
     : showingKey
@@ -184,7 +190,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
     }
     let cancel = false;
     void qrDataUrl(shieldedKey).then((url) => {
-      if (!cancel) setShieldQr(url);
+      if (!cancel) setShieldQr({ key: shieldedKey, url });
     }).catch(() => {
       if (!cancel) setShieldQr(null);
     });
@@ -210,6 +216,10 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
     };
   }, [stablecoin, stableChain, asset, address]);
 
+  // Never substitute a public QR or a previous account's QR for a pending shielded key.
+  const displayQr = showingKey
+    ? (shieldedKey && shieldQr?.key === shieldedKey ? shieldQr.url : '')
+    : chainQr || qrSrc;
   const pull = usePullRefresh(() => live?.refresh?.());
   async function copyShown() {
     if (!shown) return;
@@ -264,9 +274,9 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
             />
           </div>
         ) : null}
-        {((showingKey && shieldQr) || chainQr || qrSrc) ? (
+        {displayQr ? (
         <div style={{ position: 'relative', width: 264, height: 264, margin: '22px auto 0', borderRadius: 24, background: '#fff', overflow: 'hidden' }}>
-          <img src={showingKey && shieldQr ? shieldQr : chainQr || qrSrc} alt="" width={200} height={200} style={{ position: 'absolute', left: 32, top: 32, width: 200, height: 200, objectFit: 'contain' }} />
+          <img src={displayQr} alt="" width={200} height={200} style={{ position: 'absolute', left: 32, top: 32, width: 200, height: 200, objectFit: 'contain' }} />
           <div style={{ position: 'absolute', left: 110, top: 110, width: 44, height: 44, boxSizing: 'border-box', borderRadius: 22, background: '#fff', border: '4px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
             <QrTokenMark asset={current.asset} arxon={copy.privacy} stablecoin={stablecoin} />
           </div>
@@ -275,7 +285,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
           <div style={{ width: 264, height: 264, margin: '22px auto 0' }}><SkelBone h={264} r={24} frost /></div>
         )}
         <p style={{ margin: '18px 0 0', textAlign: 'center', fontSize: 13, color: '#8b9097' }}>{showingKey ? 'Shielded key' : stablecoin ? `Your ${chainName} address` : copy.caption}</p>
-        <p style={{ margin: '8px 12px 0', textAlign: 'center', fontSize: 15, fontWeight: 500, wordBreak: 'break-all' }}>{shown || (showingKey ? 'Your shielded key is not ready yet.' : stablecoin && stableChain === 'solana' ? 'Your Solana address is not ready yet.' : '')}</p>
+        <p style={{ margin: '8px 12px 0', textAlign: 'center', fontSize: 15, fontWeight: 500, wordBreak: 'break-all' }}>{shown || (showingKey ? (live?.shieldedKeyIssue || 'Your shielded key is not ready yet.') : stablecoin && stableChain === 'solana' ? 'Your Solana address is not ready yet.' : '')}</p>
         {live?.app ? (
           <div style={{ marginTop: 12 }}>
             <HintCard
@@ -292,11 +302,17 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
             </div>
           </>
         )}
-        <button type="button" onClick={() => void copyShown()} style={solidFlow}>
+        {showingKey && !shown && live?.retryShieldedKey ? (
+          <button type="button" disabled={retrying} onClick={() => void retryKey()} style={solidFlow}>
+            {retrying ? 'Preparing key…' : 'Retry shielded setup'}
+          </button>
+        ) : (
+        <button type="button" disabled={!shown} onClick={() => void copyShown()} style={solidFlow}>
           <FigmaImg src={art('copy.svg')} width={18} height={18} />
           {copied ? 'Address copied' : showingKey ? 'Copy key' : 'Copy address'}
         </button>
-        <button type="button" onClick={share} style={outlineFlow}>
+        )}
+        <button type="button" disabled={!shown} onClick={share} style={{ ...outlineFlow, opacity: shown ? 1 : 0.45 }}>
           <FigmaImg src={art('share.svg')} width={18} height={18} />
           Share
         </button>

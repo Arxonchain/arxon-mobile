@@ -507,7 +507,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (ready && mnemonic) void ensureKeys();
+    if (ready && mnemonic && (!labV2 || currentPassword())) void ensureKeys();
   }, [ready, mnemonic, ensureKeys]);
 
   useEffect(() => {

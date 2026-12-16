@@ -1,3 +1,4 @@
+import { labV2 } from '@/chainWallet/labV2';
 import type { TxPhase, TxPhaseFn } from '@/chainWallet/clocks';
 import { vaultLabels, vaultProgress } from '@/chainWallet/vaultProgress';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -168,6 +169,8 @@ type LiveFrame = {
   shielded: string;
   portfolio?: { pair?: { publicAmount: string; shieldedAmount: string }; status: string };
   shieldedPk: string | null;
+  retryShieldedKey?: () => Promise<void>;
+  shieldedKeyIssue?: string;
   vaultTokens: VaultHolding[];
   refreshVault: () => Promise<void>;
   publicArx: string;
@@ -1174,6 +1177,11 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     shielded: wallet.shieldedBalance,
     portfolio: wallet.portfolio,
     shieldedPk: wallet.receivingKey,
+    retryShieldedKey: labV2 && !wallet.locked ? wallet.refreshKeys : undefined,
+    shieldedKeyIssue: labV2 && wallet.keysError
+      ? (wallet.keysError === 'V2 native receiver unavailable' ? 'Native receiver unavailable. Reopen this lab.' :
+          'Shielded setup failed. Keep this wallet and retry.')
+      : undefined,
     vaultTokens,
     refreshVault,
     publicArx: qty(wallet.network === 'arxon' ? wallet.balance : arx, 4),
@@ -1217,6 +1225,8 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     },
     persistPassword: async (password: string) => {
       await setUnlockPassword(password);
+      if (labV2 && wallet.mnemonic && !wallet.locked && !wallet.receivingKey)
+        await wallet.refreshKeys();
     },
     addToken: async (raw: string) => {
       const token = await addListedToken(wallet.rpcUrl, raw);
