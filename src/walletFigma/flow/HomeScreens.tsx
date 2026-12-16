@@ -1,3 +1,5 @@
+import { RecoveryCheck } from './RecoveryCheck';
+import { labV2 } from '@/chainWallet/labV2';
 import { WalletScanButton } from './WalletScanButton';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
@@ -1155,6 +1157,7 @@ function LiveWalletBook({
         onTouchEnd={pull.onTouchEnd}
       >
         <PullHint pull={pull.pull} busy={pull.busy} />
+        {labV2 && kind === 'shielded' && !hidden && full ? <RecoveryCheck key={full} /> : null}
         <div style={{ borderRadius: 22, padding: '2px 12px 8px', ...sheetGlass }}>
           <div style={{ display: 'flex', alignItems: 'center', minHeight: 44 }}>
             <span style={{ fontSize: 16, fontWeight: 700 }}>Tokens</span>

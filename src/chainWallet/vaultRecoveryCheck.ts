@@ -56,7 +56,8 @@ export function compareRecovery(
     amount +
     ' tARX across ' +
     restored.length +
-    ' unspent notes. Older missing notes and your written backup are unverified.'
+    (restored.length === 1 ? ' unspent note.' : ' unspent notes.') +
+    ' This checks the device phrase only. Your written backup is unverified.'
   );
 }
 
@@ -69,6 +70,7 @@ export async function runRecoveryCheck(
 ) {
   if (![12, 15, 18, 21, 24].includes(phrase.trim().split(/\s+/).length))
     return 'This account needs a phrase-based wallet for this check.';
+  if (!active()) throw Error();
   if ((await publicClient(DEFAULT_RPC).getChainId()) !== 7171) throw Error();
   const before = await vaultSignal();
   if (!before || !active()) throw Error();
@@ -80,6 +82,6 @@ export async function runRecoveryCheck(
   const sk = deriveShieldedSkHex(phrase, index);
   const pk = toHex(hexToBytes(toHex(digest(1n, field(sk)), { size: 32 })).reverse());
   const opened = await openRows(sk, pk, outputs, active);
-  if (!active()) throw Error();
+  if (!active() || before !== (await vaultSignal()) || !active()) throw Error();
   return compareRecovery(phrase, index, leaves, used, outputs, expectedPk, current, opened);
 }
