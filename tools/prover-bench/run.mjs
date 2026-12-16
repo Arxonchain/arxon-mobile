@@ -51,7 +51,7 @@ function check() {
   if (missing.length) throw Error('Missing or unavailable: ' + missing.join(', '))
 }
 
-function library(dir, crate, file) {
+function library(dir, crate, file, v2) {
   // Reuse the benchmark's pinned workspace. Only the temporary manifest changes.
   const manifest = join(crate, 'Cargo.toml')
   const lock = join(dir, 'Cargo.lock')
@@ -69,10 +69,10 @@ path = "examples/android.rs"
 crate-type = ["staticlib"]
 `)
   mkdirSync(join(crate,'examples'),{recursive:true})
-  writeFileSync(join(crate,'examples','android.rs'), file('android.rs'))
+  writeFileSync(join(crate,'examples','android.rs'), v2?.android ?? file('android.rs'))
   writeFileSync(join(dir,'bridge.c'), file('bridge.c'))
   const out = join(dir,'target')
-  run('rustup',['run','stable','cargo','build','--locked','--release','-p','arxon-prove',
+  run('rustup',['run','stable','cargo','build',...(v2?[]:['--locked']),'--release','-p','arxon-prove',
     '--example','arxon_android','--target-dir',out,'--target',target], {cwd:dir,env})
   const name = 'libarxon_prover.so'
   const symbol = 'Java_xyz_arxonchain_app_ArxonProverPlugin_compute'
@@ -84,10 +84,14 @@ crate-type = ["staticlib"]
   const nm = join(dirname(env.CC_aarch64_linux_android),'llvm-nm.exe')
   if (!read(nm,['-D','--defined-only',join(dir,name)]).includes(symbol))
     throw Error('JNI entry missing')
-  const dest = fileURLToPath(new URL('../../android/app/src/debug/jniLibs/arm64-v8a/',import.meta.url))
+  const dest = fileURLToPath(new URL(v2 ? '../../android/build/arxon-v2/' : '../../android/app/src/debug/jniLibs/arm64-v8a/',import.meta.url))
   mkdirSync(dest,{recursive:true})
   copyFileSync(join(dir,name),join(dest,name))
   const digest = createHash('sha256').update(readFileSync(join(dest,name))).digest('hex')
+  if (v2) {
+    writeFileSync(join(dest,'sha256'),digest)
+    console.log('V2 lab only. Staged outside app sources.')
+  }
   console.log('Native ARM64 debug library ready, Rayon workers:',env.ARXON_ANDROID_WORKERS)
   console.log('Library SHA256:',digest)
 }
@@ -104,6 +108,11 @@ async function build(dir) {
   const hook = 'use arxon_zk::prove;'
   if (src.split(hook).length !== 2) throw Error('Unexpected prover imports')
   const file = name => readFileSync(new URL(name,import.meta.url),'utf8')
+  if (mode === '--library-v2') {
+    const v2=(await import('./stage-v2.mjs')).stageLibrary(crate,src.replaceAll('\r\n','\n'),file)
+    writeFileSync(lib,v2.src)
+    return library(dir,crate,file,v2)
+  }
   if (mode === '--library') return library(dir, crate, file)
   const compareCodecs = mode === '--compare-privacy'
   let trial = mode === '--privacy-v2' || compareCodecs
@@ -154,8 +163,8 @@ async function build(dir) {
 }
 
 try {
-  if (!['--check','--host','--android','--compare','--library','--privacy-v2','--compare-privacy'].includes(mode)) throw Error('Expected --check, --host, --android, --compare --library --privacy-v2 or --compare-privacy')
-  if (mode === '--library') {
+  if (!['--check','--host','--android','--compare','--library','--library-v2','--privacy-v2','--compare-privacy'].includes(mode)) throw Error('Expected --check, --host, --android, --compare --library --library-v2 --privacy-v2 or --compare-privacy')
+  if (mode === '--library' || mode === '--library-v2') {
     const workers = process.argv[3] ?? '2'
     if (process.argv.length > 4 || !['2','3'].includes(workers)) throw Error('Expected --library 2 or --library 3')
     env.ARXON_ANDROID_WORKERS = workers
@@ -169,4 +178,3 @@ try {
   console.error(e.message)
   process.exitCode = 1
 }
-

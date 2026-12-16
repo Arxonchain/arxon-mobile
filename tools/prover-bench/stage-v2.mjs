@@ -7,7 +7,7 @@ function once(s, match, replacement) {
   return s.replace(match,()=>replacement)
 }
 
-export async function stageTrial(crate, src, file) {
+function stageCodec(crate, src, file) {
   const manifest=join(crate,'Cargo.toml')
   const before=readFileSync(manifest,'utf8')
   if (!before.includes('[dependencies]') || before.slice(before.indexOf('[dependencies]')+14).includes('\n['))
@@ -29,6 +29,19 @@ export async function stageTrial(crate, src, file) {
   src=once(src,'let paid = OutputNote::new(recipient_pk, pay_units, &mut rng);',
     'let mut views = vec![parse_hex32(&req.recipient_view)?]; if change > 0 { views.push(view_public(&sk)?); }\n'+
     'let paid = OutputNote::new(recipient_pk, pay_units, &mut rng);')
+  return src
+}
+
+export function stageLibrary(crate, src, file) {
+  const codec=stageCodec(crate,src,file)
+  const android=once(file('android.rs'),'1 => invoke!(shield),',
+    '4 => serde_json::to_string(&arxon_prove::scan_v2(&request)?).ok(),\n'+
+    '1..=3 if !request["token"].is_null() => None,\n        1 => invoke!(shield),')
+  return {src:codec+'\n'+file('scan-v2.rs'),android}
+}
+
+export async function stageTrial(crate, src, file) {
+  src=stageCodec(crate,src,file)
   const secret=n=>Buffer.concat([Buffer.of(n),Buffer.alloc(31)])
   const view=(await viewKeys(secret(8))).pub.toString('hex')
   let phone=file('phone.rs')

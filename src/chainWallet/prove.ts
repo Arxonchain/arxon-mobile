@@ -1,3 +1,4 @@
+import { labV2, splitAddress, checkOutputs } from './labV2';
 import { nativeBridge, proveNative, warmNative } from './nativeProver';
 import { debugWalletLog } from './debugWalletIngest';
 
@@ -247,12 +248,16 @@ async function call<T>(method: 'keys' | 'shield' | 'transfer' | 'unshield', body
   proving = true;
   try {
     const bridge = nativeBridge();
+    if (labV2 && (!bridge || (body as {token?:string}).token != null))
+      throw Error('V2 requires the native testnet prover and native asset.');
     if (bridge) {
       const begin = performance.now();
-      return await proveNative<T>(bridge, method, body, computeMs => metrics?.({
+      const result = await proveNative<T>(bridge, method, body, computeMs => metrics?.({
         backend: 'native', computeMs, setupMs: 0,
         queueMs: Math.max(0, Math.round(performance.now() - begin) - computeMs),
       }));
+      if (labV2) checkOutputs(method,result,body);
+      return result;
     }
     return await runLocal<T>(method, body, m => metrics?.({ ...m, backend: 'wasm' }));
   }
@@ -268,6 +273,7 @@ export async function prepareProver() {
     await warmNative(bridge);
     return;
   }
+  if (labV2) throw Error('V2 native prover unavailable.');
   if (!warming || workerBroken) {
     const pending = callWorker<boolean>('warm', {});
     if (!pending) {
@@ -325,7 +331,7 @@ export function proveTransfer(input: {
     mask_bits: input.maskBits,
     expiry_block: input.expiryBlock,
     sk_hex: input.skHex,
-    recipient_pk: input.recipientPk,
+    ...(labV2 ? splitAddress(input.recipientPk) : {recipient_pk:input.recipientPk}),
     note: {
       amount_wei: input.note.amountWei,
       rho: input.note.rho,

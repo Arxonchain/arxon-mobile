@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -6,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { createLabDir, stage, verify } from './run.mjs'
 
 const base = fileURLToPath(new URL('../../android/app/',import.meta.url))
-for (const bad of ['main','../A','a','G',undefined]) assert.throws(()=>stage('',bad),/Choose a lab/)
-for (const slot of ['A','B','C','D','E','F']) {
+for (const bad of ['main','../A','a','I',undefined]) assert.throws(()=>stage('',bad),/Choose a lab/)
+for (const slot of ['A','B','C','D','E','F','G','H']) {
   const dir = createLabDir(tmpdir())
   const id = 'xyz.arxonchain.app.recovery'+slot.toLowerCase()
   const path = p => join(dir,'app',p)
@@ -23,8 +24,20 @@ for (const slot of ['A','B','C','D','E','F']) {
     write('src/debug/jniLibs/arm64-v8a/libarxon_prover.so','fixture')
     write(assets+'capacitor.config.json',JSON.stringify({appId:'xyz.arxonchain.app',server:{hostname:'localhost',androidScheme:'https'}}))
     write(assets+'capacitor.plugins.json','[{"pkg":"@capacitor/push-notifications"},{"pkg":"@capacitor/app"}]')
-    write(assets+'public/index.html','<head></head>')
-    stage(dir,slot)
+    write(assets+'public/index.html','<html><head></head></html>')
+    const plugin='src/debug/java/xyz/arxonchain/app/ArxonProverPlugin.java'
+    write(plugin,readFileSync(join(base,plugin)))
+    write(assets+'public/assets/main.js','ArxonV2Proof')
+    write('lib/libarxon_prover.so','v2')
+    write('lib/sha256','bad')
+    if (['G','H'].includes(slot)) assert.throws(()=>stage(dir,slot,path('lib')),/checksum/)
+    write('lib/sha256',createHash('sha256').update('v2').digest('hex'))
+    stage(dir,slot,path('lib'))
+    const v2=['G','H'].includes(slot)
+    assert.equal(read(plugin).includes('ArxonV2Proof'),v2)
+    assert.equal(read(plugin).includes('method > 4'),v2)
+    assert.equal(read(assets+'public/index.html').includes('data-arxon-v2-lab'),v2)
+    assert.equal(read('src/debug/jniLibs/arm64-v8a/libarxon_prover.so'),v2?'v2':'fixture')
     const config = JSON.parse(read(assets+'capacitor.config.json'))
     assert.equal(config.appId,id)
     assert.equal(config.plugins.CapacitorUpdater.autoUpdate,false)
@@ -49,4 +62,4 @@ for (const slot of ['A','B','C','D','E','F']) {
     assert.throws(()=>verify(slot,badge,tree,''),/Missing/)
   } finally {rmSync(dir,{recursive:true,force:true})}
 }
-console.log('Passed all six lab staging and APK validation fixture tests')
+console.log('Passed all eight lab staging and APK validation fixture tests')

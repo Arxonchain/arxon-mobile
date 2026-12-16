@@ -1,3 +1,4 @@
+import { openRows } from './labV2';
 import { indexPaymentTimes } from './paymentTimes';
 import { type Hex } from 'viem';
 import { currentTree, spentCountKey as count } from './vaultSync';
@@ -62,6 +63,7 @@ export function inspectVault(
   used: Set<bigint>,
   journal: StoredNote[],
   outputs: Map<Hex, Output>,
+  opened = new Map<Hex, import('./noteCipher').NotePlain>(),
 ) {
   const secret = field(sk),
     owner = field(pk);
@@ -92,7 +94,7 @@ export function inspectVault(
     const row = outputs.get(cm);
     if (!row || row[0] !== cm) continue;
     const [, cv, cipher] = row;
-    const plain = decryptNote(cipher, pk);
+    const plain = opened.get(cm) ?? decryptNote(cipher, pk);
     if (!plain || !plain.amount) continue;
     const rho = toHex(plain.rho),
       amount = plain.amount;
@@ -161,7 +163,8 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     const rows = await publicOutputs(leaves).catch(() => new Map<Hex, Output>());
     indexPaymentTimes(rows.values());
     const used = await registry();
-    const { found, updates, incoming, owned, spentValues, ownInputs } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows);
+    const opened = await openRows(sk, pk, rows, active);
+    const { found, updates, incoming, owned, spentValues, ownInputs } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows, opened);
     if ((await readShieldedSk()) !== sk || !active()) return;
     if (updates.length || incoming.length) await saveNotes([...updates, ...incoming]);
     if (rows.size !== leaves.length) throw Error('Vault history incomplete');

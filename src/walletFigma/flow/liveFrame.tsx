@@ -836,7 +836,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (mode === 'private') {
-          const dest = to.trim() || wallet.shieldedPk || '';
+          const dest = to.trim() || wallet.receivingKey || '';
           if (!dest) throw new Error('Private send needs a shielded destination on Arxon Testnet.');
           const privateFlags = paymentFlags
             ? flags
@@ -872,7 +872,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
             flags: paymentFlags ?? flags ?? DEFAULT_FLAGS,
             notes: wallet.notes,
             publicArx: wallet.balance,
-            shieldedPk: wallet.shieldedPk,
+            shieldedPk: wallet.receivingKey,
           });
           if (routed.kind === 'need-amount' || routed.kind === 'bad-to' || routed.kind === 'need-funds') {
             throw new Error(routed.label);
@@ -1173,7 +1173,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     words,
     shielded: wallet.shieldedBalance,
     portfolio: wallet.portfolio,
-    shieldedPk: wallet.shieldedPk,
+    shieldedPk: wallet.receivingKey,
     vaultTokens,
     refreshVault,
     publicArx: qty(wallet.network === 'arxon' ? wallet.balance : arx, 4),
@@ -1640,4 +1640,3 @@ function toLiveInspect(row: InspectedTx): LiveInspect {
 
 void hiddenCount;
 void checkUnlockPassword;
-

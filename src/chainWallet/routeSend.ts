@@ -1,3 +1,4 @@
+import { labV2, splitAddress } from './labV2';
 import { parseEther, type Address } from 'viem';
 
 import { needsShieldedProof, type PrivacyFlags } from './privacy';
@@ -19,6 +20,7 @@ export type SendRoute =
   | { kind: 'unshield'; to: Address; shieldFirst: boolean; label: string };
 
 export function isShieldedPk(value: string): boolean {
+  if (labV2) { try { splitAddress(value); return true; } catch { return false; } }
   return /^0x[0-9a-fA-F]{64}$/.test(value.trim());
 }
 

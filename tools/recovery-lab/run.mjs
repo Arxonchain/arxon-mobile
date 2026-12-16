@@ -19,19 +19,33 @@ function once(source, old, replacement) {
   return source.replace(old, () => replacement)
 }
 function identity(slot) {
-  requireThat(['A','B','C','D','E','F'].includes(slot),'Choose a lab from A through F')
+  requireThat(['A','B','C','D','E','F','G','H'].includes(slot),'Choose a lab from A through H')
   return { id:original+'.recovery'+slot.toLowerCase(), label:'Arxon Lab '+slot }
 }
 
 // Called only with a disposable sibling copy so Gradle keeps its ../node_modules paths.
-export function stage(dir, slot) {
+export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
   const {id,label} = identity(slot)
   const app = join(dir,'app')
   const base = join(app,'src','main')
   const assets = join(base,'assets')
   const edit = (file, transform) => writeFileSync(file,transform(read(file)))
   requireThat(!existsSync(join(app,'google-services.json')), 'Unexpected Firebase configuration')
-  requireThat(existsSync(join(app,'src/debug/jniLibs/arm64-v8a/libarxon_prover.so')), 'Missing local prover')
+  const native = join(app,'src/debug/jniLibs/arm64-v8a/libarxon_prover.so')
+  if (slot === 'G' || slot === 'H') {
+    const source = join(libDir,'libarxon_prover.so')
+    const hash = read(join(libDir,'sha256')).trim()
+    requireThat(digest(source)===hash,'V2 library checksum mismatch')
+    cpSync(source,native)
+    requireThat(digest(native)===hash,'V2 library copy failed')
+    edit(join(app,'src/debug/java/xyz/arxonchain/app/ArxonProverPlugin.java'), src =>
+      once(once(src,'"ArxonLocalProof"','"ArxonV2Proof"'),'method > 3','method > 4'))
+    const web = join(assets,'public')
+    const scripts = readdirSync(web,{recursive:true}).filter(x=>x.endsWith('.js'))
+    requireThat(scripts.some(x=>read(join(web,x)).includes('ArxonV2Proof')), 'Rebuild wallet assets with V2 support')
+    edit(join(web,'index.html'), src=>once(src,'<html','<html data-arxon-v2-lab="'+slot+'"'))
+  }
+  requireThat(existsSync(native), 'Missing local prover')
   edit(join(app,'build.gradle'), src => once(src,'applicationId "xyz.arxonchain.app"','applicationId "' +id+ '"'))
   edit(join(base,'res/values/strings.xml'), src => {
     for (const name of ['app_name','title_activity_main'])
@@ -66,7 +80,7 @@ export function stage(dir, slot) {
   edit(join(app,'capacitor.build.gradle'), src => src.replace(/^.*implementation project\(['"]:capacitor-push-notifications['"]\).*$/gm,''))
   edit(join(assets,'public/index.html'), src => once(src,'</head>',
     '<style>html::after{content:"LAB '+slot+' · TEST ONLY";position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483647;pointer-events:none;padding:2px 9px;border-radius:0 0 8px 8px;font:700 10px system-ui;letter-spacing:1px;background:'+
-    ({A:'#ffc660',B:'#70e5cc',C:'#9cc6ff',D:'#e6b2ff',E:'#b9e695',F:'#ffae96'}[slot])+';color:#12171e}</style></head>'))
+    ({A:'#ffc660',B:'#70e5cc',C:'#9cc6ff',D:'#e6b2ff',E:'#b9e695',F:'#ffae96',G:'#86d4ff',H:'#ffabd6'}[slot])+';color:#12171e}</style></head>'))
 }
 
 export function verify(slot,badging,tree,files) {
@@ -117,6 +131,7 @@ function build(slot, apk) {
     const built = join(dir,'app/build/outputs/apk/debug/app-debug.apk')
     inspect(slot,built)
     cpSync(built,apk)
+    if (slot === "G" || slot === "H") writeFileSync(apk+".sha256",digest(apk))
     console.log('Verified',identity(slot).id,digest(apk))
   } finally {
     rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:400})
@@ -141,9 +156,10 @@ function main() {
     return
   }
   const update = mode === '--update'
-  requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through F)')
+  requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through H)')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
+  if (slot === "G" || slot === "H") requireThat(digest(apk(slot))===read(apk(slot)+".sha256"),"Lab APK checksum mismatch")
   inspect(slot,apk(slot))
   const installed = query(adb,['shell','pm','list','packages','-u','--user','0',id])
   if (update) {

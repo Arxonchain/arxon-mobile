@@ -1,3 +1,4 @@
+import { openRows } from './labV2';
 import { formatEther, hexToBytes, toHex, type Hex } from 'viem';
 import { DEFAULT_RPC, fetchNoteLeaves, publicClient } from './chain';
 import { inspectVault, registry } from './checkDeposits';
@@ -16,6 +17,7 @@ export function compareRecovery(
   outputs: Map<Hex, Output>,
   expectedPk: string,
   current: StoredNote[],
+  opened = new Map<Hex, import('./noteCipher').NotePlain>(),
 ) {
   if (
     !leaves.length ||
@@ -25,7 +27,7 @@ export function compareRecovery(
     throw Error();
   const sk = deriveShieldedSkHex(phrase, index);
   const pk = toHex(hexToBytes(toHex(digest(1n, field(sk)), { size: 32 })).reverse());
-  const { found, incoming } = inspectVault(sk, pk, leaves, used, [], outputs);
+  const { found, incoming } = inspectVault(sk, pk, leaves, used, [], outputs, opened);
   const restored = [...found, ...incoming];
   if (field(pk) !== field(expectedPk))
     return 'Key mismatch. This phrase and account do not reproduce the current vault key. Keep this installation and its backups.';
@@ -75,5 +77,9 @@ export async function runRecoveryCheck(
   // The same public bootstrap ciphertexts ship with every installation.
   const [outputs, used] = await Promise.all([publicOutputs(leaves, false), registry()]);
   if (before !== (await vaultSignal()) || !active()) throw Error();
-  return compareRecovery(phrase, index, leaves, used, outputs, expectedPk, current);
+  const sk = deriveShieldedSkHex(phrase, index);
+  const pk = toHex(hexToBytes(toHex(digest(1n, field(sk)), { size: 32 })).reverse());
+  const opened = await openRows(sk, pk, outputs, active);
+  if (!active()) throw Error();
+  return compareRecovery(phrase, index, leaves, used, outputs, expectedPk, current, opened);
 }

@@ -1,3 +1,4 @@
+import { labV2, labAddress } from './labV2';
 import { stablePair, cachedPair, savePair, preview, remember, dropPreview, type Pair } from './portfolioSync';
 import { pollVault } from './vaultPolling';
 import {
@@ -91,6 +92,7 @@ type ChainWalletState = {
   locked: boolean;
   address: Address | null;
   shieldedPk: string | null;
+  receivingKey: string | null;
   rpcUrl: string;
   network: WalletNetworkId;
   setNetwork: (id: WalletNetworkId) => Promise<void>;
@@ -235,6 +237,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const [balance, setBalance] = useState<string | null>(null);
   const [ethBalances, setEthBalances] = useState<EthereumBalances>({ ETH: null, USDC: null, USDT: null });
   const [rpcError, setRpcError] = useState<string | null>(null);
+  const [labKey, setLabKey] = useState<{pk:string; address:string} | null>(null);
   const [shieldedPk, setShieldedPk] = useState<string | null>(null);
   const [notes, setNotes] = useState<StoredNote[]>([]);
   const [notesError, setNotesError] = useState<string | null>(null);
@@ -417,6 +420,12 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const keys = await proveKeys(skHex);
       if (localNotes.length && !localNotes.some(n => n.pk.toLowerCase() === keys.pk_hex.toLowerCase())) {
         throw Error('Vault key mismatch. Keep the original backup.');
+      }
+      if (labV2) {
+        const pass = currentPassword();
+        const address = await labAddress(keys.sk_hex, keys.pk_hex);
+        if (!pass || pass !== currentPassword() || accountIndex !== sessionStore.accountIndex()) return;
+        setLabKey({pk:keys.pk_hex,address});
       }
       await persistShieldedSk(keys.sk_hex);
       setShieldedPk(keys.pk_hex);
@@ -755,6 +764,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const sendShielded = useCallback(
     async (amount: string, flags: PrivacyFlags, onPhase?: TxPhaseFn) => {
       if (!mnemonic) throw new Error('No wallet');
+      if (labV2 && (rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC || await publicClient(rpcUrl).getChainId() !== 7171))
+        throw Error('V2 labs require Arxon Testnet.');
       const clocks = startClocks();
       onPhase?.('Processing');
       const wei = requireWei(amount);
@@ -824,6 +835,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const sendPrivate = useCallback(
     async (recipientPk: string, amount: string, flags: PrivacyFlags, onPhase?: TxPhaseFn) => {
       if (!mnemonic) throw new Error('No wallet');
+      if (labV2 && (rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC || await publicClient(rpcUrl).getChainId() !== 7171))
+        throw Error('V2 labs require Arxon Testnet.');
       const clocks = startClocks();
       onPhase?.('Processing');
       const warmAt = Date.now();
@@ -894,6 +907,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const sendUnshield = useCallback(
     async (to: Address, amount: string, flags: PrivacyFlags, onPhase?: TxPhaseFn) => {
       if (!mnemonic) throw new Error('No wallet');
+      if (labV2 && (rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC || await publicClient(rpcUrl).getChainId() !== 7171))
+        throw Error('V2 labs require Arxon Testnet.');
       const clocks = startClocks();
       onPhase?.('Processing');
       const warmAt = Date.now();
@@ -1017,6 +1032,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     locked,
     address,
     shieldedPk,
+    receivingKey: labV2 ? (!locked && labKey && labKey.pk === shieldedPk ? labKey.address : null) : shieldedPk,
     rpcUrl,
     network,
     setNetwork,
@@ -1057,6 +1073,3 @@ export function useChainWallet() {
   if (!ctx) throw new Error('useChainWallet outside ChainWalletProvider');
   return ctx;
 }
-
-
-
