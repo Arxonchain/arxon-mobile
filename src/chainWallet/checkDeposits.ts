@@ -198,3 +198,10 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
 }
 
 
+
+// Read the complete public registry immediately before relaying a proof.
+// Never send the selected note or its nullifier to a lookup service.
+export async function assertUnspent(sk: string, cm: Hex) {
+  const nf = digest(4n, digest(2n, field(sk)), field(cm));
+  if ((await registry()).has(nf)) throw Error('This note was spent. Refresh the vault and try again.');
+}

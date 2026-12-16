@@ -1,4 +1,4 @@
-import { stablePair, preview, remember, dropPreview, type Pair } from './portfolioSync';
+import { stablePair, cachedPair, savePair, preview, remember, dropPreview, type Pair } from './portfolioSync';
 import { pollVault } from './vaultPolling';
 import {
   createContext,
@@ -206,6 +206,16 @@ async function sendLegacy(
   addressIndex = 0,
 ) {
   const client = walletClient(rpcUrl, mnemonic, addressIndex);
+  const password = currentPassword();
+  if (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC && args.value !== undefined) {
+    const address = resolveAccount(mnemonic, addressIndex).address;
+    const rpc = publicClient(rpcUrl);
+    if (await rpc.getChainId() !== 7171 || args.value <= 0n ||
+        (await rpc.getBalance({address, blockTag:'latest'})) < args.value)
+      throw Error('Check your live Arxon balance and network before sending.');
+    if (addressIndex !== sessionStore.accountIndex() || password !== currentPassword() ||
+        (!password && sessionStore.hasPassword())) throw Error('Wallet changed. Unlock and retry.');
+  }
   return client.sendTransaction({
     to: args.to,
     data: args.data,
@@ -263,6 +273,10 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     const pass = currentPassword();
     if (!pass || locked || !address || !shieldedPk || rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC) return;
     let cancelled = false;
+    void cachedPair(pass, owner).then(saved => {
+      if (saved && !cancelled && currentPassword() === pass)
+        setSnapshot(current => current?.owner === owner ? current : {owner, pair: saved});
+    });
     void preview(pass, owner).then(items => {
       if (items.length && !cancelled && currentPassword() === pass)
         setHistory(existing => existing ?? { pk: shieldedPk, address, items });
@@ -297,6 +311,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         let publicAmountAtCheck = '';
         const result = await stablePair(async () => {
           const [signal, wei] = await Promise.all([vaultSignal(), publicClient(rpcUrl).getBalance({ address })]);
+          if (!signal) throw Error('Vault state unavailable');
           publicAmountAtCheck = formatEther(wei);
           return JSON.stringify([signal, publicAmountAtCheck]);
         }, async () => {
@@ -308,13 +323,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         if (!active()) return;
         const { evidence, publicAmount, shieldedAmount } = result;
         setSnapshot({ owner, pair: { publicAmount, shieldedAmount } });
-        setPhase(evidence ? 'Syncing history…' : '');
+        if (pass) void savePair(pass, owner, {publicAmount, shieldedAmount}, active);
+        setPhase('Syncing history…');
         const valid = active;
         // History may need older explorer pages. Release the balance sync immediately.
-        if (evidence && valid()) {
-          void import('./vaultHistory').then(async ({ recoverHistory }) => {
+        if (valid()) {
+          void Promise.all([import('./vaultHistory'), import('./publicHistory')]).then(async ([{ recoverHistory }, { publicHistory }]) => {
             if (!valid()) return;
-            const result = await recoverHistory(evidence, valid, batch => {
+            const publish = (batch: ActivityItem[]) => {
               if (!valid()) return;
               setHistory(previous => {
                 const old = previous?.pk === shieldedPk && previous.address === address ? previous.items : [];
@@ -322,11 +338,18 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
                 for (const item of batch) rows.set(item.hash, item);
                 return { pk: shieldedPk, address, items: Array.from(rows.values()) };
               });
-            });
-            if (!result || !valid()) return;
+            };
+            const [vault, direct] = await Promise.all([
+              evidence ? recoverHistory(evidence, valid, publish).catch(() => ({items: [], incomplete: true}))
+                : Promise.resolve({items: [], incomplete: false}),
+              publicHistory(address, valid, publish),
+            ]);
+            if (!vault || !direct || !valid()) return;
+            const result = { items: [...vault.items, ...direct.items].sort((a,b) => b.at - a.at),
+              incomplete: vault.incomplete || direct.incomplete };
             setPhase(result.incomplete ? 'History incomplete' : '');
             if (!result.incomplete && pass) void remember(pass, owner, result.items, valid);
-            if (result.incomplete) setNotesError('Vault history incomplete. Refresh to retry.');
+            if (result.incomplete) setNotesError('History incomplete. Refresh to retry.');
             setHistory(previous => {
               const rows = new Map<string, ActivityItem>();
               if (result.incomplete && previous?.pk === shieldedPk && previous.address === address)
@@ -336,9 +359,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
             });
           }).catch(() => {
             if (valid()) setPhase('History incomplete');
-            if (valid()) setNotesError('Vault history incomplete. Refresh to retry.');
+            if (valid()) setNotesError('History incomplete. Refresh to retry.');
           });
-        } else if (valid()) setHistory(null);
+        }
       } catch {
         if (active()) setPhase('Balance sync delayed');
         retrySync.current = true;
@@ -832,7 +855,15 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       onPhase?.('Proved');
       await assertKnownAnchor(rpcUrl, proof.anchor);
       const data = transferCalldata(proof);
-      const hash = await submitRelayed(rpcUrl, data, () => checkExpiry(rpcUrl, proof.expiry_block));
+      const hash = await submitRelayed(rpcUrl, data, async () => {
+        if (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC) {
+          const { assertUnspent } = await import('./checkDeposits');
+          await assertUnspent(sk, note.cm);
+        }
+        await checkExpiry(rpcUrl, proof.expiry_block);
+        if (await readShieldedSk() !== sk || accountIndex !== sessionStore.accountIndex())
+          throw Error('Vault changed. Unlock and retry.');
+      });
       stampSent(clocks);
       onPhase?.('Submitted', hash);
       await pushActivity({
@@ -857,7 +888,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       });
       return hash;
     },
-    [mnemonic, rpcUrl, refreshNotes, shieldedPk]
+    [mnemonic, rpcUrl, refreshNotes, shieldedPk, accountIndex]
   );
 
   const sendUnshield = useCallback(
@@ -894,7 +925,15 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       onPhase?.('Proved');
       await assertKnownAnchor(rpcUrl, proof.anchor);
       const data = unshieldCalldata(proof, to);
-      const hash = await submitRelayed(rpcUrl, data, () => checkExpiry(rpcUrl, proof.expiry_block));
+      const hash = await submitRelayed(rpcUrl, data, async () => {
+        if (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC) {
+          const { assertUnspent } = await import('./checkDeposits');
+          await assertUnspent(sk, note.cm);
+        }
+        await checkExpiry(rpcUrl, proof.expiry_block);
+        if (await readShieldedSk() !== sk || accountIndex !== sessionStore.accountIndex())
+          throw Error('Vault changed. Unlock and retry.');
+      });
       stampSent(clocks);
       onPhase?.('Submitted', hash);
       await pushActivity({
@@ -920,7 +959,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       });
       return hash;
     },
-    [mnemonic, rpcUrl, refreshNotes, refreshBalance, shieldedPk]
+    [mnemonic, rpcUrl, refreshNotes, refreshBalance, shieldedPk, accountIndex]
   );
 
   const sendArx = useCallback(

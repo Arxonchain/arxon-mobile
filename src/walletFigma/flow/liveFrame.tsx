@@ -1396,7 +1396,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           refreshPrices(),
           ingestMainnet(),
         ]);
-        if (!wallet.address || wallet.network !== 'arxon') return;
+        if (!wallet.address || wallet.network !== 'arxon' || wallet.portfolio) return;
         const address = wallet.address as Address;
         void scanRecentFrom(wallet.rpcUrl || DEFAULT_RPC, address, 256)
           .then(async (hashes) => {
@@ -1432,7 +1432,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         endRefresh();
       }
       void ingestMainnet();
-      if (wallet.address && wallet.network === 'arxon') {
+      if (wallet.address && wallet.network === 'arxon' && !wallet.portfolio) {
         const address = wallet.address as Address;
         void scanRecentFrom(wallet.rpcUrl || DEFAULT_RPC, address, 256)
           .then(async (hashes) => {

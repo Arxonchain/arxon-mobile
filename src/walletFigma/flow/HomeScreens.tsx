@@ -770,7 +770,17 @@ function LiveTestnetHome({
 
         <div data-tour="testnet-portfolio" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }} role="status">{on && sync?.status ? sync.status : 'Total ARX portfolio'}</span>
+            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }} >Total ARX portfolio</span>
+            {on && sync?.status && (
+              <span role="status" aria-label={sync.status} title={sync.status}
+                style={{display:'inline-flex',alignItems:'center',gap:4,color:'#e7bc80',fontSize:11}}>
+                <span aria-hidden="true" style={{width:6,height:6,borderRadius:'50%',
+                  background:/delayed|incomplete/.test(sync.status) ? '#e7bc80' : '#abcaff'}} />
+                {sync.status === 'Balance sync delayed' ? (sync.pair ? 'Last known' : 'Offline') :
+                  sync.status === 'History incomplete' ? 'History delayed' :
+                  sync.status === 'Syncing balances…' && sync.pair ? 'Updating' : null}
+              </span>
+            )}
             <button type="button" aria-label={hidden ? 'Show balance' : 'Hide balance'} onClick={() => live?.toggleHide()} style={{ ...iconBtn, width: 22, height: 22, margin: 0 }}>
               <FigmaImg src={art(hidden ? 'eye-off.svg' : 'eye.svg')} width={14} height={14} />
             </button>

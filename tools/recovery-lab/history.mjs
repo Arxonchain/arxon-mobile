@@ -31,7 +31,7 @@ const modules = {
 const bundle = await build({
   stdin: {
     resolveDir: dir,
-    contents: ['checkDeposits', 'vaultHistory', 'vaultReceipts', 'submit801', 'vaultHash', 'portfolioSync']
+    contents: ['checkDeposits', 'vaultHistory', 'vaultReceipts', 'submit801', 'vaultHash', 'portfolioSync', 'publicHistory']
       .map((x) => 'export * from "./' + x + '"')
       .join('\n'),
   },
@@ -200,3 +200,51 @@ const recovered = await recoverHistory({
 },()=>true);
 assert.deepEqual(recovered.items.map(r=>[r.kind,r.amount]),[['private','0.1'],['receive','0.3']]);
 console.log('PASS private receipt and outgoing amount after change');
+
+const storage = new Map();
+globalThis.localStorage = { getItem:key=>storage.get(key), setItem:(key,value)=>storage.set(key,value),
+  removeItem:key=>storage.delete(key) };
+await api.savePair('pw','lab',pair,()=>true);
+assert.deepEqual(await api.cachedPair('pw','lab'),pair);
+assert.ok(!JSON.stringify([...storage]).includes('0.7998'));
+assert.equal(await api.cachedPair('pw','other'),undefined);
+assert.equal(await api.cachedPair('wrong','lab'),undefined);
+await api.savePair('pw','lab',{...pair,publicAmount:'500'},()=>false);
+assert.deepEqual(await api.cachedPair('pw','lab'),pair);
+api.dropPreview();
+assert.equal(await api.cachedPair('pw','lab'),undefined);
+await assert.rejects(api.assertUnspent(secret,b.cm), /spent/);
+await api.assertUnspent(secret,a.cm);
+console.log('PASS encrypted balance preview, owner isolation, cancellation, live spent-note check');
+
+const peer='0x'+'ab'.repeat(20);
+const native=(id,from,to)=>({hash:word(id),from,to,blockNumber:BigInt(id),blockHash:word(id+200),input:'0x',value:10n**18n});
+const direct=[native(10,peer,recipient),native(11,recipient,peer),native(5,peer,recipient),
+  native(12,peer,peer),native(13,recipient,'0x801'),{...native(14,peer,recipient),input:'0x1234'}];
+for (const tx of direct) txs.set(tx.hash,tx);
+const urls=[];
+globalThis.fetch=async url=>{
+  urls.push(url);
+  return {ok:true,json:async()=>url.endsWith('all.json')?[[123,7]]:[...direct.map(tx=>({...tx,to:recipient})),direct[0]]};
+};
+const payments=await api.publicHistory(recipient,()=>true);
+assert.equal(payments.incomplete,false);
+assert.deepEqual(payments.items.map(x=>[x.kind,x.amount,x.at]),[['receive','1',1010000],['transfer','1',1011000]]);
+assert.deepEqual(urls,['feed/feed/all.json','feed/feed/all.123.0.json']);
+console.log('PASS public receipts and sends, shared feed, duplicate, reverted, forged and contract exclusions');
+
+// Exercise the actual public send boundary with no signer or network.
+const sendStart = provider.indexOf('async function sendLegacy(');
+assert.ok(sendStart >= 0 && sendStart < start);
+const sendCode = transformSync(provider.slice(sendStart,start), {loader:'tsx',target:'esnext'}).code;
+let submitted = 0, liveWei = 1n;
+const send = new Function('walletClient','currentPassword','DEFAULT_RPC','resolveAccount','publicClient','sessionStore',
+  sendCode+'\nreturn sendLegacy;')(
+  ()=>({sendTransaction:()=>++submitted}),()=> 'pw','lab',()=>({address:recipient}),
+  ()=>({getChainId:async()=>7171,getBalance:async()=>liveWei}),{accountIndex:()=>0,hasPassword:()=>true});
+await assert.rejects(send('lab','mock',{to:peer,value:2n}));
+assert.equal(submitted,0);
+liveWei = 3n;
+await send('lab','mock',{to:peer,value:2n});
+assert.equal(submitted,1);
+console.log('PASS public submission checks live funds before signing');
