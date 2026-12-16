@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { createLabDir, stage, verify } from './run.mjs'
 
 const base = fileURLToPath(new URL('../../android/app/',import.meta.url))
-for (const slot of ['A','B']) {
+for (const bad of ['main','../A','a','G',undefined]) assert.throws(()=>stage('',bad),/Choose a lab/)
+for (const slot of ['A','B','C','D','E','F']) {
   const dir = createLabDir(tmpdir())
   const id = 'xyz.arxonchain.app.recovery'+slot.toLowerCase()
   const path = p => join(dir,'app',p)
@@ -48,4 +49,4 @@ for (const slot of ['A','B']) {
     assert.throws(()=>verify(slot,badge,tree,''),/Missing/)
   } finally {rmSync(dir,{recursive:true,force:true})}
 }
-console.log('Passed both lab staging and APK validation fixture tests')
+console.log('Passed all six lab staging and APK validation fixture tests')

@@ -26,12 +26,11 @@ const modules = {
     'export const sessionStore={accountIndex:()=>0,getNotesBox:()=>null}, currentPassword=()=>globalThis.pass,readShieldedSk=()=>globalThis.secret',
   vaultOutputs: 'export const outputs=[]',
   vaultSync: "export const currentTree=async()=>globalThis.tree,spentCountKey='count'",
-  noteCipher: 'export const decryptNote=x=>globalThis.plain.get(x),toHex=x=>x',
 };
 const bundle = await build({
   stdin: {
     resolveDir: dir,
-    contents: ['checkDeposits', 'vaultHistory', 'vaultReceipts', 'submit801', 'vaultHash', 'portfolioSync', 'publicHistory']
+    contents: ['noteCipher', 'checkDeposits', 'vaultHistory', 'vaultReceipts', 'submit801', 'vaultHash', 'portfolioSync', 'publicHistory']
       .map((x) => 'export * from "./' + x + '"')
       .join('\n'),
   },
@@ -63,16 +62,18 @@ const pk = word(digest(1n, 7n)),
 Object.assign(globalThis, {
   notes: [],
   tree: [],
-  plain: new Map(),
+
   pass: 'lab',
   secret: word(7),
   localStorage: { getItem: () => null, setItem: () => {} },
 });
-function note(i, tenths) {
-  const amount = BigInt(tenths) * 100000000n,
-    encryptedNote = toHex(i, { size: 1 });
+function note(i, tenths, pk = word(digest(1n, 7n))) {
+  const amount = BigInt(tenths) * 100000000n;
   const cm = word(digest(3n, field(pk), amount, BigInt(i)));
-  plain.set(encryptedNote, { amount, rho: word(i), blinding: word(i), pk });
+  // Deterministic synthetic test inputs only.
+  const encryptedNote = toHex(api.encryptNote({
+    pk:hexToBytes(pk), amount, rho:hexToBytes(word(i)), blinding:hexToBytes(word(i))
+  }, new Uint8Array(16).fill(i)));
   tree.push(cm);
   return {
     cm,
@@ -248,3 +249,37 @@ liveWei = 3n;
 await send('lab','mock',{to:peer,value:2n});
 assert.equal(submitted,1);
 console.log('PASS public submission checks live funds before signing');
+
+// Independent sender and receiver, each restored without a local journal.
+tree.length = 0;
+const receiverPk = word(digest(1n, 11n));
+const funded = note(21, 2, pk);
+const paid = note(22, 1, receiverPk);
+const refund = note(23, 1, pk);
+const origin = {hash:word(25),at:1025000,inputs:[input(funded).nullifier]};
+const outputs = new Map([funded,paid,refund].map(o=>[o.cm,
+  [o.cm,o.cv,o.encryptedNote,o===funded ? undefined : origin]]));
+const used = new Set([field(input(funded).nullifier)]);
+const inspect = (n, journal=[])=>api.inspectVault(word(n),word(digest(1n,n)),tree,used,journal,outputs);
+const sender = inspect(7n);
+const receiver = inspect(11n);
+assert.deepEqual(sender.found.map(n=>n.cm),[refund.cm]);
+assert.equal(sender.incoming.length,0);
+assert.deepEqual(receiver.incoming.map(n=>n.cm),[paid.cm]);
+assert.equal(receiver.found.length,0);
+assert.equal(receiver.incoming[0].received.hash,origin.hash);
+assert.equal(inspect(11n,receiver.incoming).incoming.length,0);
+assert.equal(inspect(7n,sender.found).found.length,0);
+assert.equal(inspect(12n).owned.size,0);
+add(25,'submitPrivateTransfer',[word(0),[input(funded)],[paid,refund],7,99n,none,none,proofs]);
+globalThis.fetch=async url=>({ok:true,json:async()=>url.endsWith('.0.json')
+  ? [txs.get(word(25)),txs.get(word(25))] : [[1,2]]});
+for (const [e,kind] of [[sender,'private'],[receiver,'receive']]) {
+  const result=await recoverHistory({...e,used},()=>true);
+  assert.deepEqual(result.items.map(i=>[i.kind,i.amount]),[[kind,'0.1']]);
+}
+used.add(digest(4n,digest(2n,11n),field(paid.cm)));
+assert.equal(inspect(11n).incoming.length,0);
+assert.equal(inspect(11n,receiver.incoming).updates[0].spent,true);
+assert.deepEqual(inspect(7n).found.map(n=>n.cm),[refund.cm]);
+console.log('PASS independent restores, change ownership, rescan, unrelated key, duplicate hash and spent receipt');

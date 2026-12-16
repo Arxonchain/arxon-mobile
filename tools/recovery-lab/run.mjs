@@ -19,7 +19,7 @@ function once(source, old, replacement) {
   return source.replace(old, () => replacement)
 }
 function identity(slot) {
-  requireThat(['A','B'].includes(slot),'Choose lab A or B')
+  requireThat(['A','B','C','D','E','F'].includes(slot),'Choose a lab from A through F')
   return { id:original+'.recovery'+slot.toLowerCase(), label:'Arxon Lab '+slot }
 }
 
@@ -66,7 +66,7 @@ export function stage(dir, slot) {
   edit(join(app,'capacitor.build.gradle'), src => src.replace(/^.*implementation project\(['"]:capacitor-push-notifications['"]\).*$/gm,''))
   edit(join(assets,'public/index.html'), src => once(src,'</head>',
     '<style>html::after{content:"LAB '+slot+' · TEST ONLY";position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483647;pointer-events:none;padding:2px 9px;border-radius:0 0 8px 8px;font:700 10px system-ui;letter-spacing:1px;background:'+
-    (slot==='A'?'#ffc660':'#70e5cc')+';color:#12171e}</style></head>'))
+    ({A:'#ffc660',B:'#70e5cc',C:'#9cc6ff',D:'#e6b2ff',E:'#b9e695',F:'#ffae96'}[slot])+';color:#12171e}</style></head>'))
 }
 
 export function verify(slot,badging,tree,files) {
@@ -127,6 +127,13 @@ function main() {
   const [mode,slot] = process.argv.slice(2)
   const output = join(root,'android/build/recovery-lab')
   const apk = s => join(output,'lab-'+s+'.apk')
+  if (mode === '--build' && slot !== undefined) {
+    identity(slot)
+    mkdirSync(output,{recursive:true})
+    build(slot,apk(slot))
+    console.log('Lab',slot,'verified. No apps installed.')
+    return
+  }
   if (mode === '--build') {
     mkdirSync(output,{recursive:true})
     for (const name of ['A','B']) build(name,apk(name))
@@ -134,7 +141,7 @@ function main() {
     return
   }
   const update = mode === '--update'
-  requireThat(update || mode === '--install','Use --build, --install A/B or --update A/B')
+  requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through F)')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
   inspect(slot,apk(slot))
