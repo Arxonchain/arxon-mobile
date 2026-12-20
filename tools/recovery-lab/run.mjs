@@ -24,6 +24,23 @@ function identity(slot) {
   return { id:original+'.recovery'+slot.toLowerCase(), label:'Arxon Lab '+slot }
 }
 
+function stageV2Bridge(app,libDir) {
+  const native = join(app,'src/debug/jniLibs/arm64-v8a/libarxon_prover.so')
+  const assets = join(app,'src/main/assets')
+  const edit = (file, transform) => writeFileSync(file,transform(read(file)))
+  const source = join(libDir,'libarxon_prover.so')
+  const hash = read(join(libDir,'sha256')).trim()
+  requireThat(digest(source)===hash,'V2 library checksum mismatch')
+  cpSync(source,native)
+  requireThat(digest(native)===hash,'V2 library copy failed')
+  edit(join(app,'src/debug/java/xyz/arxonchain/app/ArxonProverPlugin.java'), src =>
+    once(once(src,'"ArxonLocalProof"','"ArxonV2Proof"'),'method > 3','method > 4'))
+  const web = join(assets,'public')
+  const scripts = readdirSync(web,{recursive:true}).filter(x=>x.endsWith('.js'))
+  requireThat(scripts.some(x=>read(join(web,x)).includes('ArxonV2Proof')), 'Rebuild wallet assets with V2 support')
+  return web
+}
+
 // Called only with a disposable sibling copy so Gradle keeps its ../node_modules paths.
 export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
   const {id,label} = identity(slot)
@@ -34,16 +51,7 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
   requireThat(!existsSync(join(app,'google-services.json')), 'Unexpected Firebase configuration')
   const native = join(app,'src/debug/jniLibs/arm64-v8a/libarxon_prover.so')
   if (isV2(slot)) {
-    const source = join(libDir,'libarxon_prover.so')
-    const hash = read(join(libDir,'sha256')).trim()
-    requireThat(digest(source)===hash,'V2 library checksum mismatch')
-    cpSync(source,native)
-    requireThat(digest(native)===hash,'V2 library copy failed')
-    edit(join(app,'src/debug/java/xyz/arxonchain/app/ArxonProverPlugin.java'), src =>
-      once(once(src,'"ArxonLocalProof"','"ArxonV2Proof"'),'method > 3','method > 4'))
-    const web = join(assets,'public')
-    const scripts = readdirSync(web,{recursive:true}).filter(x=>x.endsWith('.js'))
-    requireThat(scripts.some(x=>read(join(web,x)).includes('ArxonV2Proof')), 'Rebuild wallet assets with V2 support')
+    const web = stageV2Bridge(app,libDir)
     edit(join(web,'index.html'), src=>once(src,'<html','<html data-arxon-v2-lab="'+slot+'"'))
   }
   requireThat(existsSync(native), 'Missing local prover')
@@ -90,6 +98,13 @@ export function stageCandidate(dir, slot) {
   const app = join(dir,'app')
   const gradle = join(app,'build.gradle')
   requireThat(read(gradle).includes('applicationId "'+identity(slot).id+'"'), 'Stage the isolated lab first')
+  stageReleaseBridge(app,true)
+  const html = join(app,'src/main/assets/public/index.html')
+  writeFileSync(html,once(read(html),'data-arxon-v2-lab="'+slot+'"','data-arxon-v2-lab="'+slot+'" data-arxon-candidate'))
+}
+
+function stageReleaseBridge(app,lab) {
+  const gradle = join(app,'build.gradle')
   const plugin = 'java/xyz/arxonchain/app/ArxonProverPlugin.java'
   const lib = 'jniLibs/arm64-v8a/libarxon_prover.so'
   const debug = join(app,'src/debug')
@@ -110,11 +125,10 @@ export function stageCandidate(dir, slot) {
   // release plugin imports it directly and needs the same pinned artifact.
   const withWebKit = once(read(gradle),'dependencies {',
     'dependencies {\n    releaseImplementation "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}"')
+  const signing = lab ? 'signingConfig signingConfigs.debug' : 'signingConfig = null'
   writeFileSync(gradle,once(withWebKit,'release {',`release {
             debuggable false
-            signingConfig signingConfigs.debug`))
-  const html = join(app,'src/main/assets/public/index.html')
-  writeFileSync(html,once(read(html),'data-arxon-v2-lab="'+slot+'"','data-arxon-v2-lab="'+slot+'" data-arxon-candidate'))
+            ${signing}`))
 }
 
 export function verifyCandidate(badging,tree) {
@@ -158,7 +172,7 @@ export function createLabDir(parent) {
   return mkdtempSync(join(parent,'arl-'))
 }
 
-function build(slot, apk, candidate=false) {
+function withAndroidCopy(work) {
   const source = join(root,'android')
   const dir = createLabDir(root)
   try {
@@ -169,6 +183,14 @@ function build(slot, apk, candidate=false) {
       requireThat(!lstatSync(path).isSymbolicLink(), 'Unexpected link inside Android source')
       return !/\.(jks|keystore|aab|apk)$/i.test(path)
     }})
+    work(dir)
+  } finally {
+    rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:400})
+  }
+}
+
+function build(slot, apk, candidate=false) {
+  withAndroidCopy(dir=>{
     stage(dir,slot)
     if (candidate) stageCandidate(dir,slot)
     const task = candidate ? ':app:assembleRelease' : 'assembleDebug'
@@ -179,13 +201,105 @@ function build(slot, apk, candidate=false) {
     cpSync(built,apk)
     if (isV2(slot)) writeFileSync(apk+".sha256",digest(apk))
     console.log('Verified',identity(slot).id,digest(apk))
-  } finally {
-    rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:400})
-  }
+  })
+}
+
+// Unsigned integration check only. Preserve official identifiers, links and plugin list.
+// This command has no install, signing, publishing or OTA operation.
+export function stageWallet(dir,libDir) {
+  requireThat(dir !== join(root,'android') && /^arl-[a-zA-Z0-9]+$/.test(dir.split(sep).pop()),'Expected disposable Android copy')
+  const app = join(dir,'app')
+  const main = join(app,'src/main')
+  const configPath = join(main,'assets/capacitor.config.json')
+  const config = JSON.parse(read(configPath))
+  const server = config.server
+  requireThat(config.appId===original && server?.hostname==='localhost' && server.androidScheme==='https' &&
+    !server.url && !server.cleartext,'Expected local HTTPS wallet assets, never a remote or USB server')
+  const gradle = join(app,'build.gradle')
+  requireThat(read(gradle).includes('applicationId "'+original+'"'), 'Unexpected app identity')
+  const web = stageV2Bridge(app,libDir)
+  const scripts = readdirSync(web,{recursive:true}).filter(x=>x.endsWith('.js'))
+  requireThat(scripts.some(x=>read(join(web,x)).includes('data-arxon-wallet-v2')), 'Wallet bundle lacks native V2 mode')
+  const html = join(web,'index.html')
+  requireThat(!read(html).includes('data-arxon-'), 'Unexpected staged wallet HTML')
+  writeFileSync(html,once(read(html),'<html','<html data-arxon-wallet-v2 data-arxon-candidate'))
+  config.android = {...config.android,webContentsDebuggingEnabled:false,loggingBehavior:'none'}
+  config.loggingBehavior = 'none'
+  config.plugins = {...config.plugins,CapacitorUpdater:{autoUpdate:false}}
+  writeFileSync(configPath,JSON.stringify(config))
+  const manifest = join(main,'AndroidManifest.xml')
+  writeFileSync(manifest,once(read(manifest),'android:allowBackup="true"','android:allowBackup="false"'))
+  writeFileSync(join(app,'src/debug/AndroidManifest.xml'),
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="false"/></manifest>')
+  const activity = join(main,'java/xyz/arxonchain/app/MainActivity.java')
+  writeFileSync(activity,once(read(activity),'WebView.setWebContentsDebuggingEnabled(true);','WebView.setWebContentsDebuggingEnabled(false);'))
+  stageReleaseBridge(app,false)
+  // Preserve the staged binary byte for byte so that the APK can be checked against the build hash.
+  writeFileSync(gradle,once(read(gradle),'jniLibs {','jniLibs {\n            keepDebugSymbols += ["**/libarxon_prover.so"]'))
+}
+
+export function verifyWallet(badge,tree,listing) {
+  verifyCandidate(badge,tree)
+  requireThat(badge.includes("package: name='"+original+"'") && !badge.includes('Arxon Lab '),'Wrong wallet package')
+  requireThat(/android:allowBackup[^\n]*=\(type 0x12\)0x0\b/.test(tree),'Backup not disabled')
+  const files = listing.split(/\r?\n/)
+  for (const path of [library,'assets/public/index.html','assets/capacitor.config.json','assets/capacitor.plugins.json'])
+    requireThat(files.filter(x=>x===path).length===1,'Missing or repeated '+path)
+  requireThat(!files.some(x=>/^META-INF\/.*\.(RSA|DSA|EC|SF)$/i.test(x)),'Unexpected APK signature')
+}
+
+function walletCheck() {
+  withAndroidCopy(dir=>{
+    const app = join(dir,'app')
+    const assets = join(app,'src/main/assets')
+    const web = join(assets,'public')
+    const libDir = join(root,'android/build/arxon-v2')
+    requireThat(existsSync(join(assets,'capacitor.config.json')) && existsSync(join(libDir,'sha256')),
+      'Missing local Capacitor sync or staged V2 prover')
+    // Rebuild web code only inside the copy. Keep Capacitor generated Cordova support files.
+    const bundle = join(dir,'wallet-web')
+    execFileSync(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'build','--mode','production','--outDir',bundle],
+      {cwd:root,stdio:'inherit',env:{...process.env,CAPACITOR_BUNDLE_LOCAL:'true',CAPACITOR_LIVE_USB:'false',
+        VITE_ARXON_PHRASE_CHECK:'0',SENTRY_AUTH_TOKEN:'',SENTRY_ORG:'',SENTRY_PROJECT:''}})
+    for (const file of readdirSync(web)) {
+      if (!['cordova.js','cordova_plugins.js','plugins'].includes(file)) rmSync(join(web,file),{recursive:true,force:true})
+    }
+    cpSync(bundle,web,{recursive:true})
+    stageWallet(dir,libDir)
+    execFileSync('cmd.exe',['/d','/c','gradlew.bat :app:assembleRelease --console=plain'],{cwd:dir,stdio:'inherit'})
+    const apk = join(app,'build/outputs/apk/release/app-release-unsigned.apk')
+    const aapt = buildTools()
+    const listing = query(aapt,['list',apk])
+    verifyWallet(query(aapt,['dump','badging',apk]),query(aapt,['dump','xmltree',apk,'AndroidManifest.xml']),listing)
+    const extract = join(dir,'inspect-wallet')
+    mkdirSync(extract)
+    const entries = ['assets/public/index.html','assets/capacitor.config.json','assets/capacitor.plugins.json']
+    const jar = process.env.JAVA_HOME ? join(process.env.JAVA_HOME,'bin/jar.exe') : 'jar.exe'
+    execFileSync(jar,['xf',apk,library,...entries,'assets/public/assets/'],{cwd:extract})
+    const chunks = readdirSync(join(web,'assets'),{recursive:true}).filter(x=>x.endsWith('.js'))
+    requireThat(chunks.length>0,'Missing wallet scripts')
+    for (const chunk of chunks) {
+      requireThat(digest(join(extract,'assets/public/assets',chunk))===digest(join(web,'assets',chunk)),
+        'Packaged web code differs from local wallet bundle')
+    }
+    for (const path of entries) requireThat(digest(join(extract,path))===digest(join(app,'src/main',path)),'Packaged asset mismatch: '+path)
+    requireThat(digest(join(extract,library))===read(join(libDir,'sha256')).trim(),'Packaged prover mismatch')
+    const out = join(root,'android/build/wallet-v2')
+    mkdirSync(out,{recursive:true})
+    const dest = join(out,'arxon-wallet-unsigned.apk')
+    cpSync(apk,dest)
+    requireThat(digest(apk)===digest(dest),'APK copy mismatch')
+    console.log('PASS unsigned wallet integration',original,digest(dest))
+    console.log('Local verification only. No signing, installation or publishing.')
+  })
 }
 
 function main() {
   const [mode,slot] = process.argv.slice(2)
+  if (mode === '--wallet-check') {
+    requireThat(process.argv.length===3,'No lab or install argument allowed')
+    return walletCheck()
+  }
   const output = join(root,'android/build/recovery-lab')
   const candidate = mode === '--candidate' || mode === '--update-candidate'
   if (candidate) requireThat(['G','H'].includes(slot),'Candidate requires Lab G or H')

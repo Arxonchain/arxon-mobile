@@ -4,10 +4,9 @@ import type { NotePlain } from './noteCipher';
 import type { Output } from './liveOutputs';
 import { field } from './vaultHash';
 
-export const labV2 =
-  typeof document !== 'undefined' &&
-  (document.documentElement.hasAttribute('data-arxon-v2-lab') ||
-    (typeof window !== 'undefined' && 'ArxonV2Proof' in window));
+import { requiresNativeV2 } from './v2Mode';
+
+export const labV2 = requiresNativeV2();
 const wire = /^0x6172786f6e2d6e6f74652d763202[0-9a-f]{304}$/i;
 const word = /^0x[0-9a-f]{64}$/i;
 

@@ -1,3 +1,4 @@
+import { requiresNativeV2 } from './v2Mode';
 type Bridge = {
   postMessage: (message: string) => void;
   onmessage: ((event: MessageEvent<string>) => void) | null;
@@ -15,7 +16,7 @@ export function nativeBridge(): Bridge | undefined {
     window.location.origin !== 'https://localhost'
   )
     return;
-  if ('ArxonV2Proof' in window || document.documentElement.hasAttribute('data-arxon-v2-lab'))
+  if (requiresNativeV2())
     return (window as Window & { ArxonV2Proof?: Bridge }).ArxonV2Proof;
   return (window as Window & { ArxonLocalProof?: Bridge }).ArxonLocalProof;
 }
@@ -32,7 +33,7 @@ function request<T>(bridge: Bridge, method: Method, body: unknown, report?: (ms:
 
 export function scanNative(body: unknown) {
   const bridge = nativeBridge();
-  if (!bridge || !document.documentElement.hasAttribute('data-arxon-v2-lab'))
+  if (!bridge || !requiresNativeV2())
     throw Error('V2 native receiver unavailable');
   return request<{
     pk: string;
