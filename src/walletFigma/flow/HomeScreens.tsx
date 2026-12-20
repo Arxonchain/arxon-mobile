@@ -1157,7 +1157,7 @@ function LiveWalletBook({
         onTouchEnd={pull.onTouchEnd}
       >
         <PullHint pull={pull.pull} busy={pull.busy} />
-        {labV2 && kind === 'shielded' && !hidden && full ? <RecoveryCheck key={full} /> : null}
+        {labV2 && !document.documentElement.hasAttribute('data-arxon-candidate') && kind === 'shielded' && !hidden && full ? <RecoveryCheck key={full} /> : null}
         <div style={{ borderRadius: 22, padding: '2px 12px 8px', ...sheetGlass }}>
           <div style={{ display: 'flex', alignItems: 'center', minHeight: 44 }}>
             <span style={{ fontSize: 16, fontWeight: 700 }}>Tokens</span>

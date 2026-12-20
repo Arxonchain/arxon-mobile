@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { createLabDir, stage, verify } from './run.mjs'
+import { createLabDir, stage, verify, stageCandidate, verifyCandidate } from './run.mjs'
 
 const base = fileURLToPath(new URL('../../android/app/',import.meta.url))
 for (const bad of ['main','../A','a','K',undefined]) assert.throws(()=>stage('',bad),/Choose a lab/)
@@ -60,6 +60,20 @@ for (const slot of ['A','B','C','D','E','F','G','H','I','J']) {
     assert.throws(()=>verify(slot,badge,tree+'\nE: intent-filter\nA: android:name="android.intent.action.VIEW"',files),/link/)
     assert.throws(()=>verify(slot,badge,tree.replace(id,'xyz.arxonchain.app'),files),/provider/)
     assert.throws(()=>verify(slot,badge,tree,''),/Missing/)
+    if (slot === 'G' || slot === 'H') {
+      stageCandidate(dir,slot)
+      assert.ok(read('build.gradle').includes('debuggable false'))
+      assert.ok(read('build.gradle').includes('signingConfig signingConfigs.debug'))
+      assert.ok(read(plugin.replace('debug','release')).includes('ArxonV2Proof'))
+      assert.equal(read('src/release/jniLibs/arm64-v8a/libarxon_prover.so'),'v2')
+      assert.ok(read('src/main/java/xyz/arxonchain/app/MainActivity.java').includes('registerPlugin(ArxonProverPlugin.class)'))
+      assert.ok(read(assets+'public/index.html').includes('data-arxon-candidate'))
+      const safe=tree+'\nA: android:usesCleartextTraffic(0x010104ec)=(type 0x12)0x0'
+      verifyCandidate(badge,safe)
+      assert.throws(()=>verifyCandidate(badge,tree),/Cleartext/)
+      assert.throws(()=>verifyCandidate(badge+' application-debuggable',safe),/debuggable/)
+      assert.throws(()=>verifyCandidate(badge,safe+'\nA: android:debuggable=(type 0x12)0xffffffff'),/debuggable/)
+    } else assert.throws(()=>stageCandidate(dir,slot),/Candidate requires/)
   } finally {rmSync(dir,{recursive:true,force:true})}
 }
 console.log('Passed all ten lab staging and APK validation fixture tests')

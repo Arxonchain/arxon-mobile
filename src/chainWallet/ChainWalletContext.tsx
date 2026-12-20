@@ -1,3 +1,4 @@
+import { refreshQueue } from './refreshQueue';
 import { labV2, labAddress } from './labV2';
 import { stablePair, cachedPair, savePair, preview, remember, dropPreview, type Pair } from './portfolioSync';
 import { pollVault } from './vaultPolling';
@@ -287,7 +288,15 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [owner, locked, rpcUrl, address, shieldedPk]);
 
-  const refreshNotes = useCallback(async () => {
+  const syncOwner = useRef<object | null>(null);
+  const lastVerified = useRef(0);
+  const ticket = useMemo(() => ({}), [owner, locked]);
+  useEffect(() => {
+    syncOwner.current = ticket;
+    return () => { syncOwner.current = null; };
+  }, [ticket]);
+  const refreshNotes = useMemo(() => refreshQueue(async () => {
+    if (ticket !== syncOwner.current || locked) return;
     try {
       setNotesError(null);
       setNotesStatus('Reading note tree from chain…');
@@ -298,7 +307,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       setNotesError(e instanceof Error ? e.message : 'Could not read the note tree');
     }
     const leaves = await loadLeaves();
-    setNotes(notesOnChain(await loadNotes(), leaves));
+    const local = await loadNotes();
+    if (ticket !== syncOwner.current) return;
+    setNotes(notesOnChain(local, leaves));
     if (!shieldedPk || !address) return;
     if (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC) {
       if (!currentPassword() || syncing.current) return;
@@ -325,6 +336,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         });
         if (!active()) return;
         const { evidence, publicAmount, shieldedAmount } = result;
+        lastVerified.current++;
         setSnapshot({ owner, pair: { publicAmount, shieldedAmount } });
         if (pass) void savePair(pass, owner, {publicAmount, shieldedAmount}, active);
         setPhase('Syncing history…');
@@ -387,7 +399,17 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         setNotesStatus(null);
       });
-  }, [rpcUrl, shieldedPk, address, owner]);
+  }), [rpcUrl, shieldedPk, address, owner, ticket, locked]);
+
+  const syncConfirmed = useCallback(async () => {
+    const pass = currentPassword();
+    if (ticket !== syncOwner.current || !pass) throw Error('Session changed');
+    const previous = lastVerified.current;
+    await refreshNotes();
+    if (ticket !== syncOwner.current || pass !== currentPassword() ||
+        (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC && (retrySync.current || previous === lastVerified.current)))
+      throw Error('Balance sync incomplete');
+  }, [refreshNotes, ticket, rpcUrl]);
 
   useEffect(() => {
     if (network === 'arxon' && pair && balance !== null && balance !== pair.publicAmount && !syncing.current)
@@ -825,11 +847,11 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
           ],
           proof.pk_hex
         );
-        void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
+        await syncConfirmed();
       }, TITLE_SHIELD, creditedToYourVaultCopy(amount), onPhase);
       return hash;
     },
-    [mnemonic, rpcUrl, refreshNotes, accountIndex, shieldedPk]
+    [mnemonic, rpcUrl, syncConfirmed, accountIndex, shieldedPk]
   );
 
   const sendPrivate = useCallback(
@@ -895,13 +917,13 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       void settleAfterSubmit(rpcUrl, hash, clocks, 'private pay', amount, async () => {
         pendingCms.current.delete(note.cm.toLowerCase());
         await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
-        void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
+        await syncConfirmed();
       }, TITLE_PRIVATE, creditedToTheirVaultCopy(amount, recipientPk), onPhase).finally(() => {
         pendingCms.current.delete(note.cm.toLowerCase());
       });
       return hash;
     },
-    [mnemonic, rpcUrl, refreshNotes, shieldedPk, accountIndex]
+    [mnemonic, rpcUrl, syncConfirmed, shieldedPk, accountIndex]
   );
 
   const sendUnshield = useCallback(
@@ -967,14 +989,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       void settleAfterSubmit(rpcUrl, hash, clocks, 'unshield', amount, async () => {
         pendingCms.current.delete(note.cm.toLowerCase());
         await commitOutputs(await secretsToNotes(proof.notes), shieldedPk, note.cm);
-        void refreshNotes().catch(() => setNotesError('Payment confirmed. Vault refresh incomplete.'));
         void refreshBalance().catch(() => setNotesError('Unshield confirmed. Refresh your public balance.'));
+        await syncConfirmed();
       }, TITLE_UNSHIELD, creditedToWalletCopy(amount, to), onPhase).finally(() => {
         pendingCms.current.delete(note.cm.toLowerCase());
       });
       return hash;
     },
-    [mnemonic, rpcUrl, refreshNotes, refreshBalance, shieldedPk, accountIndex]
+    [mnemonic, rpcUrl, syncConfirmed, refreshBalance, shieldedPk, accountIndex]
   );
 
   const sendArx = useCallback(

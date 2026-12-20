@@ -84,6 +84,41 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
     ({A:'#ffc660',B:'#70e5cc',C:'#9cc6ff',D:'#e6b2ff',E:'#b9e695',F:'#ffae96',G:'#86d4ff',H:'#ffabd6',I:'#90efb8',J:'#ffd080'}[slot])+';color:#12171e}</style></head>'))
 }
 
+// Only modify the disposable lab tree. Keep the existing lab signing identity for in-place updates.
+export function stageCandidate(dir, slot) {
+  requireThat(['G','H'].includes(slot), 'Candidate requires existing Lab G or H')
+  const app = join(dir,'app')
+  const gradle = join(app,'build.gradle')
+  requireThat(read(gradle).includes('applicationId "'+identity(slot).id+'"'), 'Stage the isolated lab first')
+  const plugin = 'java/xyz/arxonchain/app/ArxonProverPlugin.java'
+  const lib = 'jniLibs/arm64-v8a/libarxon_prover.so'
+  const debug = join(app,'src/debug')
+  const release = join(app,'src/release')
+  requireThat(read(join(debug,plugin)).includes('"ArxonV2Proof"'), 'Missing V2 bridge')
+  for (const name of [plugin,lib,'AndroidManifest.xml']) {
+    requireThat(!existsSync(join(release,name)), 'Unexpected release source '+name)
+    cpSync(join(debug,name), join(release,name))
+  }
+  const main = join(app,'src/main/java/xyz/arxonchain/app/MainActivity.java')
+  const java = read(main)
+  const from = java.indexOf('// Debug source set only.')
+  const end = java.indexOf('registerPlugin(ArxonBiometricPlugin.class);',from)
+  requireThat(from>=0 && end>from && java.slice(from,end).includes('ArxonProverPlugin') &&
+    java.includes('WebView.setWebContentsDebuggingEnabled(false);'), 'Unexpected native registration')
+  writeFileSync(main,java.slice(0,from)+'registerPlugin(ArxonProverPlugin.class);\n    '+java.slice(end))
+  writeFileSync(gradle,once(read(gradle),'release {',`release {
+            debuggable false
+            signingConfig signingConfigs.debug`))
+  const html = join(app,'src/main/assets/public/index.html')
+  writeFileSync(html,once(read(html),'data-arxon-v2-lab="'+slot+'"','data-arxon-v2-lab="'+slot+'" data-arxon-candidate'))
+}
+
+export function verifyCandidate(badging,tree) {
+  requireThat(!badging.includes('application-debuggable') &&
+    !/android:debuggable[^\n]*=\(type 0x12\)0x(?!0\b)/.test(tree),'Candidate is debuggable')
+  requireThat(/android:usesCleartextTraffic[^\n]*=\(type 0x12\)0x0\b/.test(tree),'Cleartext not disabled')
+}
+
 export function verify(slot,badging,tree,files) {
   const {id,label} = identity(slot)
   requireThat(badging.includes("package: name='"+id+"'") &&
@@ -107,16 +142,19 @@ function buildTools() {
   requireThat(bin,'Android build tools missing')
   return bin
 }
-function inspect(slot,apk) {
+function inspect(slot,apk,candidate=false) {
   const aapt = buildTools()
-  verify(slot,query(aapt,['dump','badging',apk]),query(aapt,['dump','xmltree',apk,'AndroidManifest.xml']),query(aapt,['list',apk]))
+  const badge = query(aapt,['dump','badging',apk])
+  const tree = query(aapt,['dump','xmltree',apk,'AndroidManifest.xml'])
+  verify(slot,badge,tree,query(aapt,['list',apk]))
+  if (candidate) verifyCandidate(badge,tree)
 }
 // Gradle uses the directory basename as its default root project name.
 export function createLabDir(parent) {
   return mkdtempSync(join(parent,'arl-'))
 }
 
-function build(slot, apk) {
+function build(slot, apk, candidate=false) {
   const source = join(root,'android')
   const dir = createLabDir(root)
   try {
@@ -128,9 +166,12 @@ function build(slot, apk) {
       return !/\.(jks|keystore|aab|apk)$/i.test(path)
     }})
     stage(dir,slot)
-    execFileSync('cmd.exe',['/d','/c','gradlew.bat assembleDebug --console=plain'],{cwd:dir,stdio:'inherit'})
-    const built = join(dir,'app/build/outputs/apk/debug/app-debug.apk')
-    inspect(slot,built)
+    if (candidate) stageCandidate(dir,slot)
+    const task = candidate ? ':app:assembleRelease' : 'assembleDebug'
+    execFileSync('cmd.exe',['/d','/c','gradlew.bat '+task+' --console=plain'],{cwd:dir,stdio:'inherit'})
+    const variant = candidate ? 'release' : 'debug'
+    const built = join(dir,'app/build/outputs/apk',variant,'app-'+variant+'.apk')
+    inspect(slot,built,candidate)
     cpSync(built,apk)
     if (isV2(slot)) writeFileSync(apk+".sha256",digest(apk))
     console.log('Verified',identity(slot).id,digest(apk))
@@ -142,7 +183,15 @@ function build(slot, apk) {
 function main() {
   const [mode,slot] = process.argv.slice(2)
   const output = join(root,'android/build/recovery-lab')
-  const apk = s => join(output,'lab-'+s+'.apk')
+  const candidate = mode === '--candidate' || mode === '--update-candidate'
+  if (candidate) requireThat(['G','H'].includes(slot),'Candidate requires Lab G or H')
+  const apk = s => join(output,(candidate?'candidate-':'lab-')+s+'.apk')
+  if (mode === '--candidate') {
+    mkdirSync(output,{recursive:true})
+    build(slot,apk(slot),true)
+    console.log('Non-debug test build verified. No apps installed.')
+    return
+  }
   if (mode === '--build' && slot !== undefined) {
     identity(slot)
     mkdirSync(output,{recursive:true})
@@ -156,12 +205,12 @@ function main() {
     console.log('Both lab APKs verified. No apps installed.')
     return
   }
-  const update = mode === '--update'
+  const update = mode === '--update' || mode === '--update-candidate'
   requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through J)')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
   if (isV2(slot)) requireThat(digest(apk(slot))===read(apk(slot)+".sha256"),"Lab APK checksum mismatch")
-  inspect(slot,apk(slot))
+  inspect(slot,apk(slot),candidate)
   const installed = query(adb,['shell','pm','list','packages','-u','--user','0',id])
   if (update) {
     const current = query(adb,['shell','pm','list','packages','--user','0',id])
