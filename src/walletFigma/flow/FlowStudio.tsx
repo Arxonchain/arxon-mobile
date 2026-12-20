@@ -1,3 +1,4 @@
+import { miningEntry } from './miningEntry';
 import { watchVaultScreen } from '@/chainWallet/vaultPolling';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App } from '@capacitor/app';
@@ -302,7 +303,8 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
 
   useEffect(() => {
     if (!app) return;
-    setShowToggle(!isOnboardingScreen(id) && !live?.locked && showsModeToggle(id));
+    const earlyMining = miningEntry(id, !!live?.locked, document.documentElement.hasAttribute('data-arxon-wallet-v2'));
+    setShowToggle(earlyMining || (!isOnboardingScreen(id) && !live?.locked && showsModeToggle(id)));
   }, [app, id, live?.locked, setShowToggle]);
 
   useEffect(() => {

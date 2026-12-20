@@ -1,3 +1,4 @@
+import { accountRoute, miningReturnPath } from './miningEntry';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '@/components/system/ErrorBoundary';
@@ -25,7 +26,6 @@ export function useWalletModeActions() {
 const MINE_PREFIXES = [
   '/mine',
   '/mining',
-  '/auth',
   '/arena',
   '/games',
   '/profile',
@@ -45,7 +45,7 @@ const MINE_PREFIXES = [
 ];
 
 function isMiningPath(path: string) {
-  return MINE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+  return accountRoute(path) || MINE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
 function isMiningHomePath(path: string) {
@@ -58,6 +58,7 @@ export default function ModeShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [showToggle, setShowToggle] = useState(false);
   const [mode, setMode] = useState<Mode>(() => {
+    if (isMiningPath(location.pathname)) return 'mining';
     try {
       return sessionStorage.getItem('arxon-app-mode') === 'mining' ? 'mining' : 'wallet';
     } catch {
@@ -68,7 +69,7 @@ export default function ModeShell({ children }: { children: ReactNode }) {
   modeRef.current = mode;
   const locRef = useRef(location);
   locRef.current = location;
-  const lastMiningPath = useRef(isMiningPath(location.pathname) ? `${location.pathname}${location.search}` : '/mine');
+  const lastMiningPath = useRef(isMiningPath(location.pathname) ? miningReturnPath(location.pathname, location.search) : '/mine');
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('arxon-app-mode', { detail: modeRef.current }));
   }, []);
@@ -80,7 +81,7 @@ export default function ModeShell({ children }: { children: ReactNode }) {
     const prev = modeRef.current;
     const loc = locRef.current;
     if (prev === 'mining') {
-      lastMiningPath.current = isMiningPath(loc.pathname) ? `${loc.pathname}${loc.search}` : '/mine';
+      lastMiningPath.current = isMiningPath(loc.pathname) ? miningReturnPath(loc.pathname, loc.search) : '/mine';
     }
     setMode(next);
     try {
@@ -115,7 +116,7 @@ export default function ModeShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (mode === 'mining' && isMiningPath(location.pathname)) {
-      lastMiningPath.current = `${location.pathname}${location.search}`;
+      lastMiningPath.current = miningReturnPath(location.pathname, location.search);
     }
   }, [mode, location.pathname, location.search]);
 

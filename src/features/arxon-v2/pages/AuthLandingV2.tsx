@@ -329,7 +329,9 @@ export default function AuthLandingV2() {
               color: ink.secondary,
             }}
           >
-            {mode === 'signin' && 'Log in with your existing mining account'}
+            {mode === 'signin' && (document.documentElement.hasAttribute('data-arxon-wallet-v2')
+              ? 'Use your existing mining email and password. No wallet or recovery phrase is needed.'
+              : 'Log in with your existing mining account')}
             {mode === 'signup' && 'Join Arxon and start earning'}
             {mode === 'forgot' && 'Enter your email to reset password'}
           </p>
