@@ -103,7 +103,7 @@ export function PrivacyScreens({ id, go, back, password, setPassword }: { id: st
         />
       )}
       {id === 'change-pass' && <Change expected={expected} onSave={setPassword} persist={live?.persistPassword} unlock={live?.unlock} onBack={() => leave('face-settings')} onDone={() => go('face-settings', false)} />}
-      {id === 'view-verify' && <Verify expected={expected} unlock={live?.unlock} unlockBiometric={live?.unlockBiometric} onBack={() => leave('privacy')} onNext={() => { void live?.ensureWords(); go('view-hidden', false); }} />}
+      {id === 'view-verify' && <Verify expected={expected} unlock={live?.unlock} unlockBiometric={live?.unlockBiometric} onBack={() => leave('privacy')} onNext={() => go('view-hidden', false)} />}
       {id === 'view-hidden' && <Hidden onBack={() => leave('view-verify')} onReveal={() => go('view-shown')} />}
       {id === 'view-shown' && <Shown onBack={() => leave('view-hidden')} onHide={() => go('view-hidden', false)} onDone={() => go('privacy', false)} />}
       {id === 'autolock' && <LockSheet value={lock} onClose={() => go('privacy', false)} onPick={(next) => { setLock(next as AutoLock); sessionStore.setAutoLock(next as AutoLock); go('privacy', false); }} />}
@@ -523,7 +523,7 @@ function Hidden({ onBack, onReveal }: { onBack: () => void; onReveal: () => void
     if (live?.app && !usable) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live?.app, usable]);
-  const canReveal = usable && !error;
+  const canReveal = usable;
   return (
     <>
       <div style={scrollAboveButton}>
@@ -535,7 +535,7 @@ function Hidden({ onBack, onReveal }: { onBack: () => void; onReveal: () => void
             <WordGrid blur />
             <button type="button" disabled={!canReveal} onClick={onReveal} style={{ position: 'absolute', inset: 0, border: 'none', background: 'rgba(5,5,5,0.35)', color: '#fff', fontFamily: font.sans, cursor: canReveal ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12 }}>
               <FigmaImg src="/wallet-figma/phrase/lock.svg" width={26} height={26} />
-              {error || (canReveal ? 'Tap to reveal your phrase' : 'Loading recovery phrase…')}
+              {canReveal ? 'Tap to reveal your phrase' : error || 'Loading recovery phrase…'}
               {live?.app && !usable ? (
                 <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); void load(); }} style={{ color: '#accafe', fontWeight: 600, fontSize: 14 }}>Try again</span>
               ) : null}
@@ -595,7 +595,7 @@ function PhraseHead() {
   return (
     <>
       <p style={headline}>Recovery phrase</p>
-      <p style={lead}>Anyone with these 12 words can move your funds. Never share them.</p>
+      <p style={lead}>Anyone with this phrase can move your funds. Never share them.</p>
       <p style={{ margin: '12px 0 0', color: '#accafe', fontSize: 13, lineHeight: 1.4 }}>Make sure no one is watching your screen.</p>
     </>
   );
@@ -604,13 +604,13 @@ function PhraseHead() {
 function WordGrid({ blur }: { blur?: boolean }) {
   const live = useLiveFrame();
   const resolved = resolvePhraseWords({ app: !!live?.app, words: live?.words });
-  const slots = resolved.usable ? resolved.words : Array.from({ length: 12 }, () => '');
+  const slots = !blur && resolved.usable ? resolved.words : Array.from({ length: 12 }, () => '');
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid #accafe', borderRadius: 12, overflow: 'hidden', filter: blur ? 'blur(6px)' : undefined }}>
       {slots.map((word, index) => (
         <div key={index} style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', boxSizing: 'border-box', borderTop: index > 1 ? '1px solid #2a3447' : undefined, borderLeft: index % 2 ? '1px solid #2a3447' : undefined }}>
           <span style={{ width: 20, color: '#8b9097', fontSize: 12, flexShrink: 0 }}>{index + 1}</span>
-          <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>{resolved.usable ? word : '••••••'}</span>
+          <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>{!blur && resolved.usable ? word : '••••••'}</span>
         </div>
       ))}
     </div>

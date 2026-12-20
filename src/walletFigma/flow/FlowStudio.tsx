@@ -444,11 +444,30 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
     return () => obs.disconnect();
   }, [app, id]);
 
+  const startingSetup = useRef(false);
   function go(next: string, remember = true) {
+    const entering = live?.app && id === 'slide16' && (next === 'caution1' || next === 'import');
+    if (entering) {
+      if (startingSetup.current) return;
+      if (!live.ready || live.locked || sessionStore.hasPassword()) {
+        setNote('Wait for wallet loading to finish or unlock your existing wallet.');
+        return;
+      }
+      startingSetup.current = true;
+    }
     void (async () => {
       let dest = next;
       if (live?.app) {
-        const decision = await live.beforeGo(id, next, password);
+        let decision;
+        try {
+          decision = await live.beforeGo(id, next, password);
+        } catch (error) {
+          if (!entering) throw error;
+          setNote('Could not start wallet setup. Reopen the app and try again.');
+          return;
+        } finally {
+          if (entering) startingSetup.current = false;
+        }
         if (decision.note) setNote(decision.note);
         if (decision.block && !decision.replace) return;
         if (decision.replace) dest = decision.replace;

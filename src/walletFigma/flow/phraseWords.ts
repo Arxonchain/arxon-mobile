@@ -30,22 +30,34 @@ export function resolvePhraseWords(input: { app: boolean; words?: string[] | nul
     return { words: [...EXAMPLE_PHRASE], usable: true };
   }
   const next = (input.words ?? []).map((word) => word.trim()).filter(Boolean);
-  if (next.length < 12) return { words: [], usable: false };
-  const twelve = next.slice(0, 12);
-  if (sameAsExample(twelve)) return { words: [], usable: false };
-  return { words: twelve, usable: true };
+  if ((next.length !== 12 && next.length !== 24) || sameAsExample(next)) {
+    return { words: [], usable: false };
+  }
+  return { words: next, usable: true };
 }
 
-export function phraseQuiz(words: string[]) {
+export function activePhrase(secret: string | null, locked: boolean) {
+  if (locked || !secret) return null;
+  const result = resolvePhraseWords({ app: true, words: secret.trim().split(/\s+/) });
+  return result.usable ? result.words : null;
+}
+
+// Keep the same option order while the user answers. Store only positions.
+export function quizPositions() {
+  return Array.from({ length: 3 }, () => Math.floor(Math.random() * 3));
+}
+
+export function phraseQuiz(words: string[], positions = quizPositions()) {
   const slots: [number, string, string][] = [
     [0, 'rebel', 'cactus'],
     [9, 'spoil', 'diet'],
-    [11, 'tiger', 'ocean'],
+    [words.length - 1, 'tiger', 'ocean'],
   ];
-  return slots.map(([index, a, b]) => {
+  return slots.map(([index, a, b], group) => {
     const answer = words[index] || '';
     const extras = [a, b, 'maple'].filter((word) => word && word !== answer);
-    const options = [answer, extras[0], extras[1]].filter(Boolean);
+    const options = extras.slice(0, 2);
+    options.splice(positions[group], 0, answer);
     return {
       label: `#${index + 1}`,
       options,
@@ -56,7 +68,7 @@ export function phraseQuiz(words: string[]) {
 
 export function phraseQuizReady(words: string[], picks: Array<string | null>) {
   if (!resolvePhraseWords({ app: true, words }).usable) return false;
-  const checks = phraseQuiz(words);
+  const checks = phraseQuiz(words, [0, 0, 0]);
   if (checks.some((check) => !check.answer)) return false;
   if (sameAsExample(words)) return false;
   return checks.every((check, i) => picks[i] === check.answer);

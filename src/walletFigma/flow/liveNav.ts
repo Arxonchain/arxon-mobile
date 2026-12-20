@@ -100,8 +100,8 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
     if (password.length < 8 || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
       return { block: true, note: 'Create a password with 8+ characters, a number, and a symbol.' };
     }
+    if (!wallet.mnemonic) return { block: true, note: 'Wallet unavailable. Reopen the app to resume setup.' };
     await setUnlockPassword(password);
-    if (!wallet.mnemonic) await wallet.createWallet();
     if (to === 'ready-skip') sessionStore.setSetupPath(null);
     return {};
   }
@@ -142,14 +142,13 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
   }
 
   if (from === 'face' && to === 'ready-skip') {
-    if (!wallet.mnemonic) await wallet.createWallet();
+    if (!wallet.mnemonic) return { block: true, note: 'Wallet unavailable. Reopen the app to resume setup.' };
     if (!sessionStore.hasPassword()) return { replace: 'create' };
     return {};
   }
 
   if (to === 'ready-skip' || to === 'phrase-done') {
-    if (to === 'phrase-done') sessionStore.setPhraseVerified(true);
-    if (!wallet.mnemonic) await wallet.createWallet();
+    if (!wallet.mnemonic) return { block: true, note: 'Wallet unavailable. Reopen the app to resume setup.' };
     if (!sessionStore.hasPassword()) return { replace: 'create' };
     sessionStore.setSetupPath(null);
     return to === 'phrase-done' ? { replace: 'create' } : {};

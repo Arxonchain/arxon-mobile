@@ -196,7 +196,7 @@ function Backup({
         selected={choice === 'manual'}
         iconName="edit.svg"
         title="Manual backup"
-        detail="Write down your 12-word phrase"
+        detail="Write down your recovery phrase"
         onClick={() => onPick('manual')}
       />
       <Continue top={658} onClick={onContinue} />

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { font } from '@/walletFigma/tokens';
 import { useLiveFrame } from './liveFrame';
 import { useAppHidesFigmaChrome } from './appChrome';
-import { phraseQuiz, phraseQuizReady, resolvePhraseWords } from './phraseWords';
+import { quizPositions, phraseQuiz, phraseQuizReady, resolvePhraseWords } from './phraseWords';
 
 const art = (name: string) => `/wallet-figma/phrase/${name}`;
 
@@ -110,7 +110,7 @@ export function PhraseBackupScreens({ id, go, back }: { id: string; go: Go; back
       />
     );
   }
-  return <Ready onEnter={() => { if (live?.app) void live.ensureWords(); go('home'); }} />;
+  return <Ready onEnter={() => go('home')} />;
 }
 
 function Caution({
@@ -185,10 +185,10 @@ function Phrase({
       <Back top={56} onClick={onBack} />
       <h1 style={{ ...headline, top: 112, fontSize: 30 }}>Your recovery phrase</h1>
       <p style={{ ...copy, top: 158, width: 336, fontSize: 15 }}>
-        These 12 words are the only way to restore your wallet. Write them down in order.
+        Write down every word in order. You’ll need the full phrase to restore your wallet.
       </p>
-      <div style={{ position: 'absolute', left: 18, top: 243, width: 354, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {Array.from({ length: 6 }, (_, row) => (
+      <div style={{ position: 'absolute', left: 18, top: 243, width: 354, maxHeight: 338, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {Array.from({ length: ready ? words.length / 2 : 6 }, (_, row) => (
           <div key={row} style={{ display: 'flex', gap: 10 }}>
             {[0, 1].map((col) => {
               const index = row * 2 + col;
@@ -245,7 +245,8 @@ function Confirm({ words, ready: phraseReady, loading, error, onRetry, onBack, o
   onBack: () => void;
   onVerify: () => void;
 }) {
-  const checks = phraseReady ? phraseQuiz(words) : [];
+  const [positions] = useState(quizPositions);
+  const checks = phraseReady ? phraseQuiz(words, positions) : [];
   const [picks, setPicks] = useState<Array<string | null>>([null, null, null]);
   const selected = picks.filter(Boolean).length;
   const ready = phraseReady && phraseQuizReady(words, picks);
@@ -298,7 +299,7 @@ function Ready({ onEnter }: { onEnter: () => void }) {
         Account 01 is created and protected. You choose what stays private on every payment.
       </p>
       <div style={{ position: 'absolute', left: 18, top: 452, width: 354, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <ReadyRow title="Recovery phrase verified" detail="You confirmed all 12 words" />
+        <ReadyRow title="Recovery phrase verified" detail="You confirmed three words" />
         <ReadyRow title="Password set" detail="Unlocks Arxon on this device" />
         <ReadyRow title="Privacy defaults set" detail="You choose what each payment hides" />
       </div>

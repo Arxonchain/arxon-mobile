@@ -41,6 +41,7 @@ import { createDisclosureCode, listDisclosureCodes } from '@/chainWallet/disclos
 import { saveSupportReport } from '@/chainWallet/reports';
 import { dappLabel, requestLabel } from '@/chainWallet/wc';
 import { useWc } from '@/chainWallet/wcProvider';
+import { activePhrase } from './phraseWords';
 import { beforeGo, type NavDecision } from './liveNav';
 import { useWalletModeActions } from './ModeShell';
 import { destAddressFor, executeQuote, quoteExpired, quoteSwap as requestSwapQuote, swapStatus, swapToken, type LifiQuote } from '@/chainWallet/swap';
@@ -362,7 +363,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const hide = useHideBalance();
   const wc = useWc();
   const mode = useWalletModeActions();
-  const [words, setWords] = useState<string[] | null>(null);
+
   const [rawActivity, setActivity] = useState<ActivityItem[]>([]);
   const activity = useMemo(() => groupActivity(
     mergeVaultHistory(withVaultReceipts(rawActivity, wallet.locked ? [] : wallet.notes, wallet.shieldedPk), wallet.vaultHistory)
@@ -646,31 +647,12 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     };
   }, [receiveAddress]);
 
-  useEffect(() => {
-    if (!wallet.mnemonic) return;
-    const next = wallet.mnemonic.trim().split(/\s+/).filter(Boolean);
-    if (next.length >= 12) setWords(next);
-  }, [wallet.mnemonic]);
-
+  const needsUnlock = wallet.locked || (sessionStore.hasPassword() && !currentPassword() && autoLockDue());
+  const words = useMemo(() => activePhrase(wallet.mnemonic, needsUnlock), [wallet.mnemonic, needsUnlock]);
   const ensureWords = useCallback(async () => {
-    if (words && words.length >= 12) return words;
-    if (wallet.mnemonic) {
-      const next = wallet.mnemonic.trim().split(/\s+/).filter(Boolean);
-      if (next.length >= 12) {
-        setWords(next);
-        return next;
-      }
-      throw new Error('Recovery phrase is not available on this device.');
-    }
-    if (sessionStore.setupPath() === 'import') {
-      throw new Error('Import a valid recovery phrase first.');
-    }
-    const phrase = await wallet.createWallet();
-    const next = phrase.trim().split(/\s+/).filter(Boolean);
-    if (next.length < 12) throw new Error('Recovery phrase is not available on this device.');
-    setWords(next);
-    return next;
-  }, [wallet, words]);
+    if (!words) throw new Error('Recovery phrase is not available on this device.');
+    return words;
+  }, [words]);
 
   const eth = wallet.ethBalances;
   const ethQ = quoteFor('ETH', prices);
@@ -788,7 +770,6 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
 
   const accounts = sessionStore.accounts();
   const current = accounts.find((row) => row.index === wallet.accountIndex) ?? accounts[0];
-  const needsUnlock = wallet.locked || (sessionStore.hasPassword() && !currentPassword() && autoLockDue());
   const startId = !wallet.ready
     ? 'splash'
     : needsUnlock
