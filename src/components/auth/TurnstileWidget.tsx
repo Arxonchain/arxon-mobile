@@ -37,12 +37,6 @@ interface TurnstileRenderOptions {
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let scriptLoadPromise: Promise<void> | null = null;
 
-/** Transient codes: widget is still challenging — do not tear it down. */
-function isTransientTurnstileError(errorCode?: string) {
-  const code = String(errorCode ?? '').trim();
-  return !code || code === '300010';
-}
-
 function waitForTurnstileApi(): Promise<void> {
   if (window.turnstile?.render) return Promise.resolve();
 
@@ -69,13 +63,23 @@ function loadTurnstileScript(): Promise<void> {
   if (scriptLoadPromise) return scriptLoadPromise;
 
   scriptLoadPromise = new Promise((resolve, reject) => {
+    const loadDeadline = window.setTimeout(() => {
+      scriptLoadPromise = null;
+      if (!window.turnstile?.render) {
+        document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]')?.remove();
+      }
+      reject(new Error('Turnstile script timed out'));
+    }, 30000);
     const onReady = () => {
+      window.clearTimeout(loadDeadline);
       waitForTurnstileApi().then(resolve).catch((err) => {
         scriptLoadPromise = null;
         reject(err);
       });
     };
-    const onFail = () => {
+    const onFail = (event: Event) => {
+      window.clearTimeout(loadDeadline);
+      if (event.currentTarget instanceof HTMLScriptElement) event.currentTarget.remove();
       scriptLoadPromise = null;
       reject(new Error('Failed to load Turnstile script'));
     };
@@ -85,6 +89,7 @@ function loadTurnstileScript(): Promise<void> {
     );
     if (existing) {
       if (window.turnstile?.render) {
+        window.clearTimeout(loadDeadline);
         resolve();
         return;
       }
@@ -103,7 +108,7 @@ function loadTurnstileScript(): Promise<void> {
       script.dataset.turnstileLoaded = '1';
       onReady();
     };
-    script.onerror = onFail;
+    script.addEventListener('error', onFail, { once: true });
     document.head.appendChild(script);
   });
 
@@ -155,6 +160,22 @@ export function TurnstileWidget({
     setFailed(false);
     setFailReason(null);
 
+    // Some WebViews show a failed challenge without notifying the parent.
+    // Offer manual recovery without interrupting a challenge still in progress.
+    const slow = window.setTimeout(() => {
+      if (cancelled) return;
+      setFailed(true);
+      setFailReason('Still waiting for verification. You can retry below.');
+    }, 45000);
+    const fail = (code?: string) => {
+      if (cancelled) return;
+      window.clearTimeout(slow);
+      onExpireRef.current?.();
+      setFailed(true);
+      setFailReason(turnstileErrorMessage(code));
+      onErrorRef.current?.(code);
+    };
+
     const start = window.setTimeout(() => {
       loadTurnstileScript()
         .then(() => {
@@ -180,39 +201,32 @@ export function TurnstileWidget({
             retry: 'never',
             'refresh-expired': 'auto',
             callback: (token) => {
+              if (cancelled) return;
+              window.clearTimeout(slow);
               setFailed(false);
               setFailReason(null);
               onVerifyRef.current(token);
             },
             'expired-callback': () => {
-              onExpireRef.current?.();
+              if (!cancelled) onExpireRef.current?.();
             },
-            'timeout-callback': () => {
-              onExpireRef.current?.();
-              setFailed(true);
-              setFailReason(turnstileErrorMessage('timeout'));
-              onErrorRef.current?.('timeout');
-            },
-            'error-callback': (errorCode) => {
-              onExpireRef.current?.();
-              if (isTransientTurnstileError(errorCode)) return;
-              setFailed(true);
-              setFailReason(turnstileErrorMessage(errorCode));
-              onErrorRef.current?.(errorCode);
+            'timeout-callback': () => fail('timeout'),
+            'error-callback': (code) => {
+              fail(code);
+              return true;
             },
           });
         })
-        .catch((err: unknown) => {
+        .catch(() => {
           if (cancelled) return;
           scriptLoadPromise = null;
-          setFailed(true);
-          setFailReason(turnstileErrorMessage('script_load_failed'));
-          onErrorRef.current?.('script_load_failed');
+          fail('script_load_failed');
         });
     }, 50);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(slow);
       window.clearTimeout(start);
       if (widgetIdRef.current && window.turnstile) {
         try {
@@ -235,12 +249,9 @@ export function TurnstileWidget({
         style={{ width: 300, minHeight: 65 }}
       />
       {failed && (
-        <div className="mt-2 space-y-2 text-center">
-          <p className="text-xs text-destructive whitespace-pre-wrap">
+        <div role="status" className="mt-2 max-w-[300px] space-y-2 text-center">
+          <p className="text-xs text-muted-foreground whitespace-pre-wrap">
             {failReason || turnstileErrorMessage()}
-          </p>
-          <p className="text-[11px] text-muted-foreground leading-snug">
-            Tap Retry, complete the check, then sign in. If this keeps failing, switch to Wi‑Fi.
           </p>
           <button
             type="button"

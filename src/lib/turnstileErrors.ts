@@ -17,11 +17,11 @@ export function isTurnstileNetworkError(errorCode?: string | null): boolean {
   return code === '200500' || code === 'script_load_failed' || code === 'timeout';
 }
 
-export function turnstileErrorMessage(errorCode?: string | null): string {
+function failureCopy(errorCode?: string | null): string {
   const code = String(errorCode ?? '').trim();
 
   if (code === '110200') {
-    return 'Security check could not start. Check your connection and try again.';
+    return 'This app address is not authorized for verification. Contact support.';
   }
   if (code === '110100' || code === '110110' || code === '400020' || code === '400070') {
     return 'Security check is unavailable. Try again in a moment.';
@@ -36,4 +36,11 @@ export function turnstileErrorMessage(errorCode?: string | null): string {
     return 'Check that the phone date and time are automatic, then retry.';
   }
   return 'Security check failed. Check your connection, then retry.';
+}
+
+export function turnstileErrorMessage(errorCode?: string | null): string {
+  const code = String(errorCode ?? '').trim();
+  const message = failureCopy(code);
+  // Never display arbitrary callback text or challenge tokens.
+  return /^\d{6}$/.test(code) ? message + ' (Code ' + code + ')' : message;
 }
