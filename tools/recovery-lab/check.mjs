@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { createLabDir, stage, verify, stageCandidate, verifyCandidate } from './run.mjs'
+import { createLabDir, stage, verify, stageBrowserHttp, stageCandidate, verifyCandidate } from './run.mjs'
 
 const base = fileURLToPath(new URL('../../android/app/',import.meta.url))
 for (const bad of ['main','../A','a','K',undefined]) assert.throws(()=>stage('',bad),/Choose a lab/)
@@ -24,7 +24,7 @@ for (const test of ['A','B','C','D','E','F','G','H','I','J','onboarding']) {
       write(p,readFileSync(join(base,p)))
     write('capacitor.build.gradle',"implementation project(':capacitor-push-notifications')\n")
     write('src/debug/jniLibs/arm64-v8a/libarxon_prover.so','fixture')
-    write(assets+'capacitor.config.json',JSON.stringify({appId:'xyz.arxonchain.app',server:{hostname:'localhost',androidScheme:'https'}}))
+    write(assets+'capacitor.config.json',JSON.stringify({appId:'xyz.arxonchain.app',plugins:{CapacitorHttp:{enabled:true}},server:{hostname:'localhost',androidScheme:'https'}}))
     write(assets+'capacitor.plugins.json','[{"pkg":"@capacitor/push-notifications"},{"pkg":"@capacitor/app"}]')
     write(assets+'public/index.html','<html><head></head></html>')
     const plugin='src/debug/java/xyz/arxonchain/app/ArxonProverPlugin.java'
@@ -67,6 +67,12 @@ for (const test of ['A','B','C','D','E','F','G','H','I','J','onboarding']) {
     if (onboarding || slot === 'G' || slot === 'H') {
       assert.ok(read(plugin).includes('import androidx.webkit.WebViewCompat;'))
       stageCandidate(dir,slot)
+      assert.equal(config.plugins.CapacitorHttp.enabled,true)
+      if (onboarding) {
+        stageBrowserHttp(dir)
+        config.plugins.CapacitorHttp.enabled = false
+        assert.deepEqual(JSON.parse(read(assets+'capacitor.config.json')),config)
+      } else assert.throws(()=>stageBrowserHttp(dir),/isolated Lab A/)
       assert.equal(read(assets+"public/index.html").includes("data-arxon-wallet-v2"),onboarding)
       assert.equal(read('build.gradle').split(webkit).length,2)
       assert.ok(read('build.gradle').includes('dependencies {\n    '+webkit))

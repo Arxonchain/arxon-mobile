@@ -204,17 +204,38 @@ function rebuildWeb(dir,web) {
   cpSync(bundle,web,{recursive:true})
 }
 
-function build(slot, apk, candidate=false) {
+// Diagnostic variant only. Keep the original candidate available for rollback.
+export function stageBrowserHttp(dir) {
+  const path = join(dir,'app/src/main/assets/capacitor.config.json')
+  const config = JSON.parse(read(path))
+  requireThat(config.appId === identity('A').id && config.plugins?.CapacitorUpdater?.autoUpdate === false &&
+    config.plugins?.CapacitorHttp?.enabled === true, 'Expected isolated Lab A with native HTTP patching')
+  config.plugins.CapacitorHttp.enabled = false
+  writeFileSync(path,JSON.stringify(config))
+}
+
+function build(slot, apk, candidate=false, browserHttp=false) {
   withAndroidCopy(dir=>{
     const onboarding = candidate && slot === 'A'
     if (onboarding) rebuildWeb(dir,join(dir,'app/src/main/assets/public'))
     stage(dir,slot,undefined,onboarding)
     if (candidate) stageCandidate(dir,slot)
+    if (browserHttp) {
+      requireThat(onboarding, 'Browser HTTP test requires Lab A')
+      stageBrowserHttp(dir)
+    }
     const task = candidate ? ':app:assembleRelease' : 'assembleDebug'
     execFileSync('cmd.exe',['/d','/c','gradlew.bat '+task+' --console=plain'],{cwd:dir,stdio:'inherit'})
     const variant = candidate ? 'release' : 'debug'
     const built = join(dir,'app/build/outputs/apk',variant,'app-'+variant+'.apk')
     inspect(slot,built,candidate)
+    if (browserHttp) {
+      const entry = 'assets/capacitor.config.json'
+      const jar = process.env.JAVA_HOME ? join(process.env.JAVA_HOME,'bin/jar.exe') : 'jar.exe'
+      execFileSync(jar,['xf',built,entry],{cwd:dir})
+      requireThat(digest(join(dir,entry)) === digest(join(dir,'app/src/main',entry)), 'Packaged HTTP config differs')
+      console.log('PASS Lab A packaged with WebView HTTP, native patching off')
+    }
     cpSync(built,apk)
     if (candidate || isV2(slot)) writeFileSync(apk+".sha256",digest(apk))
     console.log('Verified',identity(slot).id,digest(apk))
@@ -310,12 +331,14 @@ function main() {
     return walletCheck()
   }
   const output = join(root,'android/build/recovery-lab')
-  const candidate = mode === '--candidate' || mode === '--update-candidate'
+  const browserHttp = mode === '--browser-http' || mode === '--update-browser-http'
+  if (browserHttp) requireThat(slot === 'A', 'Browser HTTP test requires Lab A')
+  const candidate = browserHttp || mode === '--candidate' || mode === '--update-candidate'
   if (candidate) requireThat(['A','G','H'].includes(slot),'Candidate requires Lab A, G or H')
-  const apk = s => join(output,(candidate?'candidate-':'lab-')+s+'.apk')
-  if (mode === '--candidate') {
+  const apk = s => join(output,(browserHttp?'browser-http-':candidate?'candidate-':'lab-')+s+'.apk')
+  if (mode === '--candidate' || mode === '--browser-http') {
     mkdirSync(output,{recursive:true})
-    build(slot,apk(slot),true)
+    build(slot,apk(slot),true,browserHttp)
     console.log('Non-debug test build verified. No apps installed.')
     return
   }
@@ -332,7 +355,7 @@ function main() {
     console.log('Both lab APKs verified. No apps installed.')
     return
   }
-  const update = mode === '--update' || mode === '--update-candidate'
+  const update = mode === '--update-browser-http' || mode === '--update' || mode === '--update-candidate'
   requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through J)')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
