@@ -23,6 +23,7 @@ export function useLiveFee(opts: {
   to: string;
   symbol: string;
   testnet?: boolean;
+  disabled?: boolean;
   chain?: 'ethereum' | 'solana';
 }) {
   const live = useLiveFrame();
@@ -34,7 +35,7 @@ export function useLiveFee(opts: {
   const requote = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
-    if (!live?.app) {
+    if (!live?.app || opts.disabled) {
       setBusy(false);
       return;
     }
@@ -54,7 +55,7 @@ export function useLiveFee(opts: {
     return () => {
       cancel = true;
     };
-  }, [live?.app, live?.address, live?.rpcUrl, live?.btcAddress, live?.solAddress, opts.amount, opts.to, opts.symbol, opts.testnet, opts.chain, tick, unitGuess]);
+  }, [opts.disabled, live?.app, live?.address, live?.rpcUrl, live?.btcAddress, live?.solAddress, opts.amount, opts.to, opts.symbol, opts.testnet, opts.chain, tick, unitGuess]);
 
   const sendQty = Number(String(opts.amount).replace(/,/g, '')) || 0;
   const feeLabel = busy ? 'Checking…' : qtyLabel(fee, unit);

@@ -1,3 +1,4 @@
+import { largestSpend } from './vaultAmount';
 import { labV2 } from '@/chainWallet/labV2';
 import type { TxPhase, TxPhaseFn } from '@/chainWallet/clocks';
 import { vaultLabels, vaultProgress } from '@/chainWallet/vaultProgress';
@@ -167,6 +168,7 @@ type LiveFrame = {
   openTx: (hash: string, opts?: { detail?: 'short' | 'full' }) => Promise<void>;
   words: string[] | null;
   shielded: string;
+  maxShielded?: string;
   portfolio?: { pair?: { publicAmount: string; shieldedAmount: string }; status: string };
   shieldedPk: string | null;
   retryShieldedKey?: () => Promise<void>;
@@ -1175,6 +1177,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     },
     words,
     shielded: wallet.shieldedBalance,
+    maxShielded: largestSpend(wallet.notes),
     portfolio: wallet.portfolio,
     shieldedPk: wallet.receivingKey,
     retryShieldedKey: labV2 && !wallet.locked ? wallet.refreshKeys : undefined,

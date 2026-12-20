@@ -1,3 +1,4 @@
+import { exceedsNote, press, vaultAmount } from './vaultAmount';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
@@ -279,16 +280,6 @@ export function VaultScreens({ id, go, back, behind, password }: { id: string; g
   );
 }
 
-function press(prev: string, key: string) {
-  if (key === '⌫') return prev.slice(0, -1);
-  if (key === '.' && prev.includes('.')) return prev;
-  const next = prev + key;
-  const [, dec] = next.split('.');
-  if (dec && dec.length > 4) return prev;
-  if (next.replace('.', '').length > 8) return prev;
-  return next.replace(/^0+(?=\d)/, '');
-}
-
 function num(value: string) {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
@@ -311,14 +302,16 @@ function Amount({ id, token, to, amount, leave, onKey, go }: { id: string; token
   const movingIn = id === 'vault-amount' || id === 'vault-over';
   const sending = id === 'priv-amount' || id === 'unshield-amount';
   const value = num(amount);
+  const spending = !!live?.app && token === 'ARX' && !movingIn;
+  const limit = live?.maxShielded ?? '0';
   const available = live?.app
-    ? (token !== 'ARX' ? 0 : movingIn || id === 'vault-over' ? Number(live.publicArx.replace(/,/g, '')) || 0 : Number(live.shielded) || 0)
+    ? (token !== 'ARX' ? 0 : movingIn || id === 'vault-over' ? Number(live.publicArx.replace(/,/g, '')) || 0 : Number(limit) || 0)
     : movingIn ? (token === 'ARX' ? 2400 : token === 'USDT' ? 120 : 30) : token === 'ARX' ? 1000 : token === 'USDT' ? 40 : 30;
-  const over = value > available;
+  const over = spending ? exceedsNote(amount, limit) : value > available;
   const ready = value > 0 && !over;
   const fiat = value * price(token);
   const after = movingIn ? HOME_FUNDED - fiat : HOME_VAULTED + fiat;
-  const max = Math.max(0, available - (token === 'ARX' ? FEE : 0));
+  const max = spending ? limit : String(Math.floor(Math.max(0, available - (token === 'ARX' ? FEE : 0)) * 10000) / 10000);
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   const title = movingIn ? 'Shield in' : id === 'move-home' ? 'Move to Home' : id === 'priv-amount' ? 'Private pay' : 'Unshield';
   const alive = useRef(true);
@@ -361,16 +354,16 @@ function Amount({ id, token, to, amount, leave, onKey, go }: { id: string; token
       </div>
       <div style={{ textAlign: 'center', marginTop: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 8 }}>
-          <span style={{ fontSize: live?.app ? 44 : 56, fontWeight: 700, lineHeight: 1, color: over ? '#f25252' : '#fff' }}>{amount ? qty(value, amount.includes('.') ? 2 : 0) : '0'}</span>
+          <span style={{ fontSize: live?.app ? Math.min(44, 400 / Math.max(1, amount.length)) : 56, fontWeight: 700, lineHeight: 1, color: over ? '#f25252' : '#fff' }}>{amount || '0'}</span>
           <span style={{ fontSize: 18, fontWeight: 600, color: '#accafe', marginBottom: 6 }}>{liveTicker(token, !!live?.app)}</span>
         </div>
         <p style={{ margin: '8px 0 0', color: '#8b9097', fontSize: 15 }}>{live?.app && token === 'ARX' ? '$0.00' : `≈ ${money(fiat)}`}</p>
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 14 }}>
-        <span style={live?.app ? { ...frostAvail, color: over ? '#f25252' : '#0c1018' } : { ...pill, color: over ? '#f25252' : '#8b9097' }}>Available {qty(available)} {liveTicker(token, !!live?.app)}</span>
+        <span style={live?.app ? { ...frostAvail, color: over ? '#f25252' : '#0c1018' } : { ...pill, color: over ? '#f25252' : '#8b9097' }}>{spending ? 'Per payment' : 'Available'} {spending ? limit : available} {liveTicker(token, !!live?.app)}</span>
         <Max onClick={() => fill(onKey, amount, max)} />
       </div>
-      {over && <p style={{ margin: '10px 0 0', textAlign: 'center', color: '#f25252', fontSize: 13 }}>Not enough on {movingIn ? 'Home' : 'Vault'}</p>}
+      {over && <p style={{ margin: '10px 0 0', textAlign: 'center', color: '#f25252', fontSize: 13 }}>{spending ? 'This exceeds the largest available note.' : 'Not enough on Home'}</p>}
       </div>
       {flightHere?.detail ? <p style={{ margin: '8px 18px 0', textAlign: 'center', color: flightHere.phase === 'error' ? '#f25252' : '#accafe', fontSize: 12 }}>{flightHere.detail}</p> : null}
       {!sending && !over && !live?.app && (
@@ -421,8 +414,7 @@ function Amount({ id, token, to, amount, leave, onKey, go }: { id: string; token
   );
 }
 
-function fill(onKey: (key: string) => void, current: string, max: number) {
-  const text = String(Math.floor(max * 10000) / 10000);
+function fill(onKey: (key: string) => void, current: string, text: string) {
   current.split('').forEach(() => onKey('⌫'));
   text.split('').forEach((ch) => onKey(ch));
 }
@@ -447,6 +439,7 @@ function Review({ id, token, amount, to, mask, setMask, go, leave }: { id: strin
   const dest = shielding ? 'Your Vault' : shortAddr(to || (live?.address ?? ''));
   const quoted = useLiveFee({
     amount,
+    disabled: !shielding,
     to: shielding ? (live?.address || '') : to,
     symbol: token,
     testnet: true,
@@ -460,9 +453,9 @@ function Review({ id, token, amount, to, mask, setMask, go, leave }: { id: strin
   const toText = shielding
     ? (live?.address ? `Vault ${briefAddr(live.address)}` : 'Vault')
     : (to ? (paying ? briefAddr(to) : briefAddr(to)) : dest || 'Add an address');
-  const amountText = `${qty(value)} ${ticker}`;
-  const feeTextLive = quoted.feeLabel;
-  const totalText = live?.app ? quoted.totalLabel : (token === 'ARX' ? `${qty(value + FEE, 4)} ARX` : `${qty(value)} ${token}`);
+  const amountText = `${vaultAmount(amount)} ${ticker}`;
+  const feeTextLive = shielding ? quoted.feeLabel : 'Relayed';
+  const totalText = live?.app ? (shielding ? quoted.totalLabel : amountText) : (token === 'ARX' ? `${qty(value + FEE, 4)} ARX` : `${qty(value)} ${token}`);
   const rows: [string, string, string?][] = shielding
     ? [['From', live?.accountLabel ? `Home · ${live.accountLabel}` : 'Home · Account 01'], ['To', 'Vault'], ['Public balance', 'This amount leaves it'], ['Network fee', feeText(false)], ['Total', token === 'ARX' ? `${qty(value + FEE, 4)} ARX` : `${qty(value)} ${token}`]]
     : [['From', 'Your Vault'], ['To', dest || 'Add an address'], ['Network', 'Arxon Testnet'], ['Network fee', feeText(false)], ['Total', token === 'ARX' ? `${qty(value + FEE, 4)} ARX` : `${qty(value)} ${token}`]];
@@ -1082,7 +1075,7 @@ function Pending({ id, go, amount }: { id: string; go: Go; amount: string }) {
   }, [live?.app, live?.flight, id, go]);
   const title = id === 'vault-pending' ? 'Shielding' : id === 'priv-pending' ? 'Private pay' : 'Unshielding';
   const to = id === 'vault-pending' ? 'Vault' : vaultDest(id === 'priv-pending', live?.app ? live.address : undefined);
-  const shown = `${qty(num(amount || '0'))} ${liveTicker('ARX', !!live?.app)}`;
+  const shown = `${vaultAmount(amount)} ${liveTicker('ARX', !!live?.app)}`;
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <PhoneStatus />
@@ -1128,7 +1121,7 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
     : liveSent
     ? (id === 'vault-done' ? 'Shield confirmed' : id === 'priv-done' ? 'Payment confirmed' : backHome ? 'Transfer confirmed' : 'Unshield confirmed')
     : id === 'vault-done' ? 'Shielded' : id === 'move-home-done' ? 'Moved to Home' : id === 'priv-done' ? 'Private pay sent' : id === 'unshield-done' ? 'Unshielded' : 'Move failed';
-  const shown = `${qty(num(amount || '0'))} ${liveTicker('ARX', !!live?.app)}`;
+  const shown = `${vaultAmount(amount)} ${liveTicker('ARX', !!live?.app)}`;
   const vaultNow = live?.app ? `${Number(live.shielded || 0).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${liveTicker('ARX', true)}` : undefined;
   const dest = to?.trim() ? briefAddr(to) : vaultDest(id === 'priv-done', live?.app ? live.address : undefined);
   const liveStatus: [string, string, string?] = ['Status', status];
@@ -1142,10 +1135,10 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
         ? [['Home balance now', live?.app ? live.publicArx : '$1,188.60'], ['Vault balance', vaultNow ?? '$210.00'], liveStatus]
         : id === 'priv-done'
           ? live?.app
-            ? [['To', dest || 'Shielded note'], ['Network fee', feeText(true)], liveStatus]
+            ? [['To', dest || 'Shielded note'], ['Network fee', 'Relayed'], liveStatus]
             : [['To', 'Shielded note'], ['Network fee', feeText(false)], ['Status', 'Successful'], ['Vault balance now', vaultNow ?? '$315.00']]
           : live?.app
-            ? [['To', dest], ['Network fee', feeText(true)], liveStatus]
+            ? [['To', dest], ['Network fee', 'Relayed'], liveStatus]
             : [['To', vaultDest(false, live?.app ? live.address : undefined)], ['Network fee', feeText(!!live?.app)], ['Status', 'Successful'], ['Vault balance now', vaultNow ?? '$210.00']];
   function viewReceipt() {
     if (hash) void live?.openTx(hash, { detail: 'short' });
