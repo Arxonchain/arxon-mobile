@@ -20,7 +20,11 @@ export function recordBrowseVisit(title: string, url: string) {
     { title: label, url, at: Date.now() },
     ...readBrowseHistory().filter((row) => row.url !== url),
   ].slice(0, MAX);
-  localStorage.setItem(KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // Browsing still works when history storage is unavailable.
+  }
 }
 
 export function hostOf(url: string) {

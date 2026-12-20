@@ -10,7 +10,7 @@ import { useAppHidesFigmaChrome } from './appChrome';
 import { openExternal } from './openExternal';
 import { hostOf, readBrowseHistory, recordBrowseVisit, toBrowseUrl } from './browseHistory';
 import { usePullRefresh } from './pullRefresh';
-import { subscribeInAppBrowse } from './inAppBrowse';
+import { safeBrowseUrl, subscribeInAppBrowse } from './inAppBrowse';
 import { BackChip, FROST_PLACEHOLDER_CSS, frostField, frostIcon, frostInput, itemCard, LiveHead } from './LiveScroll';
 
 const art = (name: string) => `/wallet-figma/explore/${name}`;
@@ -50,8 +50,10 @@ export function isExploreScreen(id: string) {
 }
 
 async function openSite(title: string, url: string) {
-  recordBrowseVisit(title, url);
-  await openExternal(url);
+  const href = safeBrowseUrl(url);
+  if (!href) return;
+  await openExternal(href);
+  recordBrowseVisit(title, href);
 }
 
 export function ExploreScreens({ id, go, back }: { id: string; go: Go; back?: () => void }) {
@@ -83,6 +85,17 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
     if (!open) setVisits(readBrowseHistory());
   }), []);
 
+  const visitSite = (title: string, url: string) => {
+    if (!safeBrowseUrl(url)) {
+      setNotice('Explore blocks wallet and local links. Use Mining to sign in.');
+      return;
+    }
+    setNotice(null);
+    void openSite(title, url)
+      .then(() => setVisits(readBrowseHistory()))
+      .catch(() => setNotice('Could not open this site. Try again.'));
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const url = toBrowseUrl(query);
@@ -90,9 +103,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
       setNotice('Enter a site or search.');
       return;
     }
-    setNotice(null);
-    void openSite(query.trim(), url);
-    setVisits(readBrowseHistory());
+    visitSite(query.trim(), url);
   };
 
   const connected = live?.app ? live.wcSessions.length : 0;
@@ -116,7 +127,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
             {visits.length > 0 ? (
               <ItemStack live={app}>
                 {visits.slice(0, 8).map((visit, index) => (
-                  <button key={visit.url + visit.at} type="button" onClick={() => void openSite(visit.title, visit.url)} style={app ? itemCard : { ...row, borderTop: index ? '1px solid #29333d' : 'none' }}>
+                  <button key={visit.url + visit.at} type="button" onClick={() => visitSite(visit.title, visit.url)} style={app ? itemCard : { ...row, borderTop: index ? '1px solid #29333d' : 'none' }}>
                     <SiteLogo name={visit.title} url={visit.url} letter={(hostOf(visit.url)[0] || 'A').toUpperCase()} />
                     <span style={copy}>
                       <span style={title}>{visit.title}</span>
@@ -134,7 +145,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
             <p style={kicker}>EXPLORERS</p>
             <ItemStack live={app}>
               {EXPLORERS.map((rowItem, index) => (
-                <button key={rowItem.url} type="button" onClick={() => void openSite(rowItem.name, rowItem.url)} style={app ? itemCard : { ...row, borderTop: index ? '1px solid #29333d' : 'none' }}>
+                <button key={rowItem.url} type="button" onClick={() => visitSite(rowItem.name, rowItem.url)} style={app ? itemCard : { ...row, borderTop: index ? '1px solid #29333d' : 'none' }}>
                   <SiteLogo name={rowItem.name} url={rowItem.url} letter={rowItem.name.slice(0, 1)} />
                   <span style={copy}>
                     <span style={title}>{rowItem.name}</span>
@@ -155,7 +166,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
           >
             <ItemStack live={app}>
               {(section === 'dapps' ? DAPPS : DAPPS.slice(0, 6)).map((dapp, index) => (
-                <button key={dapp.url} type="button" onClick={() => void openSite(dapp.name, dapp.url)} style={app ? itemCard : { ...row, borderTop: index ? '1px solid #29333d' : 'none' }}>
+                <button key={dapp.url} type="button" onClick={() => visitSite(dapp.name, dapp.url)} style={app ? itemCard : { ...row, borderTop: index ? '1px solid #29333d' : 'none' }}>
                   <SiteLogo name={dapp.name} url={dapp.url} letter={dapp.letter} color={dapp.color} />
                   <span style={copy}>
                     <span style={title}>{dapp.name}</span>
@@ -233,14 +244,14 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
             <input
               className={app ? 'frost-input' : undefined}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); setNotice(null); }}
               placeholder="Search or enter a site"
               aria-label="Search or enter a site"
               style={fieldStyle}
             />
             <button type="submit" style={app ? { ...goBtn, background: '#213e73', color: '#fff' } : goBtn}>Open</button>
           </form>
-          {notice ? <p style={{ margin: '8px 0 0', fontSize: 12, color: '#fabf33' }}>{notice}</p> : null}
+          {notice ? <p role="status" style={{ margin: '8px 0 0', fontSize: 12, color: '#fabf33' }}>{notice}</p> : null}
           <div className="arxon-token-scroll" role="tablist" aria-label="Explore sections" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '12px 0 14px', paddingBottom: 2, width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
             {TABS.map((tab) => {
               const on = section === tab.id;
@@ -282,14 +293,14 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
           <FigmaImg src={art('apps.svg')} width={18} height={18} />
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setNotice(null); }}
             placeholder="Search or enter a site"
             aria-label="Search or enter a site"
             style={searchInput}
           />
           <button type="submit" style={goBtn}>Open</button>
         </form>
-        {notice ? <p style={{ margin: '8px 0 0', fontSize: 12, color: '#fabf33' }}>{notice}</p> : null}
+        {notice ? <p role="status" style={{ margin: '8px 0 0', fontSize: 12, color: '#fabf33' }}>{notice}</p> : null}
         <div className="arxon-token-scroll" role="tablist" aria-label="Explore sections" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '12px 0 8px', paddingBottom: 2, width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
           {TABS.map((tab) => {
             const on = section === tab.id;

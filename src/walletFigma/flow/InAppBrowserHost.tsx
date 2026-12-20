@@ -32,7 +32,10 @@ export function InAppBrowserHost() {
     if (!next) return;
     const withScheme = /^https?:\/\//i.test(next) ? next : `https://${next}`;
     const href = safeBrowseUrl(withScheme);
-    if (!href) return;
+    if (!href) {
+      window.alert('Explore cannot open this address. Use Mining for Arxon sign-in.');
+      return;
+    }
     setUrl(href);
     setTyped(href);
     setLoading(true);

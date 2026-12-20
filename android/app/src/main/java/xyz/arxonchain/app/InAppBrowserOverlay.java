@@ -316,6 +316,7 @@ final class InAppBrowserOverlay {
       }
     }
     if (!allowedBrowseUrl(next)) {
+      urlField.setError("Explore cannot open this address. Use Mining for Arxon sign-in.");
       return;
     }
     web.loadUrl(next);
