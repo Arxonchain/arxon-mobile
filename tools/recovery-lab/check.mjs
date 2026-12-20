@@ -8,7 +8,9 @@ import { createLabDir, stage, verify, stageCandidate, verifyCandidate } from './
 
 const base = fileURLToPath(new URL('../../android/app/',import.meta.url))
 for (const bad of ['main','../A','a','K',undefined]) assert.throws(()=>stage('',bad),/Choose a lab/)
-for (const slot of ['A','B','C','D','E','F','G','H','I','J']) {
+for (const test of ['A','B','C','D','E','F','G','H','I','J','onboarding']) {
+  const onboarding = test === 'onboarding'
+  const slot = onboarding ? 'A' : test
   const dir = createLabDir(tmpdir())
   const id = 'xyz.arxonchain.app.recovery'+slot.toLowerCase()
   const path = p => join(dir,'app',p)
@@ -30,10 +32,10 @@ for (const slot of ['A','B','C','D','E','F','G','H','I','J']) {
     write(assets+'public/assets/main.js','ArxonV2Proof')
     write('lib/libarxon_prover.so','v2')
     write('lib/sha256','bad')
-    if (['G','H','I','J'].includes(slot)) assert.throws(()=>stage(dir,slot,path('lib')),/checksum/)
+    if (onboarding || ['G','H','I','J'].includes(slot)) assert.throws(()=>stage(dir,slot,path('lib'),onboarding),/checksum/)
     write('lib/sha256',createHash('sha256').update('v2').digest('hex'))
-    stage(dir,slot,path('lib'))
-    const v2=['G','H','I','J'].includes(slot)
+    stage(dir,slot,path('lib'),onboarding)
+    const v2=onboarding || ['G','H','I','J'].includes(slot)
     assert.equal(read(plugin).includes('ArxonV2Proof'),v2)
     assert.equal(read(plugin).includes('method > 4'),v2)
     assert.equal(read(assets+'public/index.html').includes('data-arxon-v2-lab'),v2)
@@ -62,9 +64,10 @@ for (const slot of ['A','B','C','D','E','F','G','H','I','J']) {
     assert.throws(()=>verify(slot,badge,tree,''),/Missing/)
     const webkit = 'releaseImplementation "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}"'
     assert.ok(!read('build.gradle').includes(webkit))
-    if (slot === 'G' || slot === 'H') {
+    if (onboarding || slot === 'G' || slot === 'H') {
       assert.ok(read(plugin).includes('import androidx.webkit.WebViewCompat;'))
       stageCandidate(dir,slot)
+      assert.equal(read(assets+"public/index.html").includes("data-arxon-wallet-v2"),onboarding)
       assert.equal(read('build.gradle').split(webkit).length,2)
       assert.ok(read('build.gradle').includes('dependencies {\n    '+webkit))
       assert.ok(read('build.gradle').includes('debuggable false'))
@@ -78,7 +81,7 @@ for (const slot of ['A','B','C','D','E','F','G','H','I','J']) {
       assert.throws(()=>verifyCandidate(badge,tree),/Cleartext/)
       assert.throws(()=>verifyCandidate(badge+' application-debuggable',safe),/debuggable/)
       assert.throws(()=>verifyCandidate(badge,safe+'\nA: android:debuggable=(type 0x12)0xffffffff'),/debuggable/)
-    } else assert.throws(()=>stageCandidate(dir,slot),/Candidate requires/)
+    } else assert.throws(()=>stageCandidate(dir,slot),/Candidate requires|Missing staged V2 lab/)
   } finally {rmSync(dir,{recursive:true,force:true})}
 }
-console.log('Passed all ten lab staging and APK validation fixture tests')
+console.log('Passed all lab and onboarding staging and APK validation fixture tests')

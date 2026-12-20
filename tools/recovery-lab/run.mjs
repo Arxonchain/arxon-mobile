@@ -42,7 +42,7 @@ function stageV2Bridge(app,libDir) {
 }
 
 // Called only with a disposable sibling copy so Gradle keeps its ../node_modules paths.
-export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
+export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2'), onboarding = false) {
   const {id,label} = identity(slot)
   const app = join(dir,'app')
   const base = join(app,'src','main')
@@ -50,7 +50,8 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
   const edit = (file, transform) => writeFileSync(file,transform(read(file)))
   requireThat(!existsSync(join(app,'google-services.json')), 'Unexpected Firebase configuration')
   const native = join(app,'src/debug/jniLibs/arm64-v8a/libarxon_prover.so')
-  if (isV2(slot)) {
+  requireThat(!onboarding || slot === 'A','Onboarding requires Lab A')
+  if (isV2(slot) || onboarding) {
     const web = stageV2Bridge(app,libDir)
     edit(join(web,'index.html'), src=>once(src,'<html','<html data-arxon-v2-lab="'+slot+'"'))
   }
@@ -94,13 +95,15 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2')) {
 
 // Only modify the disposable lab tree. Keep the existing lab signing identity for in-place updates.
 export function stageCandidate(dir, slot) {
-  requireThat(['G','H'].includes(slot), 'Candidate requires existing Lab G or H')
+  requireThat(['A','G','H'].includes(slot), 'Candidate requires existing Lab A, G or H')
   const app = join(dir,'app')
   const gradle = join(app,'build.gradle')
   requireThat(read(gradle).includes('applicationId "'+identity(slot).id+'"'), 'Stage the isolated lab first')
+  const entry = join(app,'src/main/assets/public/index.html')
+  requireThat(read(entry).includes('data-arxon-v2-lab="'+slot+'"'),'Missing staged V2 lab')
   stageReleaseBridge(app,true)
-  const html = join(app,'src/main/assets/public/index.html')
-  writeFileSync(html,once(read(html),'data-arxon-v2-lab="'+slot+'"','data-arxon-v2-lab="'+slot+'" data-arxon-candidate'))
+  const flags = slot === 'A' ? 'data-arxon-wallet-v2 data-arxon-candidate' : 'data-arxon-candidate'
+  writeFileSync(entry,once(read(entry),'<html ', '<html '+flags+' '))
 }
 
 function stageReleaseBridge(app,lab) {
@@ -189,9 +192,23 @@ function withAndroidCopy(work) {
   }
 }
 
+function rebuildWeb(dir,web) {
+  // Rebuild web code only inside the copy. Keep Capacitor generated Cordova support files.
+  const bundle = join(dir,'wallet-web')
+  execFileSync(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'build','--mode','production','--outDir',bundle],
+    {cwd:root,stdio:'inherit',env:{...process.env,CAPACITOR_BUNDLE_LOCAL:'true',CAPACITOR_LIVE_USB:'false',
+      VITE_ARXON_PHRASE_CHECK:'0',SENTRY_AUTH_TOKEN:'',SENTRY_ORG:'',SENTRY_PROJECT:''}})
+  for (const file of readdirSync(web)) {
+    if (!['cordova.js','cordova_plugins.js','plugins'].includes(file)) rmSync(join(web,file),{recursive:true,force:true})
+  }
+  cpSync(bundle,web,{recursive:true})
+}
+
 function build(slot, apk, candidate=false) {
   withAndroidCopy(dir=>{
-    stage(dir,slot)
+    const onboarding = candidate && slot === 'A'
+    if (onboarding) rebuildWeb(dir,join(dir,'app/src/main/assets/public'))
+    stage(dir,slot,undefined,onboarding)
     if (candidate) stageCandidate(dir,slot)
     const task = candidate ? ':app:assembleRelease' : 'assembleDebug'
     execFileSync('cmd.exe',['/d','/c','gradlew.bat '+task+' --console=plain'],{cwd:dir,stdio:'inherit'})
@@ -199,7 +216,7 @@ function build(slot, apk, candidate=false) {
     const built = join(dir,'app/build/outputs/apk',variant,'app-'+variant+'.apk')
     inspect(slot,built,candidate)
     cpSync(built,apk)
-    if (isV2(slot)) writeFileSync(apk+".sha256",digest(apk))
+    if (candidate || isV2(slot)) writeFileSync(apk+".sha256",digest(apk))
     console.log('Verified',identity(slot).id,digest(apk))
   })
 }
@@ -256,15 +273,7 @@ function walletCheck() {
     const libDir = join(root,'android/build/arxon-v2')
     requireThat(existsSync(join(assets,'capacitor.config.json')) && existsSync(join(libDir,'sha256')),
       'Missing local Capacitor sync or staged V2 prover')
-    // Rebuild web code only inside the copy. Keep Capacitor generated Cordova support files.
-    const bundle = join(dir,'wallet-web')
-    execFileSync(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'build','--mode','production','--outDir',bundle],
-      {cwd:root,stdio:'inherit',env:{...process.env,CAPACITOR_BUNDLE_LOCAL:'true',CAPACITOR_LIVE_USB:'false',
-        VITE_ARXON_PHRASE_CHECK:'0',SENTRY_AUTH_TOKEN:'',SENTRY_ORG:'',SENTRY_PROJECT:''}})
-    for (const file of readdirSync(web)) {
-      if (!['cordova.js','cordova_plugins.js','plugins'].includes(file)) rmSync(join(web,file),{recursive:true,force:true})
-    }
-    cpSync(bundle,web,{recursive:true})
+    rebuildWeb(dir,web)
     stageWallet(dir,libDir)
     execFileSync('cmd.exe',['/d','/c','gradlew.bat :app:assembleRelease --console=plain'],{cwd:dir,stdio:'inherit'})
     const apk = join(app,'build/outputs/apk/release/app-release-unsigned.apk')
@@ -302,7 +311,7 @@ function main() {
   }
   const output = join(root,'android/build/recovery-lab')
   const candidate = mode === '--candidate' || mode === '--update-candidate'
-  if (candidate) requireThat(['G','H'].includes(slot),'Candidate requires Lab G or H')
+  if (candidate) requireThat(['A','G','H'].includes(slot),'Candidate requires Lab A, G or H')
   const apk = s => join(output,(candidate?'candidate-':'lab-')+s+'.apk')
   if (mode === '--candidate') {
     mkdirSync(output,{recursive:true})
@@ -327,15 +336,16 @@ function main() {
   requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through J)')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
-  if (isV2(slot)) requireThat(digest(apk(slot))===read(apk(slot)+".sha256"),"Lab APK checksum mismatch")
+  if (candidate || isV2(slot)) requireThat(digest(apk(slot))===read(apk(slot)+".sha256"),"Lab APK checksum mismatch")
   inspect(slot,apk(slot),candidate)
-  const installed = query(adb,['shell','pm','list','packages','-u','--user','0',id])
+  const target = candidate && slot === 'A' ? ['-d'] : []
+  const installed = query(adb,[...target,'shell','pm','list','packages','-u','--user','0',id])
   if (update) {
-    const current = query(adb,['shell','pm','list','packages','--user','0',id])
+    const current = query(adb,[...target,'shell','pm','list','packages','--user','0',id])
     requireThat(current.split(/\r?\n/).includes('package:'+id),'Expected an existing lab in owner profile')
   } else requireThat(!installed.includes('package:'+id),'Lab already exists or retained data. Stop and keep it intact.')
-  execFileSync(adb,['install','--user','0',update ? '-r' : '-R',apk(slot)],{stdio:'inherit'})
-  requireThat(query(adb,['shell','pm','path','--user','0',id]).includes('package:'),'Install could not be verified')
+  execFileSync(adb,[...target,'install','--user','0',update ? '-r' : '-R',apk(slot)],{stdio:'inherit'})
+  requireThat(query(adb,[...target,'shell','pm','path','--user','0',id]).includes('package:'),'Install could not be verified')
   console.log('Installed',id)
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
