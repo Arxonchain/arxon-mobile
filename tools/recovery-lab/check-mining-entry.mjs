@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
-import { miningEntry, accountRoute, miningReturnPath } from '../../src/walletFigma/flow/miningEntry.ts';
+import { walletEntryScreen, miningEntry, accountRoute, miningReturnPath } from '../../src/walletFigma/flow/miningEntry.ts';
 
+for (const screen of ['gateway','slide15','slide16']) {
+  const entry = walletEntryScreen(screen,true);
+  assert.equal(entry,'slide16');
+  assert.equal(miningEntry(entry,false,true),true);
+  assert.equal(walletEntryScreen(screen,false),screen);
+}
+for (const screen of ['splash','unlock','unlock-wrong','home','caution1','import','phrase-confirm','create'])
+  assert.equal(walletEntryScreen(screen,true),screen);
 for (const id of ['gateway','slide15','slide16']) {
   assert.equal(miningEntry(id,false,true),true);
   assert.equal(miningEntry(id,true,true),false);

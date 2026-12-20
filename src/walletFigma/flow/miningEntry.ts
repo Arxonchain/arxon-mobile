@@ -13,3 +13,8 @@ export function accountRoute(path: string) {
 export function miningReturnPath(path: string, search: string) {
   return accountRoute(path) ? '/mine' : path + search;
 }
+
+// Keep the real navigation ID so liveNav initializes the correct setup path.
+export function walletEntryScreen(screen: string, bundled: boolean) {
+  return bundled && (screen === 'gateway' || screen === 'slide15') ? 'slide16' : screen;
+}

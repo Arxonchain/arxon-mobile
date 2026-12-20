@@ -12,11 +12,11 @@ const asset = (name: string) => `/wallet-figma/welcome/${name}`;
 type Go = (id: string, remember?: boolean) => void;
 
 /** Welcome frames from section 01, in the order the prototype plays them. */
-export function WelcomeScreens({ id, go }: { id: string; go: Go }) {
+export function WelcomeScreens({ id, go, direct = false }: { id: string; go: Go; direct?: boolean }) {
   if (id === 'splash') return <Splash onNext={() => go('gateway', false)} />;
   if (id === 'gateway') return <Gateway onNext={() => go('slide15')} />;
   if (id === 'slide15') return <Slide15 onNext={() => go('slide16')} />;
-  return <Slide16 onCreate={() => go('caution1')} onRestore={() => go('import')} />;
+  return <Slide16 direct={direct} onCreate={() => go('caution1')} onRestore={() => go('import')} />;
 }
 
 function Phone({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
@@ -192,7 +192,7 @@ function Slide15({ onNext }: { onNext: () => void }) {
   );
 }
 
-function Slide16({ onCreate, onRestore }: { onCreate: () => void; onRestore: () => void }) {
+function Slide16({ direct, onCreate, onRestore }: { direct: boolean; onCreate: () => void; onRestore: () => void }) {
   return (
     <Phone>
       <img src={asset('ring-outer.png')} alt="" width={326} height={326} style={{ position: 'absolute', left: 32, top: 95, width: 326, height: 326, maxWidth: 'none', pointerEvents: 'none' }} />
@@ -227,8 +227,16 @@ function Slide16({ onCreate, onRestore }: { onCreate: () => void; onRestore: () 
       </div>
       <Copy
         top={506}
-        dots="dots-3.svg"
-        title={
+        dots={direct ? '' : 'dots-3.svg'}
+        title={direct ? (
+          <>
+            <Accent>Arxon Wallet</Accent>
+            <br />
+            No mining account
+            <br />
+            required
+          </>
+        ) : (
           <>
             Own Your <Accent>Digital Future</Accent>
             <br />
@@ -236,7 +244,7 @@ function Slide16({ onCreate, onRestore }: { onCreate: () => void; onRestore: () 
             <br />
             for you.
           </>
-        }
+        )}
         action="Create a new wallet"
         onAction={onCreate}
         secondary="Restore existing wallet"
@@ -393,7 +401,7 @@ function Copy({
   return (
     <div style={{ position: 'absolute', left: 19, ...(live?.app ? { bottom: 32, top: 'auto' as const } : { top }), width: 353, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 55, zIndex: 2 }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 17 }}>
-        <img src={asset(dots)} alt="" width={164.61} height={3.26856} style={{ width: 164.61, height: 3.26856, maxWidth: 'none' }} />
+        {dots && <img src={asset(dots)} alt="" width={164.61} height={3.26856} style={{ width: 164.61, height: 3.26856, maxWidth: 'none' }} />}
         <h1 style={headline}>{title}</h1>
       </div>
       <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>

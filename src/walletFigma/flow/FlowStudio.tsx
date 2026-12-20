@@ -1,4 +1,4 @@
-import { miningEntry } from './miningEntry';
+import { miningEntry, walletEntryScreen } from './miningEntry';
 import { watchVaultScreen } from '@/chainWallet/vaultPolling';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App } from '@capacitor/app';
@@ -175,7 +175,9 @@ function initialLiveScreen(app: boolean): string {
 export default function FlowStudio({ app = false }: { app?: boolean }) {
   const live = useLiveFrame();
   const { setShowToggle } = useModeChrome();
-  const [id, setId] = useState(() => initialLiveScreen(app));
+  const [requestedId, setId] = useState(() => initialLiveScreen(app));
+  const bundled = app && typeof document !== 'undefined' && document.documentElement.hasAttribute('data-arxon-wallet-v2');
+  const id = walletEntryScreen(requestedId, bundled);
   const [appScale, setAppScale] = useState(() => {
     if (typeof window === 'undefined') return 1;
     return Math.max(window.innerWidth / 390, window.innerHeight / 844);
@@ -303,9 +305,9 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
 
   useEffect(() => {
     if (!app) return;
-    const earlyMining = miningEntry(id, !!live?.locked, document.documentElement.hasAttribute('data-arxon-wallet-v2'));
+    const earlyMining = miningEntry(id, !!live?.locked, bundled);
     setShowToggle(earlyMining || (!isOnboardingScreen(id) && !live?.locked && showsModeToggle(id)));
-  }, [app, id, live?.locked, setShowToggle]);
+  }, [app, id, live?.locked, bundled, setShowToggle]);
 
   useEffect(() => {
     if (!app) return;
@@ -733,7 +735,7 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
           ) : unlockDesigned ? (
             <UnlockScreens id={id} go={go} back={back} password={password} />
           ) : shown.id === 'splash' || shown.id === 'gateway' || shown.id === 'slide15' || shown.id === 'slide16' ? (
-            <WelcomeScreens id={shown.id} go={go} />
+            <WelcomeScreens direct={bundled} id={shown.id} go={go} />
           ) : shown.id === 'create' || shown.id === 'backup' || shown.id === 'backup-manual' || shown.id === 'drive-connect' || shown.id === 'drive-confirm' || shown.id === 'drive-done' ? (
             <CreateWalletScreens id={shown.id} go={go} back={back} password={password} setPassword={setPassword} confirm={confirm} setConfirm={setConfirm} agree={agree} setAgree={setAgree} backup={backup} setBackup={setBackup} />
           ) : shown.id === 'caution1' || shown.id === 'caution2' || shown.id === 'caution3' || shown.id === 'phrase-hidden' || shown.id === 'phrase-shown' || shown.id === 'phrase-confirm' || shown.id === 'phrase-done' ? (
