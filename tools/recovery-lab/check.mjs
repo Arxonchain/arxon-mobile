@@ -60,8 +60,13 @@ for (const slot of ['A','B','C','D','E','F','G','H','I','J']) {
     assert.throws(()=>verify(slot,badge,tree+'\nE: intent-filter\nA: android:name="android.intent.action.VIEW"',files),/link/)
     assert.throws(()=>verify(slot,badge,tree.replace(id,'xyz.arxonchain.app'),files),/provider/)
     assert.throws(()=>verify(slot,badge,tree,''),/Missing/)
+    const webkit = 'releaseImplementation "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}"'
+    assert.ok(!read('build.gradle').includes(webkit))
     if (slot === 'G' || slot === 'H') {
+      assert.ok(read(plugin).includes('import androidx.webkit.WebViewCompat;'))
       stageCandidate(dir,slot)
+      assert.equal(read('build.gradle').split(webkit).length,2)
+      assert.ok(read('build.gradle').includes('dependencies {\n    '+webkit))
       assert.ok(read('build.gradle').includes('debuggable false'))
       assert.ok(read('build.gradle').includes('signingConfig signingConfigs.debug'))
       assert.ok(read(plugin.replace('debug','release')).includes('ArxonV2Proof'))

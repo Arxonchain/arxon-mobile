@@ -106,7 +106,11 @@ export function stageCandidate(dir, slot) {
   requireThat(from>=0 && end>from && java.slice(from,end).includes('ArxonProverPlugin') &&
     java.includes('WebView.setWebContentsDebuggingEnabled(false);'), 'Unexpected native registration')
   writeFileSync(main,java.slice(0,from)+'registerPlugin(ArxonProverPlugin.class);\n    '+java.slice(end))
-  writeFileSync(gradle,once(read(gradle),'release {',`release {
+  // The root build supplies WebKit only to debugImplementation. The staged
+  // release plugin imports it directly and needs the same pinned artifact.
+  const withWebKit = once(read(gradle),'dependencies {',
+    'dependencies {\n    releaseImplementation "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}"')
+  writeFileSync(gradle,once(withWebKit,'release {',`release {
             debuggable false
             signingConfig signingConfigs.debug`))
   const html = join(app,'src/main/assets/public/index.html')
