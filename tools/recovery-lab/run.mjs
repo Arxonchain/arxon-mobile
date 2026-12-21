@@ -101,6 +101,7 @@ export function stageCandidate(dir, slot) {
   requireThat(read(gradle).includes('applicationId "'+identity(slot).id+'"'), 'Stage the isolated lab first')
   const entry = join(app,'src/main/assets/public/index.html')
   requireThat(read(entry).includes('data-arxon-v2-lab="'+slot+'"'),'Missing staged V2 lab')
+  if (slot === 'A') stageBrowserHttp(dir)
   stageReleaseBridge(app,true)
   const flags = slot === 'A' ? 'data-arxon-wallet-v2 data-arxon-candidate' : 'data-arxon-candidate'
   writeFileSync(entry,once(read(entry),'<html ', '<html '+flags+' '))
@@ -204,13 +205,17 @@ function rebuildWeb(dir,web) {
   cpSync(bundle,web,{recursive:true})
 }
 
-// Diagnostic variant only. Keep the original candidate available for rollback.
+// Preserve ordinary WebView fetch/XHR for bundled mining verification.
+function useBrowserHttp(config) {
+  config.plugins.CapacitorHttp = {...config.plugins.CapacitorHttp, enabled:false}
+}
+
 export function stageBrowserHttp(dir) {
   const path = join(dir,'app/src/main/assets/capacitor.config.json')
   const config = JSON.parse(read(path))
   requireThat(config.appId === identity('A').id && config.plugins?.CapacitorUpdater?.autoUpdate === false &&
-    config.plugins?.CapacitorHttp?.enabled === true, 'Expected isolated Lab A with native HTTP patching')
-  config.plugins.CapacitorHttp.enabled = false
+    config.server?.hostname === 'localhost' && !config.server.url && config.server.androidScheme === 'https', 'Expected isolated Lab A')
+  useBrowserHttp(config)
   writeFileSync(path,JSON.stringify(config))
 }
 
@@ -220,16 +225,13 @@ function build(slot, apk, candidate=false, browserHttp=false) {
     if (onboarding) rebuildWeb(dir,join(dir,'app/src/main/assets/public'))
     stage(dir,slot,undefined,onboarding)
     if (candidate) stageCandidate(dir,slot)
-    if (browserHttp) {
-      requireThat(onboarding, 'Browser HTTP test requires Lab A')
-      stageBrowserHttp(dir)
-    }
+    if (browserHttp) requireThat(onboarding, 'Browser HTTP test requires Lab A')
     const task = candidate ? ':app:assembleRelease' : 'assembleDebug'
     execFileSync('cmd.exe',['/d','/c','gradlew.bat '+task+' --console=plain'],{cwd:dir,stdio:'inherit'})
     const variant = candidate ? 'release' : 'debug'
     const built = join(dir,'app/build/outputs/apk',variant,'app-'+variant+'.apk')
     inspect(slot,built,candidate)
-    if (browserHttp) {
+    if (onboarding) {
       const entry = 'assets/capacitor.config.json'
       const jar = process.env.JAVA_HOME ? join(process.env.JAVA_HOME,'bin/jar.exe') : 'jar.exe'
       execFileSync(jar,['xf',built,entry],{cwd:dir})
@@ -264,6 +266,7 @@ export function stageWallet(dir,libDir) {
   config.android = {...config.android,webContentsDebuggingEnabled:false,loggingBehavior:'none'}
   config.loggingBehavior = 'none'
   config.plugins = {...config.plugins,CapacitorUpdater:{autoUpdate:false}}
+  useBrowserHttp(config)
   writeFileSync(configPath,JSON.stringify(config))
   const manifest = join(main,'AndroidManifest.xml')
   writeFileSync(manifest,once(read(manifest),'android:allowBackup="true"','android:allowBackup="false"'))

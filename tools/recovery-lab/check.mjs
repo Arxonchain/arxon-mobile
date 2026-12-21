@@ -69,10 +69,12 @@ for (const test of ['A','B','C','D','E','F','G','H','I','J','onboarding']) {
       stageCandidate(dir,slot)
       assert.equal(config.plugins.CapacitorHttp.enabled,true)
       if (onboarding) {
-        stageBrowserHttp(dir)
         config.plugins.CapacitorHttp.enabled = false
         assert.deepEqual(JSON.parse(read(assets+'capacitor.config.json')),config)
-      } else assert.throws(()=>stageBrowserHttp(dir),/isolated Lab A/)
+      } else {
+        assert.deepEqual(JSON.parse(read(assets+'capacitor.config.json')),config)
+        assert.throws(()=>stageBrowserHttp(dir),/isolated Lab A/)
+      }
       assert.equal(read(assets+"public/index.html").includes("data-arxon-wallet-v2"),onboarding)
       assert.equal(read('build.gradle').split(webkit).length,2)
       assert.ok(read('build.gradle').includes('dependencies {\n    '+webkit))

@@ -21,7 +21,7 @@ try {
   for(const path of ['build.gradle','src/debug/'+plugin,'src/main/AndroidManifest.xml',
     'src/main/java/xyz/arxonchain/app/MainActivity.java']) cpSync(join(base,path),join(app,path))
   const local={hostname:'localhost',androidScheme:'https',cleartext:false}
-  const configure=server=>write(config,JSON.stringify({appId:'xyz.arxonchain.app',server,plugins:{LocalNotifications:{enabled:true}}}))
+  const configure=server=>write(config,JSON.stringify({appId:'xyz.arxonchain.app',server,plugins:{CapacitorHttp:{enabled:true,other:'preserved'},LocalNotifications:{enabled:true}}}))
   for(const bad of [{...local,url:'https://example.org'},{...local,cleartext:true},{...local,hostname:'example.org'}]){
     configure(bad)
     assert.throws(()=>stageWallet(dir,lib),/local HTTPS/)
@@ -38,6 +38,7 @@ try {
   const cfg=JSON.parse(read(config))
   assert.equal(cfg.plugins.CapacitorUpdater.autoUpdate,false)
   assert.equal(cfg.plugins.LocalNotifications.enabled,true)
+  assert.deepEqual(cfg.plugins.CapacitorHttp,{enabled:false,other:'preserved'})
   assert.equal(cfg.android.webContentsDebuggingEnabled,false)
   assert.equal(cfg.server.url,undefined)
   assert.match(read('build.gradle'),/signingConfig = null/)
