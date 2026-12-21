@@ -53,49 +53,66 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
     });
   }, [live?.app]);
 
+  const active = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState('');
   const autoBio = useRef(false);
-  useEffect(() => {
-    if (!live?.app || wrong || autoBio.current || !sessionStore.biometrics()) return;
-    autoBio.current = true;
-    void live.unlockBiometric().then((ok) => {
-      if (ok) go('home', false);
-    });
-  }, [live, go, wrong]);
+  const leaving = useRef(false);
 
-  function unlock() {
-    if (live?.app) {
-      void live.unlock(value).then((ok) => go(ok ? 'home' : 'unlock-wrong', false));
+  // The async unlock can resolve before React commits the new wallet state.
+  useEffect(() => {
+    if (!live?.app || busy || !live.ready || live.locked || !live.sessionPassword || leaving.current) return;
+    if (!live.address || live.startId !== 'home') {
+      setIssue('Account unavailable. Keep app data intact. (U3)');
       return;
     }
-    const typed = value;
-    if (typed === expected) go('home-funded');
+    leaving.current = true;
+    go('home', false);
+  }, [live, go, busy]);
+
+  async function attempt(bio: boolean) {
+    if (!live?.app || active.current || leaving.current || !live.ready) return;
+    active.current = true;
+    setBusy(true);
+    setIssue('');
+    try {
+      const enrolled = bio && sessionStore.biometrics();
+      if (!enrolled && !value) {
+        setIssue('Enter your password first.');
+        return;
+      }
+      const ok = enrolled ? await live.unlockBiometric() : await live.unlock(value);
+      if (!ok) {
+        setIssue(enrolled ? 'Use your password to unlock.' : 'Could not verify or open wallet. (U1)');
+        return;
+      }
+      if (bio && !enrolled) {
+        try { await enableBiometrics(value); } catch { /* optional */ }
+      }
+      setValue('');
+    } catch {
+      setIssue('Wallet restore failed. Keep app data intact. (U2)');
+    } finally {
+      active.current = false;
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!live?.app || !live.ready || !live.locked || wrong || autoBio.current || !sessionStore.biometrics()) return;
+    autoBio.current = true;
+    void attempt(true);
+  }, [live, wrong]);
+
+  function unlock() {
+    if (live?.app) void attempt(false);
+    else if (value === expected) go('home-funded');
     else go('unlock-wrong', false);
   }
 
   function bioUnlock() {
-    if (!live?.app) {
-      go('home-funded');
-      return;
-    }
-    void (async () => {
-      if (!sessionStore.biometrics()) {
-        if (!value) return;
-        const ok = await live.unlock(value);
-        if (!ok) {
-          go('unlock-wrong', false);
-          return;
-        }
-        try {
-          await enableBiometrics(value);
-        } catch {
-          /* wallet is already unlocked */
-        }
-        go('home', false);
-        return;
-      }
-      const ok = await live.unlockBiometric();
-      go(ok ? 'home' : 'unlock-wrong', false);
-    })();
+    if (live?.app) void attempt(true);
+    else go('home-funded');
   }
 
   return (
@@ -103,7 +120,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
       <Mark />
       <h1 style={{ ...center, top: 262, width: 340, left: 25, fontSize: 30, fontWeight: 700, color: '#fff' }}>Welcome back</h1>
       <p style={{ ...center, top: 308, width: 320, left: 35, fontSize: 15, color: '#8b9097' }}>Enter your password to unlock Arxon.</p>
-      {wrong && <p style={{ position: 'absolute', left: 25, top: 366, margin: 0, color: '#f55c5c', fontWeight: 500, fontSize: 13 }}>Incorrect password. Try again.</p>}
+      {(wrong || issue) && <p style={{ position: 'absolute', left: 25, top: 341, margin: 0, color: '#f55c5c', fontWeight: 500, fontSize: 13 }}>{issue || 'Incorrect password. Try again.'}</p>}
       <label style={{ position: 'absolute', left: 18, top: wrong ? 398 : 372, width: 354, height: 56, boxSizing: 'border-box', background: '#1c2025', border: wrong ? '1px solid #f55c5c' : '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 8 }}>
         <input
           type={show ? 'text' : 'password'}
@@ -116,26 +133,26 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
           <img src="/wallet-figma/create/eye.svg" alt="" width={20} height={20} />
         </button>
       </label>
-      <button type="button" onClick={() => go('import')} style={{ position: 'absolute', left: 18, top: wrong ? 466 : 444, width: 354, minHeight: 40, border: 'none', background: 'transparent', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 14, cursor: 'pointer', textAlign: 'center' }}>
+      <button type="button" disabled={busy} onClick={() => go('import')} style={{ position: 'absolute', left: 18, top: wrong ? 466 : 444, width: 354, minHeight: 40, border: 'none', background: 'transparent', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 14, cursor: 'pointer', textAlign: 'center' }}>
         Forgot password?
       </button>
       {(finger || face) ? (
         <div style={{ position: 'absolute', left: 18, top: wrong ? 508 : 486, width: 354, display: 'flex', gap: 10 }}>
           {finger ? (
-            <button type="button" onClick={bioUnlock} style={{ ...bioChip, flex: 1 }}>
+            <button type="button" disabled={busy} onClick={bioUnlock} style={{ ...bioChip, flex: 1 }}>
               <img src={art('fingerprint.png')} alt="" width={20} height={20} style={{ display: 'block', objectFit: 'contain' }} />
               {bioVerb('fingerprint')}
             </button>
           ) : null}
           {face ? (
-            <button type="button" onClick={bioUnlock} style={{ ...bioChip, flex: 1 }}>
+            <button type="button" disabled={busy} onClick={bioUnlock} style={{ ...bioChip, flex: 1 }}>
               <FaceScanMark />
               Use Face ID
             </button>
           ) : null}
         </div>
       ) : null}
-      <button type="button" onClick={unlock} style={{ ...unlockBtn, background: '#90b9ff', color: '#0c1018', top: (finger || face) ? (wrong ? 572 : 550) : 649 }}>Unlock</button>
+      <button type="button" disabled={busy || !!(live?.app && !live.ready)} onClick={unlock} style={{ ...unlockBtn, background: '#90b9ff', color: '#0c1018', top: (finger || face) ? (wrong ? 572 : 550) : 649 }}>{busy ? 'Unlocking…' : 'Unlock'}</button>
     </Screen>
   );
 }

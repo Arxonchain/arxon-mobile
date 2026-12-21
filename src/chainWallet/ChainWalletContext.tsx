@@ -725,7 +725,12 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     // Start public proving-key setup during restoration, only after password validation.
     if (nativeBridge()) void warmProver();
     try {
-      await migratePlainSecrets(password, secret);
+      // Do not rewrite an existing encrypted envelope on every unlock.
+      // A migration is needed only when legacy records remain.
+      if (!sessionStore.getBox() || await storage.getMnemonic() ||
+          await storage.getShieldedSk() || await storage.getNotes()) {
+        await migratePlainSecrets(password, secret);
+      }
       const restored = await loadNotes();
       setNotes(restored);
     } catch (error) {
