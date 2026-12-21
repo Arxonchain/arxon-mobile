@@ -154,6 +154,11 @@ function initialLiveScreen(app: boolean): string {
   if (splashAlreadyPlayed()) {
     try {
       const saved = sessionStorage.getItem(LIVE_SCREEN_KEY);
+      // A reload drops the in-memory draft. Never resume a phrase or password screen.
+      if (document.documentElement.hasAttribute('data-arxon-wallet-v2')) {
+        if (!sessionStore.hasPassword()) return 'gateway';
+        if (saved && isOnboardingScreen(saved)) return 'unlock';
+      }
       if (saved && saved !== 'splash' && SCREEN_MAP[saved]) return saved;
     } catch {
       /* ignore */

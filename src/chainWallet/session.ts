@@ -141,6 +141,43 @@ export async function sealWalletEnvelope(password: string, mnemonic: string) {
   sessionStore.setBox(await sealSecret(password, await walletBackupPlain(mnemonic)));
 }
 
+// During first setup React holds the secret until the user chooses a password.
+// A pre-existing wallet (including unreadable records) must never be overwritten.
+export function assertNewWalletStorage(secret: string) {
+  const old = localStorage.getItem('arxon.mnemonic');
+  if (!secret || currentPassword() || sessionStore.hasPassword() ||
+      localStorage.getItem('arxon.mnemonicBox') !== null ||
+      localStorage.getItem('arxon.shieldedSkBox') !== null ||
+      localStorage.getItem('arxon.notesBox') !== null ||
+      (old !== null && old !== secret) ||
+      (old === null && (localStorage.getItem('arxon.shieldedSk') !== null ||
+        (localStorage.getItem('arxon.notes') || '[]') !== '[]'))) {
+    throw Error('Existing wallet data detected. Keep this installation and unlock the original wallet.');
+  }
+}
+
+export async function finishNewWallet(password: string, secret: string) {
+  if (password.length < 8 || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    throw Error('Invalid setup password.');
+  }
+  assertNewWalletStorage(secret);
+  const envelope = await walletBackupPlain(secret);
+  const record = await hashPassword(password);
+  const box = await sealSecret(password, envelope);
+  if (await openSecret(password, box) !== envelope) throw Error('Wallet verification failed.');
+  // Recheck after asynchronous encryption, then write synchronously.
+  assertNewWalletStorage(secret);
+  sessionStore.setBox(box);
+  try {
+    sessionStore.setPass(record);
+  } catch (error) {
+    sessionStore.clearBox();
+    throw error;
+  }
+  rememberPassword(password);
+  await storage.clearMnemonic();
+}
+
 export async function setUnlockPassword(password: string) {
   sessionStore.setPass(await hashPassword(password));
   rememberPassword(password);

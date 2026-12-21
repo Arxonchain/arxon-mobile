@@ -1,0 +1,112 @@
+// Node 24. Real wallet storage, password, encryption and unlock functions.
+// Synthetic secrets only. The storage spy never connects to a device.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+const base = new URL('../../src/chainWallet/',import.meta.url)
+const mock = code => 'data:text/javascript,' + encodeURIComponent(code)
+const mocks = {
+  './debugWalletIngest':mock('export function debugWalletLog(){};export function storageLeakFlags(){return {}}'),
+  './notes':mock('export const loadNotes=async()=>[];export const saveNotes=async()=>{}'),
+}
+registerHooks({
+  resolve(specifier,ctx,next) {
+    if (ctx.parentURL === new URL('session.ts',base).href) {
+      if (Object.hasOwn(mocks,specifier)) return {shortCircuit:true,url:mocks[specifier]}
+      if (['./storage','./cryptoBox','./walletEnvelope'].includes(specifier))
+        return {shortCircuit:true,url:new URL(specifier+'.ts',base).href}
+    }
+    return next(specifier,ctx)
+  }
+})
+const data = new Map()
+let rejectWrite = ''
+globalThis.localStorage = {
+  getItem:key=>data.get(key) ?? null,
+  setItem(key,value) {
+    if (key === rejectWrite) throw Error('fixture quota')
+    data.set(key,String(value))
+  },
+  removeItem:key=>data.delete(key)
+}
+const {assertNewWalletStorage,finishNewWallet,unlockWithPassword,rememberPassword,currentPassword} =
+  await import('../../src/chainWallet/session.ts')
+const pass = 'Fixture-1234'
+const reset = () => { data.clear(); rememberPassword(null); rejectWrite='' }
+for (const count of [12,24,1]) {
+  reset()
+  const input = count===1 ? '0x'+'1'.repeat(64) : Array.from({length:count},(_,i)=>'fixture'+i).join(' ')
+  assertNewWalletStorage(input)
+  assert.equal(data.size,0)
+  await assert.rejects(finishNewWallet('short',input))
+  for (const key of ['arxon.mnemonicBox','arxon.passHash']) {
+    rejectWrite=key
+    await assert.rejects(finishNewWallet(pass,input),/quota/)
+    assert.equal(data.size,0)
+    assert.equal(currentPassword(),null)
+  }
+  rejectWrite=''
+  await finishNewWallet(pass,input)
+  assert.deepEqual([...data.keys()].sort(),['arxon.mnemonicBox','arxon.passHash'])
+  for (const value of data.values()) assert.ok(!value.includes(input) && !value.includes(pass))
+  rememberPassword(null)
+  assert.equal(await unlockWithPassword('wrong'),null)
+  assert.equal(currentPassword(),null)
+  assert.ok(await unlockWithPassword(pass)===input)
+  rememberPassword(null)
+  const previous=JSON.stringify([...data])
+  await assert.rejects(finishNewWallet(pass,'replacement'))
+  assert.ok(previous===JSON.stringify([...data]))
+}
+for (const key of ['arxon.mnemonic','arxon.mnemonicBox','arxon.shieldedSkBox','arxon.notesBox','arxon.passHash']) {
+  reset()
+  data.set(key,'previous')
+  await assert.rejects(finishNewWallet(pass,'replacement'))
+  assert.equal(data.get(key),'previous')
+}
+reset()
+const saves=await Promise.allSettled([finishNewWallet(pass,'one'),finishNewWallet(pass,'two')])
+assert.equal(saves.filter(s=>s.status==='fulfilled').length,1)
+rememberPassword(null)
+assert.ok(await unlockWithPassword(pass)===(saves[0].status==='fulfilled'?'one':'two'))
+console.log('PASS isolated first-save, encrypted reopen, wrong password, interrupted writes, concurrent saves and existing record protection')
+
+import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
+import { resolvePhraseWords } from '../../src/walletFigma/flow/phraseWords.ts'
+import { parseWalletSecret } from '../../src/chainWallet/walletEnvelope.ts'
+// Exercise the actual callbacks without mounting the phone UI or contacting an RPC.
+// Only account derivation, native services and React state are simulated here.
+const session = await import('../../src/chainWallet/session.ts')
+const read = path => readFileSync(new URL('../../src/'+path,import.meta.url),'utf8')
+const source = read('chainWallet/ChainWalletContext.tsx')
+const handlers = source.slice(source.indexOf('  const createWallet = useCallback'),source.indexOf('  const setAccountIndex = useCallback'))
+const nav = read('walletFigma/flow/liveNav.ts').replace(/^import .*$/gm,'').replace(/^export \{.*$/gm,'').replaceAll('export ','')
+const phrase = Array.from({length:12},(_,i)=>'synthetic'+i).join(' ')
+const longPhrase = phrase+' '+phrase
+globalThis.sessionStorage = {getItem:()=>null,setItem(){},removeItem(){}}
+for (const mode of ['create','restore','key']) {
+  reset()
+  let mnemonic=null, refresh=0
+  const scope = {...session,resolvePhraseWords,parseWalletSecret,labV2:true,
+    newMnemonic:()=>phrase,useCallback:fn=>fn,setMnemonic:s=>{mnemonic=s},setLocked(){},
+    assertWalletSecret(){},resolveAccount(){},loadNotes:async()=>[],deriveShieldedSkHex:()=>null,
+    debugWalletLog(){},storageLeakFlags:()=>({})}
+  const {createWallet,importWallet,importPrivateKey,beforeGo}=Function(...Object.keys(scope),
+    stripTypeScriptTypes(handlers+'\n'+nav)+'\nreturn {createWallet,importWallet,importPrivateKey,beforeGo}')(...Object.values(scope))
+  const go=(from,to)=>beforeGo({from,to,password:pass,wallet:{
+    mnemonic,createWallet,finishBundledSetup:async()=>{refresh++}
+  }})
+  const secret=mode==='key'?'0x'+'2'.repeat(64):mode==='restore'?longPhrase:phrase
+  await go('slide16',mode==='create'?'caution1':'import')
+  if(mode==='restore') await importWallet(secret)
+  if(mode==='key') await importPrivateKey(secret)
+  assert.ok(mnemonic===secret)
+  assert.equal(data.has('arxon.mnemonic'),false)
+  assert.equal(data.has('arxon.passHash'),false)
+  if(mode!=='key') assert.ok(!(await go('phrase-confirm','create')).block)
+  assert.ok(!(await go('create',mode==='create'?'backup':'ready-skip')).block)
+  assert.equal(refresh,1)
+  rememberPassword(null)
+  assert.ok(await unlockWithPassword(pass)===secret)
+}
+console.log('PASS bundled create, phrase restore and key import callbacks with simulated account derivation')

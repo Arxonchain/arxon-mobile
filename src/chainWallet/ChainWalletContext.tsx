@@ -55,6 +55,7 @@ import {
   dropPlainSecretsIfEncrypted,
   migratePlainSecrets,
   persistShieldedSk,
+  assertNewWalletStorage,
   persistWalletSecret,
   readShieldedSk,
   rememberPassword,
@@ -652,7 +653,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
 
   const createWallet = useCallback(async () => {
     const phrase = newMnemonic();
-    await persistWalletSecret(phrase);
+    if (labV2) assertNewWalletStorage(phrase);
+    else await persistWalletSecret(phrase);
     setMnemonic(phrase);
     setLocked(false);
     return phrase;
@@ -662,6 +664,11 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     const opened = parseWalletSecret(phrase);
     assertWalletSecret(opened.mnemonic, 'phrase');
     resolveAccount(opened.mnemonic, 0);
+    const pending = labV2 && !currentPassword();
+    if (pending) {
+      assertNewWalletStorage(opened.mnemonic);
+      if (opened.sk || opened.notes?.length) throw Error('Use the recovery phrase for initial setup.');
+    }
     const existing = await loadNotes();
     if (existing.length && opened.notes?.length &&
         opened.notes.some(n => !existing.some(e => e.pk.toLowerCase() === n.pk.toLowerCase()))) {
@@ -677,13 +684,13 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const keys = await proveKeys(candidate);
       if (opened.notes.some(n => n.pk.toLowerCase() !== keys.pk_hex.toLowerCase())) throw Error('Backup key mismatch.');
     }
-    sessionStore.markImported();
     if (opened.sk && !currentSk) await persistShieldedSk(opened.sk);
     if (opened.notes?.length) {
       await saveNotes(opened.notes);
       setNotes(await loadNotes());
     }
-    await persistWalletSecret(opened.mnemonic);
+    if (!pending) await persistWalletSecret(opened.mnemonic);
+    sessionStore.markImported();
     setMnemonic(opened.mnemonic);
     setLocked(false);
     // #region agent log
@@ -700,8 +707,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const importPrivateKey = useCallback(async (key: string) => {
     assertWalletSecret(key, 'key');
     resolveAccount(key, 0);
+    if (labV2 && !currentPassword()) assertNewWalletStorage(key.trim());
+    else await persistWalletSecret(key.trim());
     sessionStore.markImported();
-    await persistWalletSecret(key.trim());
     setMnemonic(key.trim());
     setLocked(false);
   }, []);

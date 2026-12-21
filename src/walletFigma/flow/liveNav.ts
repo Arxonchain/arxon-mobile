@@ -1,6 +1,6 @@
 import type { PrivacyFlags } from '@/chainWallet/privacy';
 import { isValidMnemonic, looksLikePrivateKey } from '@/chainWallet/keys';
-import { addHdAccount, currentPassword, sessionStore, setUnlockPassword } from '@/chainWallet/session';
+import { addHdAccount, currentPassword, finishNewWallet, sessionStore, setUnlockPassword } from '@/chainWallet/session';
 import { writeDefaultPrivacy } from '@/walletFigma/privacyPrefs';
 import { downloadDriveBackup, driveConfigured, uploadDriveBackup } from '@/chainWallet/googleDrive';
 import { setVaultLockRequired } from './VaultScreens';
@@ -15,6 +15,7 @@ type WalletApi = {
   rpcUrl: string;
   network: 'ethereum' | 'arxon';
   createWallet: () => Promise<string>;
+  finishBundledSetup?: () => Promise<void>;
   sendShielded: (amount: string, flags: PrivacyFlags) => Promise<string>;
   sendUnshield: (to: `0x${string}`, amount: string, flags: PrivacyFlags) => Promise<string>;
   sendPrivate: (pk: string, amount: string, flags: PrivacyFlags) => Promise<string>;
@@ -52,6 +53,9 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
   }
 
   if (from === 'slide16' && (to === 'create' || to === 'caution1')) {
+    if (wallet.finishBundledSetup && wallet.mnemonic && sessionStore.setupPath() === 'import') {
+      return { block: true, note: 'Restore is unfinished. Reopen the app before starting a new wallet.' };
+    }
     sessionStore.setSetupPath('create');
     if (!wallet.mnemonic) await wallet.createWallet();
     return to === 'create' ? { replace: 'caution1' } : {};
@@ -101,7 +105,21 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
       return { block: true, note: 'Create a password with 8+ characters, a number, and a symbol.' };
     }
     if (!wallet.mnemonic) return { block: true, note: 'Wallet unavailable. Reopen the app to resume setup.' };
-    await setUnlockPassword(password);
+    if (wallet.finishBundledSetup) {
+      if (sessionStore.hasPassword()) {
+        // Back from the optional backup screen must not re-key an existing wallet.
+        if (currentPassword() === password) return {};
+        return { block: true, note: 'Wallet already saved. Use the password you just created.' };
+      }
+      try {
+        await finishNewWallet(password, wallet.mnemonic);
+      } catch {
+        return { block: true, note: 'Wallet setup could not finish. Keep your backup and check device storage.' };
+      }
+      void wallet.finishBundledSetup().catch(() => { /* Key retry is available in Receive. */ });
+    } else {
+      await setUnlockPassword(password);
+    }
     if (to === 'ready-skip') sessionStore.setSetupPath(null);
     return {};
   }

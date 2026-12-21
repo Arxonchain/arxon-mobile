@@ -1276,6 +1276,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           rpcUrl: wallet.rpcUrl,
           network: wallet.network,
           createWallet: wallet.createWallet,
+          finishBundledSetup: labV2 ? wallet.refreshKeys : undefined,
           sendShielded: wallet.sendShielded,
           sendUnshield: wallet.sendUnshield,
           sendPrivate: wallet.sendPrivate,
