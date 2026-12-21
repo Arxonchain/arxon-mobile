@@ -413,7 +413,7 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
   const vault = inspect ? inspect.vault : id === 'tx-vault';
   const rows = inspect
     ? inspect.rows
-      .filter(([label]) => label !== 'Hash')
+      .filter(([label]) => !['Hash', 'Status', 'Amount'].includes(label))
       .map(([label, value]): [string, string] => [label, label === 'To' && inspect.fullTo ? briefAddr(inspect.fullTo) : label === 'From' && inspect.fullFrom ? briefAddr(inspect.fullFrom) : value])
     : loading
     ? [['Status', 'Loading…']]
@@ -426,7 +426,7 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
   const status = inspect?.status ?? (loading ? 'Pending' : 'Successful');
   const hash = inspect?.hash ?? (loading ? '' : '0x7f3a…c91e');
   const hashLabel = inspect ? inspect.hash : loading ? '—' : '0x7f3a…c91e';
-  const receiptCta = inspect?.privateReceipt ? 'View private receipt' : 'View receipt';
+  const receiptCta = vault ? 'View vault receipt' : inspect?.privateReceipt ? 'View private receipt' : 'View receipt';
 
   function explorer() {
     if (!live?.app) {
@@ -443,7 +443,7 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
         <LiveHead title="Transaction" onBack={leave} />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <div style={{ width: 72, height: 72, borderRadius: 36, background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <FigmaImg src={art('out.svg')} width={20} height={20} />
+            <Icon kind={vault ? 'vault' : inspect?.privateReceipt ? 'private' : title.startsWith('Received') ? 'received' : title.startsWith('Swap') ? 'swap' : 'sent'} />
           </div>
           <p style={{ margin: '16px 0 0', textAlign: 'center', fontSize: 20, fontWeight: 700, padding: '0 12px' }}>{title}</p>
           <p style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 28, fontWeight: 700, padding: '0 12px', wordBreak: 'break-word', lineHeight: 1.2 }}>{amount}</p>
@@ -458,16 +458,13 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
             </div>
           ))}
         </div>
-        <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderRadius: 14, color: '#fff', fontFamily: font.sans, textAlign: 'left', padding: '12px 15px', cursor: 'pointer', minHeight: 56, position: 'relative' }}>
+        <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #2a3447', borderRadius: 14, color: '#fff', fontFamily: font.sans, textAlign: 'left', padding: '12px 15px', cursor: 'pointer', minHeight: 56, position: 'relative' }}>
           <span style={{ display: 'block', fontSize: 12, color: '#8b9097' }}>Transaction hash</span>
           <span style={{ display: 'block', marginTop: 2, paddingRight: 28, fontSize: 13, fontWeight: 500, wordBreak: 'break-all', lineHeight: 1.35 }}>{hashLabel}</span>
           <span style={{ position: 'absolute', right: 15, top: 18 }}><FigmaImg src={art('copy.svg')} width={20} height={20} /></span>
         </button>
-        <button type="button" onClick={() => {
-          if (!vault && hash) void live?.openTx(hash, { detail: 'full' });
-          go(vault ? 'activity' : 'receipt');
-        }} style={{ ...livePrimary, marginTop: 16 }}>{vault ? 'Back to Activity' : receiptCta}</button>
-        {!vault ? <button type="button" onClick={explorer} style={{ ...liveGhost, marginTop: 10 }}>View on explorer</button> : null}
+        <button type="button" disabled={loading || !hash} onClick={() => go('receipt')} style={{ ...livePrimary, marginTop: 16 }}>{receiptCta}</button>
+        <button type="button" disabled={!hash} onClick={explorer} style={{ ...liveGhost, marginTop: 10 }}>View on explorer</button>
       </LiveScroll>
     );
   }
@@ -478,7 +475,7 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
         <FigmaImg src="/wallet-figma/find/back.svg" width={20} height={20} />
       </button>
       <p style={{ position: 'absolute', left: 70, top: 61.5, width: 250, margin: 0, textAlign: 'center', fontSize: 17, fontWeight: 600 }}>Transaction</p>
-      <div style={{ position: 'absolute', left: 145, top: 112, width: 100, height: 100, borderRadius: 50, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ position: 'absolute', left: 145, top: 112, width: 100, height: 100, borderRadius: 50, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <span style={{ width: 60, height: 60, borderRadius: 30, background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <FigmaImg src={art('out.svg')} width={20} height={20} />
         </span>
@@ -498,7 +495,7 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
           </div>
         ))}
       </div>
-      <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ position: 'absolute', left: 16, top: 636, width: 358, height: 56, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderRadius: 14, color: '#fff', fontFamily: font.sans, textAlign: 'left', padding: '9px 15px', cursor: 'pointer' }}>
+      <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ position: 'absolute', left: 16, top: 636, width: 358, height: 56, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #2a3447', borderRadius: 14, color: '#fff', fontFamily: font.sans, textAlign: 'left', padding: '9px 15px', cursor: 'pointer' }}>
         <span style={{ display: 'block', fontSize: 12, color: '#8b9097' }}>Transaction hash</span>
         <span style={{ display: 'block', marginTop: 2, fontSize: 14, fontWeight: 500 }}>{hashLabel}</span>
         <span style={{ position: 'absolute', right: 15, top: 17 }}><FigmaImg src={art('copy.svg')} width={20} height={20} /></span>
@@ -519,8 +516,8 @@ function Filter({ draft, setDraft, onClose, onReset, onApply }: {
   const live = useLiveFrame();
   const groups: [string, string, string[]][] = [['Type', 'type', TYPES], ['Token', 'token', TOKENS], ['Date', 'date', DATES]];
   const sheet: CSSProperties = live?.app
-    ? { position: 'absolute', left: 0, right: 0, bottom: 0, height: 620, maxHeight: '78%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '24px 24px 0 0', padding: '10px 16px 0', zIndex: 12, overflow: 'hidden' }
-    : { position: 'absolute', left: 0, top: 383, width: 390, bottom: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '24px 24px 0 0', padding: '10px 16px 0', zIndex: 12, overflow: 'hidden' };
+    ? { position: 'absolute', left: 0, right: 0, bottom: 0, height: 'auto', maxHeight: '78%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '24px 24px 0 0', padding: '10px 16px 0', zIndex: 12, overflow: 'hidden' }
+    : { position: 'absolute', left: 0, top: 383, width: 390, bottom: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '24px 24px 0 0', padding: '10px 16px 0', zIndex: 12, overflow: 'hidden' };
   return (
     <>
       <button type="button" aria-label="Close" onClick={onClose} style={{ position: 'absolute', inset: 0, border: 'none', background: 'rgba(0,0,0,0.6)', padding: 0, cursor: 'pointer', zIndex: 11 }} />
@@ -535,7 +532,7 @@ function Filter({ draft, setDraft, onClose, onReset, onApply }: {
               {options.map((option) => {
                 const on = draft[key as 'type'] === option;
                 return (
-                  <button key={option} type="button" onClick={() => setDraft({ ...draft, [key]: option })} style={{ minHeight: 40, padding: '0 14px', borderRadius: 16, border: on ? '1px solid #accafe' : '1px solid transparent', background: on ? '#2a3447' : '#1c2025', color: on ? '#accafe' : '#8b9097', fontFamily: font.sans, fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>{option}</button>
+                  <button key={option} type="button" onClick={() => setDraft({ ...draft, [key]: option })} style={{ minHeight: 40, padding: '0 14px', borderRadius: 16, border: on ? '1px solid #accafe' : '1px solid transparent', background: on ? '#accafe' : '#19191b', color: on ? '#050505' : '#d0d1d5', fontFamily: font.sans, fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>{option}</button>
                 );
               })}
             </div>
@@ -543,7 +540,7 @@ function Filter({ draft, setDraft, onClose, onReset, onApply }: {
         ))}
         </div>
         <div style={{ display: 'flex', gap: 12, flexShrink: 0, padding: '12px 0 calc(16px + env(safe-area-inset-bottom, 0px))' }}>
-          <button type="button" onClick={onReset} style={{ ...barBtn, position: 'relative', left: 0, top: 0, width: 173, background: '#11161f', color: '#fff', border: '1px solid #2a3447' }}>Reset</button>
+          <button type="button" onClick={onReset} style={{ ...barBtn, position: 'relative', left: 0, top: 0, width: 173, background: '#0b0b0c', color: '#fff', border: '1px solid #2a3447' }}>Reset</button>
           <button type="button" onClick={onApply} style={{ ...barBtn, position: 'relative', left: 0, top: 0, width: 173, background: '#accafe', color: '#0c1018', border: 'none' }}>Apply</button>
         </div>
       </div>

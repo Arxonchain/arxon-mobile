@@ -11,8 +11,8 @@ const src=section('liveFrame.tsx','function groupActivity','function toLiveInspe
   section('ActivityScreens.tsx','function filterLive','function filterRows')+
   section('TestnetHistory.tsx','export function isMainnetActivity','export function TestnetHistory')+
   section('receiptRows.ts','export function receiptStatus','function clipValue')
-const {groupActivity,filterLive,receiptStatus}=Function('shownAmount','briefAddr',
-  stripTypeScriptTypes(src)+'\nreturn {groupActivity,filterLive,receiptStatus}')(v=>v,v=>v)
+const {groupActivity,filterLive,receiptStatus,receiptDetails,matchesWallet}=Function('shownAmount','briefAddr',
+  stripTypeScriptTypes(src)+'\nreturn {groupActivity,filterLive,receiptStatus,receiptDetails,matchesWallet}')(v=>v,v=>v)
 const item=(age,kind,network='arxon',token='tARX',to='to')=>{
   const at=new Date()
   at.setDate(at.getDate()-age)
@@ -51,7 +51,7 @@ let selected,finish
 const slow=new Promise(resolve=>{finish=resolve})
 const bitcoin='btc-fixture'
 const activity=[{items:[{hash:bitcoin,kind:'received',network:'bitcoin',fromAddr:'sender',party:'owner'}]}]
-const deps={inspectionId:{current:0},setInspect:v=>selected=v,activity,wallet:{rpcUrl:'fixture'},alt:{},current:{label:'Mine'},briefAddr:v=>v,
+const deps={receiptDetails,inspectionId:{current:0},setInspect:v=>selected=v,activity,wallet:{rpcUrl:'fixture'},alt:{},current:{label:'Mine'},briefAddr:v=>v,
   ownLabel:(label,v)=>label+' '+v,inspectTx:()=>slow,toLiveInspect:()=>({rows:[]}),isRelayerText:()=>false}
 const open=Function(...Object.keys(deps),'return '+stripTypeScriptTypes('({'+method+'}).openTx'))(...Object.values(deps))
 const first=open('0x'+'a'.repeat(64))
@@ -62,3 +62,28 @@ finish({})
 await first
 assert.equal(selected.hash,bitcoin)
 console.log('PASS receipt selection race, incoming sender and unverified network status')
+
+const tx={amount:'0.1 tARX',status:'Successful',rows:[['From','owner'],['To','contract'],['Gas','payer · relayer'],['Amount','0xabcdef']],fullFrom:'owner',fullTo:'contract'}
+const vault=receiptDetails(tx,{model:'unshield',at:1700000000000})
+assert.equal(vault.rows.find(r=>r[0]==='Amount')[1],tx.amount)
+assert.ok(vault.rows.some(([k,v])=>k==='From' && v==='Shielded wallet'))
+assert.ok(vault.rows.some(([k,v])=>k==='To' && v==='Public wallet'))
+const priv=receiptDetails(tx,{model:'private'})
+assert.equal(priv.amount,'Amount hidden')
+assert.ok(!JSON.stringify(priv).match(/owner|contract|0xabcdef|0\.1 tARX/))
+const share=Function('receiptStatus',stripTypeScriptTypes(section('ReceiptScreens.tsx','function shareFields','export function ReceiptScreens'))+'\nreturn shareFields')(receiptStatus)
+assert.deepEqual(share({...priv,hash:'sensitive'}).rows,[['Network','Arxon Testnet'],['Status','Successful']])
+const dash=readFileSync(new URL('../../src/features/arxon-v2/pages/DashboardNeon.tsx',import.meta.url),'utf8')
+const format=Function(stripTypeScriptTypes(dash.slice(dash.indexOf('function formatLedgerChange'),dash.indexOf('const ACTIVITY_FALLBACK_LABEL')))+'\nreturn formatLedgerChange')()
+assert.equal(format(-1000),'-1,000')
+assert.equal(format(0.03),'+0.03')
+assert.equal(format(0),'0')
+console.log('PASS vault direction, receipt amount, private summary and signed ledger values')
+
+for (const place of ['home','vault']) {
+  assert.ok(matchesWallet({model:'shield'},place))
+  assert.ok(matchesWallet({model:'unshield'},place))
+}
+assert.ok(!matchesWallet({model:'private',place:'vault'},'home'))
+assert.ok(!matchesWallet({model:'public',place:'home'},'vault'))
+console.log('PASS wallet-specific lists and cross-wallet movements')

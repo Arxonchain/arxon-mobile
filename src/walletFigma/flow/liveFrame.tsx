@@ -78,6 +78,7 @@ export type LiveActivity = {
   age: number;
   items: {
     title: string;
+    at?: number;
     sub: string;
     amount: string;
     fiat: string;
@@ -1067,7 +1068,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       const request = ++inspectionId.current;
       setInspect(null);
       const publish = (value: LiveInspect) => {
-        if (request === inspectionId.current) setInspect(value);
+        if (request === inspectionId.current) setInspect(receiptDetails(value, saved));
       };
       const detail = opts?.detail ?? 'short';
       const saved = activity.flatMap((group) => group.items).find((item) => item.hash?.toLowerCase() === hash.toLowerCase());
@@ -1096,7 +1097,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         });
         if (fullFrom && !fullRows.some(([label]) => label === 'From')) fullRows.splice(Math.min(1, fullRows.length), 0, ['From', (saved?.kind === 'received' ? fullFrom : ownLabel(accountLabel, fullFrom))]);
         if (fullTo && !fullRows.some(([label]) => label === 'To')) fullRows.splice(Math.min(2, fullRows.length), 0, ['To', fullTo]);
-        return { ...base, fullTo: fullTo || base.fullTo, fullFrom: fullFrom || base.fullFrom, accountLabel: saved?.kind === 'received' ? undefined : accountLabel, rows, fullRows, detail, privateReceipt };
+        return { ...base, fullTo: fullTo || base.fullTo, fullFrom: fullFrom || base.fullFrom, accountLabel: saved?.kind === 'received' ? undefined : accountLabel, rows, fullRows, detail, privateReceipt: privateReceipt || base.privateReceipt };
       };
       if ((saved?.network && saved.network !== 'arxon') || !/^0x[0-9a-fA-F]{64}$/.test(hash)) {
         const fromAddr = fullFrom || (saved?.kind === 'received' ? '' : chainFrom);
@@ -1119,7 +1120,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         publish({
           hash,
           title: saved?.title || 'Sent',
-          amount: saved?.amount || `${hash.slice(0, 10)}…`,
+          amount: saved?.amount || 'Unavailable',
           fiat: netName,
           status: 'Unverified',
           vault: false,
@@ -1146,7 +1147,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         publish(stamp({
           hash,
           title: saved?.title || 'Transaction',
-          amount: saved?.amount || hash.slice(0, 10),
+          amount: saved?.amount || 'Unavailable',
           fiat: saved?.fiat || (e instanceof Error ? e.message : 'Could not load this transaction'),
           status: 'Unknown',
           vault: false,
@@ -1566,11 +1567,12 @@ function groupActivity(items: ActivityItem[]): LiveActivity[] {
     const where = place === 'home' ? 'Home' : 'Vault';
     const hash = item.hash || '';
     current.items.push({
+      at: item.at,
       title: item.kind === 'receive' ? `Received ${item.token || ''}`.trim() : item.kind === 'swap' ? `Swap ${item.token || ''}`.trim() : item.kind === 'transfer' ? `Sent ${item.token || ''}`.trim() : model === 'shield' ? 'Shield in' : model === 'unshield' ? 'Unshield' : model === 'private' ? 'Private pay' : model === 'public' ? 'Sent' : 'On-chain',
       sub: `${where}${who ? ` · ${who}` : ''} · ${when}`,
       amount: item.amount
         ? `${item.kind === 'receive' ? '+' : item.kind === 'transfer' ? '-' : ''}${shownAmount(`${item.amount} ${item.token ?? ''}`)}`
-        : hash.slice(0, 10) || 'Sent',
+        : 'Unavailable',
       fiat: item.network === 'ethereum' ? 'Ethereum' : item.network === 'bitcoin' ? 'Bitcoin' : item.network === 'solana' ? 'Solana' : 'Arxon Testnet',
       kind,
       tint: item.kind === 'receive' ? '#3ddc84' : undefined,
@@ -1588,11 +1590,39 @@ function groupActivity(items: ActivityItem[]): LiveActivity[] {
   return [...groups.values()];
 }
 
+function receiptDetails(value: LiveInspect, saved?: LiveActivity['items'][number]): LiveInspect {
+  const vault = value.vault || saved?.model === 'shield' || saved?.model === 'unshield';
+  const privateReceipt = !!value.privateReceipt || vault || saved?.model === 'private';
+  const hidden = privateReceipt && !vault;
+  const amount = hidden ? 'Amount hidden' : value.amount;
+  const title = saved?.model === 'unshield' ? 'Unshield' : saved?.model === 'shield' ? 'Shield' : value.title;
+  const normalize = (rows: [string,string][]) => {
+    const out: [string,string][] = [];
+    if (saved?.at) out.push(['Date', new Date(saved.at).toLocaleString()]);
+    if (vault && (saved?.model === 'shield' || saved?.model === 'unshield')) {
+      const into = saved.model === 'shield';
+      out.push(['From', into ? 'Public wallet' : 'Shielded wallet'], ['To', into ? 'Shielded wallet' : 'Public wallet']);
+    }
+    for (const [label, text] of rows) {
+      if (privateReceipt && (label === 'From' || label === 'To')) continue;
+      if (label === 'Amount') out.push([label, amount]);
+      else if (label === 'Gas' && /relayer/i.test(text)) out.push(['Gas payer', 'Relayer']);
+      else if (label === 'Privacy' && text !== 'Public') out.push(['Hidden fields', text]);
+      else out.push([label,text]);
+    }
+    return out;
+  };
+  return { ...value, title, amount, vault, privateReceipt, rows: normalize(value.rows),
+    fullRows: normalize(value.fullRows ?? value.rows),
+    fullFrom: privateReceipt ? undefined : value.fullFrom,
+    fullTo: privateReceipt ? undefined : value.fullTo };
+}
+
 function toLiveInspect(row: InspectedTx): LiveInspect {
   const vault = row.kind === 'shield' || row.kind === 'unshield';
   const title =
     row.kind === 'shield' ? 'Moved to Vault' : row.kind === 'unshield' ? 'Moved to Home' : row.kind === 'private' ? 'Sent privately' : 'Sent';
-  const amount = row.valueArx && Number(row.valueArx) > 0 ? `${row.valueArx} ARX` : row.kind === 'private' ? 'Amount hidden' : row.hash.slice(0, 10);
+  const amount = row.valueArx && Number(row.valueArx) > 0 ? `${row.valueArx} tARX` : row.kind === 'private' ? 'Amount hidden' : 'Unavailable';
   const hidden = row.rows.filter((item) => item.state === 'hidden').map((item) => item.label);
   const status = row.status === 'success' ? 'Successful' : row.status === 'reverted' ? 'Failed' : 'Pending';
   const pick = (label: string) => row.rows.find((item) => item.label === label)?.value;
@@ -1636,7 +1666,7 @@ function toLiveInspect(row: InspectedTx): LiveInspect {
     fullRows,
     fullTo: toFull,
     fullFrom: isRelayerPayer(row.from) ? undefined : row.from,
-    privateReceipt: row.kind === 'private' || vault,
+    privateReceipt: row.kind === 'private' || vault || hidden.length > 0,
   };
 }
 

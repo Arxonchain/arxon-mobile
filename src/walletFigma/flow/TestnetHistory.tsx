@@ -22,6 +22,10 @@ export function isMainnetActivity(row: { network?: string }) {
   return row.network === 'ethereum' || row.network === 'bitcoin' || row.network === 'solana';
 }
 
+function matchesWallet(row: Item, where: Place) {
+  return where === 'all' || row.place === where || row.model === 'shield' || row.model === 'unshield';
+}
+
 export function TestnetHistory({ go, limit, place: lockedPlace, tone }: { go: Go; limit?: number; place?: Place; tone?: 'sheet' }) {
   const live = useLiveFrame();
   const [place, setPlace] = useState<Place>(lockedPlace ?? 'all');
@@ -29,7 +33,7 @@ export function TestnetHistory({ go, limit, place: lockedPlace, tone }: { go: Go
   const testnet = (live?.app ? flatten(live.activity) : []).filter((row) => !isMainnetActivity(row));
   const where = lockedPlace ?? (limit ? 'all' : place);
   const matched = testnet.filter((row) => {
-    if (where !== 'all' && row.place !== where) return false;
+    if (!matchesWallet(row,where)) return false;
     if (limit || model === 'all') return true;
     return row.model === model;
   });
@@ -56,7 +60,7 @@ export function TestnetHistory({ go, limit, place: lockedPlace, tone }: { go: Go
       <CardLoad kind="rows" n={limit ?? 5}>
       {rows.length === 0 ? (
         <p style={{ margin: '4px 0 0', fontSize: 13, color: '#8b9097', lineHeight: 1.4 }}>
-          {!live?.app ? 'Testnet payments show up here.' : testnet.length === 0 ? 'No testnet transactions yet.' : matched.length === 0 && where === 'vault' ? 'No vault transactions yet. Private pay is filed here.' : 'Nothing matches this filter.'}
+          {!live?.app ? 'Testnet payments show up here.' : testnet.length === 0 ? 'No testnet transactions yet.' : matched.length === 0 && where === 'vault' ? 'No vault transactions yet. Private pay is filed here.' : where === 'home' && limit ? 'No public wallet activity yet.' : 'Nothing matches this filter.'}
         </p>
       ) : grouped ? (
         <Grouped rows={rows} go={go} sheet={tone === 'sheet'} />

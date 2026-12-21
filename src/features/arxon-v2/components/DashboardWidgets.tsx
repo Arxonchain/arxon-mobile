@@ -1348,7 +1348,7 @@ function ActivityKindIcon({ kind, size = 16 }: { kind: ActivityKind; size?: numb
 function shortActivityLabel(kind: ActivityKind, label: string) {
   if (kind === 'mining' || kind === 'mining_active') return 'Mining';
   if (kind === 'task') return 'Task';
-  if (kind === 'arena') return 'Arena';
+  if (kind === 'arena') return /stake/i.test(label) ? 'Arena stake' : /win|reward/i.test(label) ? 'Arena win' : 'Arena';
   if (kind === 'nexus') return 'Nexus';
   if (kind === 'referral') return 'Referral';
   if (kind === 'social') return 'Social';
@@ -1418,7 +1418,7 @@ function ActivityFeedRow({
           whiteSpace: 'nowrap',
         }}
       >
-        <span style={{ fontSize: 13, fontWeight: 650 }}>{displayVal}</span>
+        <span style={{ fontSize: 13, fontWeight: 650, color: displayVal.startsWith('-') ? '#ff8a8a' : displayVal.startsWith('+') ? '#63dfa1' : '#fff' }}>{displayVal}</span>
         <span style={{ fontSize: 11, fontWeight: 600, color: '#8c8f99' }}>ARX-P</span>
       </span>
     </motion.button>

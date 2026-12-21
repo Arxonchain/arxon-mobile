@@ -70,7 +70,7 @@ function relTime(iso: string) {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export default function PointsHistoryV2() {
@@ -168,7 +168,7 @@ export default function PointsHistoryV2() {
                     wrap
                     icon={credit ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                     glyphBg={credit ? 'rgba(61,220,132,0.22)' : 'rgba(242,82,82,0.22)'}
-                    title={entry.description || label}
+                    title={entry.description?.replace(/\s*\([+-]?[\d,.]+\s*ARX-P\)\s*$/i, '').trim() || label}
                     sub={`${label} · ${relTime(entry.created_at)}${entry.balance_after != null ? ` · Balance ${points(entry.balance_after)} ARX-P` : ''}`}
                     trailing={
                       <span style={{

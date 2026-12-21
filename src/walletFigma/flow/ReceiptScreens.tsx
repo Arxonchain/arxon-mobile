@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
-import { useLiveFrame } from './liveFrame';
+import { useLiveFrame, type LiveInspect } from './liveFrame';
 import { useAppHidesFigmaChrome } from './appChrome';
 import { copyAddress, shareImage, shareText } from './copyFlash';
 import { frostField, frostPanel, FrostLine, liveGhost, livePrimary } from './LiveScroll';
@@ -17,6 +17,14 @@ export function isReceiptScreen(id: string) {
   return SCREENS.has(id);
 }
 
+function shareFields(inspect: LiveInspect | null) {
+  if (inspect?.privateReceipt) {
+    const rows: [string, string][] = [['Network', 'Arxon Testnet'], ['Status', receiptStatus(inspect.status)]];
+    return { title: 'Private summary', amount: 'Details hidden', rows };
+  }
+  return { title: 'Receipt', amount: inspect?.amount || 'Arxon payment', rows: receiptRows(inspect, 'full') };
+}
+
 export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: () => void }) {
   const live = useLiveFrame();
   const [who, setWho] = useState('Lawyer');
@@ -24,6 +32,7 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
   const [made, setMade] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState(false);
   const leave = () => (back ? back() : go(id === 'receipt' ? 'activity' : 'receipt', false));
   const label = made ? `FOR ${who.toUpperCase()}${note.trim() ? ` · ${note.trim().toUpperCase()}` : ''}` : live?.app ? 'Disclosure code' : 'FOR LAWYER · CASE 2291';
 
@@ -44,20 +53,21 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
 
   async function shareReceipt() {
     if (sharing || (live?.app && !liveInspect)) return;
+    const fields = shareFields(liveInspect);
+    setShareError(false);
     setSharing(true);
     try {
-      const rows = receiptRows(liveInspect, 'full');
-      const heading = liveInspect?.privateReceipt ? 'Private receipt' : 'Receipt';
-      const blob = await drawReceiptPng({
-        title: heading,
-        amount: liveInspect?.amount || 'Arxon payment',
-        rows,
-      });
-      await shareImage('Arxon receipt', blob, 'arxon-receipt.png');
-    } catch {
-      const heading = liveInspect?.privateReceipt ? 'Private receipt' : 'Receipt';
-      const lines = receiptRows(liveInspect, 'full').map(([label, value]) => `${label}: ${value}`).join('\n');
-      await shareText('Arxon receipt', `${heading}\n${liveInspect?.amount || ''}\n${lines}`);
+      let blob: Blob;
+      try {
+        blob = await drawReceiptPng(fields);
+      } catch {
+        const lines = fields.rows.map(([label,value]) => label + ' · ' + value);
+        await shareText(fields.title, [fields.title,fields.amount,...lines].join('\n'));
+        return;
+      }
+      await shareImage(fields.title, blob, 'arxon-receipt.png');
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) setShareError(true);
     } finally {
       setSharing(false);
     }
@@ -71,6 +81,7 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
         <FigmaImg src={art('back.svg')} width={20} height={20} />
       </button>
       <HomeBar />
+      {shareError && id === 'receipt' ? <p role="alert" style={{ position: 'absolute', zIndex: 5, top: 52, left: 64, color: '#ffaaaa', background: '#050505', padding: 8 }}>Couldn’t share. Please retry.</p> : null}
       {id === 'receipt' && live?.app ? (
         <LiveReceipt go={go} onShare={() => void shareReceipt()} sharing={sharing} />
       ) : id === 'receipt' ? (
@@ -104,29 +115,31 @@ function Page({ children }: { children: ReactNode }) {
 function LiveReceipt({ go, onShare, sharing }: { go: Go; onShare: () => void; sharing: boolean }) {
   const live = useLiveFrame();
   const inspect = live?.app ? live.inspect : null;
-  const mode = inspect?.detail === 'full' ? 'full' : 'short';
+  const mode = 'short';
   const rows = receiptRows(inspect, mode).filter(([label]) => label !== 'Hash');
   const loading = !!live?.app && !inspect;
   const priv = !!inspect?.privateReceipt;
+  const [expanded, setExpanded] = useState(false);
   const hash = inspect?.hash || '';
   return (
     <Page>
-      <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700 }}>{priv ? 'Private receipt' : 'Receipt'}</h1>
+      <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700 }}>{inspect?.vault ? 'Vault receipt' : priv ? 'Private receipt' : 'Receipt'}</h1>
       <p style={{ margin: '10px 0 0', color: '#b4b6be', fontSize: 15, lineHeight: 1.35 }}>{inspect?.title || 'Loading transaction…'}</p>
       <div style={{ marginTop: 16, padding: '8px 14px', ...frostPanel }}>
         {(loading ? [['Status', 'Loading…'] as [string, string]] : rows).map(([label, value]) => (
           <FrostLine key={label} label={label} value={value} tone={label === 'Status' && receiptStatus(value) === 'Failed' ? 'bad' : undefined} />
         ))}
       </div>
-      {hash ? (
+      {hash && priv ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} style={{ ...liveGhost, marginTop: 12 }}>{expanded ? 'Hide transaction hash' : 'Show transaction hash'}</button> : null}
+      {hash && (!priv || expanded) ? (
         <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', ...frostPanel, textAlign: 'left', padding: '12px 14px', cursor: 'pointer', border: 'none', fontFamily: font.sans }}>
           <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#5c6578' }}>Transaction hash</span>
           <span style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#0c1018', wordBreak: 'break-all', lineHeight: 1.35 }}>{hash}</span>
         </button>
       ) : null}
-      <p style={{ margin: '14px 0 0', fontSize: 13, color: '#b4b6be', lineHeight: 1.45 }}>Sharing includes the full transaction details and available addresses.</p>
+      <p style={{ margin: '14px 0 0', fontSize: 13, color: '#b4b6be', lineHeight: 1.45 }}>{priv ? 'Shared summary includes only network and status. It cannot verify an individual payment.' : 'Sharing includes full transaction details and available addresses.'}</p>
       {priv ? <button type="button" onClick={() => go('code-create')} style={{ ...livePrimary, marginTop: 16 }}>Generate disclosure code</button> : null}
-      <button type="button" disabled={loading || sharing} onClick={onShare} style={{ ...liveGhost, marginTop: priv ? 10 : 16 }}>{sharing ? 'Preparing image…' : 'Share receipt'}</button>
+      <button type="button" disabled={loading || sharing} onClick={onShare} style={{ ...liveGhost, marginTop: priv ? 10 : 16 }}>{sharing ? 'Preparing image…' : priv ? 'Share summary' : 'Share receipt'}</button>
       {priv ? (
         <button type="button" onClick={() => go('code-log')} style={{ ...linkBtn, position: 'relative', left: 0, top: 0, margin: '12px auto 0' }}>
           View disclosure codes

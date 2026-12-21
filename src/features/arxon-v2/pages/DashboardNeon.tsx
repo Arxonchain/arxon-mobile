@@ -12,7 +12,7 @@ import { useMining } from '@/hooks/useMining';
 import { useInAppNotifications } from '@/hooks/useInAppNotifications';
 import { supabase } from '@/integrations/supabase/client';
 import { mobileTopPadding } from '@/lib/mobileLayout';
-import { formatPointsDisplay } from '@/lib/formatPoints';
+
 import { DashboardActivityCarousel } from '@/components/mobile/DashboardActivityCarousel';
 import MobileRewardAlerts from '@/components/mobile/MobileRewardAlerts';
 import {
@@ -54,6 +54,11 @@ function localDateKey(d: Date) {
 
 const fadeUp = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.45 } } };
 const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.07 } } };
+
+function formatLedgerChange(amount: number) {
+  if (!Number.isFinite(amount)) return '—';
+  return amount.toLocaleString('en-US', { signDisplay: 'exceptZero', maximumFractionDigits: 8 });
+}
 
 const ACTIVITY_FALLBACK_LABEL: Record<string, string> = {
   mining: 'Mining reward',
@@ -177,9 +182,9 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
       activities.push({
         id: row.id,
         kind,
-        label: row.description || ACTIVITY_FALLBACK_LABEL[kind],
+        label: row.category === 'arena_stake' ? 'Arena stake' : row.category === 'arena_reward' ? 'Arena win' : row.description || ACTIVITY_FALLBACK_LABEL[kind],
         sub: relTime(row.created_at),
-        val: `${isCredit ? '+' : ''}${formatPointsDisplay(Math.round(amount))}`,
+        val: formatLedgerChange(amount),
         accent: activityAccent(kind, isCredit),
         time: row.created_at,
         isCredit,

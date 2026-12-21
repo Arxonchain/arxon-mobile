@@ -1133,8 +1133,8 @@ function LiveWalletBook({
         <CardLoad extra={pull.busy} kind="hero" h={148}>
         <div style={walletHero}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#3a4254' }}>{kind === 'public' ? 'Public address' : 'Shielded key'}</span>
-            <button type="button" aria-label="Copy" onClick={() => void copyFull()} style={walletHeroCopy}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: '#3a4254' }}>{kind === 'public' ? 'Public address' : 'Shielded receiving address'}</span>
+            <button type="button" aria-label="Copy receiving address" disabled={!full} onClick={() => void copyFull()} style={walletHeroCopy}>
               {copied ? 'Address copied' : <CopyMark />}
             </button>
           </div>
@@ -1180,6 +1180,15 @@ function LiveWalletBook({
           ))}
           </CardLoad>
         </div>
+        {live?.app && !hidden ? (
+          <section style={{ ...sheetGlass, marginTop: 12, borderRadius: 22, padding: '4px 12px 12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+              <span style={{ fontSize: 16, fontWeight: 700 }}>Recent activity</span>
+              <button type="button" style={{ ...plain, minHeight: 44, fontSize: 13, color: '#accafe' }} onClick={() => go('activity')}>All testnet</button>
+            </div>
+            <TestnetHistory go={go} place={kind === 'public' ? 'home' : 'vault'} limit={3} />
+          </section>
+        ) : null}
         <div aria-hidden style={{ height: 28 }} />
       </div>
       <WalletTabs
