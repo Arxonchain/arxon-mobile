@@ -2,7 +2,15 @@ import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import assert from 'node:assert/strict'
 const src=readFileSync(new URL('../../src/walletFigma/flow/UnlockScreens.tsx',import.meta.url),'utf8')
-const code=src.slice(src.indexOf('  const active = useRef(false)'),src.indexOf('  return (\n    <Screen>'))
+function extract(source) {
+  const normalized=source.replace(/\r\n?/g,'\n')
+  const start=normalized.indexOf('  const active = useRef(false)')
+  const end=normalized.indexOf('  return (\n    <Screen>',start)
+  assert.ok(start>=0 && end>start,'Cannot locate the unlock handlers before JSX')
+  return normalized.slice(start,end)
+}
+const code=extract(src)
+assert.ok(code===extract(src.replace(/\r?\n/g,'\r\n')),'Windows handler extraction differs')
 const render=Function('live','useRef','useState','useEffect','go','sessionStore','value','wrong',
   stripTypeScriptTypes(code)+'\nreturn attempt')
 let state=[],effects=[],routes=[],calls=0
