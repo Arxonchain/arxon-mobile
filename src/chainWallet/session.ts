@@ -145,7 +145,7 @@ export async function sealWalletEnvelope(password: string, mnemonic: string) {
 // A pre-existing wallet (including unreadable records) must never be overwritten.
 export function assertNewWalletStorage(secret: string) {
   const old = localStorage.getItem('arxon.mnemonic');
-  if (!secret || currentPassword() || sessionStore.hasPassword() ||
+  if (!secret || currentPassword() || localStorage.getItem('arxon.passHash') !== null ||
       localStorage.getItem('arxon.mnemonicBox') !== null ||
       localStorage.getItem('arxon.shieldedSkBox') !== null ||
       localStorage.getItem('arxon.notesBox') !== null ||
@@ -204,7 +204,7 @@ export async function setUnlockPassword(password: string) {
 
 export async function checkUnlockPassword(password: string) {
   const record = sessionStore.getPass();
-  if (!record) return password.length > 0;
+  if (!record) return false;
   return verifyPassword(password, record);
 }
 
@@ -293,11 +293,13 @@ export async function dropPlainSecretsIfEncrypted() {
 
 export async function unlockWithPassword(password: string): Promise<string | null> {
   if (!(await checkUnlockPassword(password))) return null;
-  rememberPassword(password);
   const box = sessionStore.getBox();
+  const previous = currentPassword();
   if (box) {
     try {
       const opened = parseWalletSecret(await openSecret(password, box));
+      if (!opened.mnemonic || opened.mnemonic.startsWith('{')) return null;
+      rememberPassword(password);
       if (opened.sk && localStorage.getItem('arxon.shieldedSkBox') === null && !(await storage.getShieldedSk())) await persistShieldedSk(opened.sk);
       // The envelope may predate a deposit or spend. Prefer the live journal.
       if (opened.notes?.length && localStorage.getItem('arxon.notesBox') === null && !(await storage.getNotes())) {
@@ -305,10 +307,16 @@ export async function unlockWithPassword(password: string): Promise<string | nul
       }
       return opened.mnemonic;
     } catch {
+      if (currentPassword() === password) rememberPassword(previous);
       return null;
     }
   }
-  return storage.getMnemonic();
+  // Only a genuinely absent encrypted record may use legacy storage.
+  if (localStorage.getItem('arxon.mnemonicBox') !== null) return null;
+  const legacy = await storage.getMnemonic();
+  if (!legacy?.trim()) return null;
+  rememberPassword(password);
+  return legacy;
 }
 
 export async function saveDeviceBackup(password: string, mnemonic: string) {
@@ -357,4 +365,5 @@ export function addHdAccount(label?: string): HdAccount {
   sessionStore.setAccountIndex(index);
   return next;
 }
+
 

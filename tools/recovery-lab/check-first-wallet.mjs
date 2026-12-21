@@ -110,3 +110,38 @@ for (const mode of ['create','restore','key']) {
   assert.ok(await unlockWithPassword(pass)===secret)
 }
 console.log('PASS bundled create, phrase restore and key import callbacks with simulated account derivation')
+
+
+const {sealSecret,hashPassword} = await import('../../src/chainWallet/cryptoBox.ts')
+const legacyPhrase = 'synthetic legacy wallet fixture'
+const verifier = JSON.stringify(await hashPassword(pass))
+const encrypted = JSON.stringify(await sealSecret(pass,legacyPhrase))
+for (const legacy of [true,false]) {
+  reset()
+  data.set('arxon.passHash',verifier)
+  data.set(legacy?'arxon.mnemonic':'arxon.mnemonicBox',legacy?legacyPhrase:encrypted)
+  data.set('arxon.accountIndex','3')
+  const restored = await unlockWithPassword(pass)
+  assert.equal(restored,legacyPhrase)
+  await session.migratePlainSecrets(pass,restored)
+  assert.ok(!data.has('arxon.mnemonic'))
+  rememberPassword(null)
+  assert.equal(await unlockWithPassword(pass),legacyPhrase)
+  assert.equal(data.get('arxon.accountIndex'),'3')
+}
+for (const [hash,box] of [[verifier,'{'],[verifier,'{}'],[verifier,JSON.stringify(await sealSecret('different',legacyPhrase))],
+    [verifier,JSON.stringify(await sealSecret(pass,'{"v":2}'))],['',encrypted],['{',encrypted],[null,encrypted]]) {
+  reset()
+  if (hash!==null) data.set('arxon.passHash',hash)
+  data.set('arxon.mnemonicBox',box)
+  data.set('arxon.mnemonic','stale fixture')
+  const before = [...data]
+  assert.equal(await unlockWithPassword(pass),null)
+  assert.equal(currentPassword(),null)
+  assert.deepEqual([...data],before)
+}
+reset()
+data.set('arxon.passHash',verifier)
+assert.equal(await unlockWithPassword(pass),null)
+assert.equal(currentPassword(),null)
+console.log('PASS legacy migration, encrypted reopen and failed unlock isolation')

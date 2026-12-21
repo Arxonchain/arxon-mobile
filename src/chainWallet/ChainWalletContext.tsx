@@ -724,9 +724,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     if (!secret) return false;
     // Start public proving-key setup during restoration, only after password validation.
     if (nativeBridge()) void warmProver();
-    await migratePlainSecrets(password, secret);
-    const restored = await loadNotes();
-    setNotes(restored);
+    try {
+      await migratePlainSecrets(password, secret);
+      const restored = await loadNotes();
+      setNotes(restored);
+    } catch (error) {
+      if (currentPassword() === password) rememberPassword(null);
+      throw error;
+    }
     setMnemonic(secret);
     setLocked(false);
     // #region agent log
@@ -1103,3 +1108,4 @@ export function useChainWallet() {
   if (!ctx) throw new Error('useChainWallet outside ChainWalletProvider');
   return ctx;
 }
+
