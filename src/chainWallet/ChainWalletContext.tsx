@@ -739,12 +739,6 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     }
     setMnemonic(secret);
     setLocked(false);
-    // #region agent log
-    debugWalletLog('C', 'ChainWalletContext.tsx:unlockSession', 'notes restored after unlock', {
-      restoredNoteCount: restored.length,
-      ...storageLeakFlags(),
-    }, 'post-fix');
-    // #endregion
     return true;
   }, []);
 

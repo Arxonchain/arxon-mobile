@@ -49,3 +49,33 @@ for (const [code,unlock] of [['U1',async()=>false],['U2',async()=>{throw Error('
   assert.deepEqual(routes,[])
 }
 console.log('PASS delayed unlock state, duplicate taps, single Home transition and failed restore messages')
+
+const context=readFileSync(new URL('../../src/chainWallet/ChainWalletContext.tsx',import.meta.url),'utf8')
+const begin=context.indexOf('  const unlockSession = useCallback')
+const end=context.indexOf('  const lockSession = useCallback',begin)
+assert.ok(begin>=0 && end>begin)
+for (const mode of ['success','wrong','unreadable']) {
+  let locked=true, secret=null, pass=null, notes=null
+  const deps={
+    useCallback:fn=>fn, nativeBridge:()=>false,
+    unlockWithPassword:async password=>{
+      if(mode==='wrong') return null
+      pass=password
+      return 'fixture'
+    },
+    sessionStore:{getBox:()=>({})},
+    storage:{getMnemonic:async()=>null,getShieldedSk:async()=>null,getNotes:async()=>null},
+    loadNotes:async()=>{if(mode==='unreadable') throw Error('fixture read failed'); return [{fixture:true}]},
+    setNotes:v=>notes=v,setMnemonic:v=>secret=v,setLocked:v=>locked=v,
+    currentPassword:()=>pass,rememberPassword:v=>pass=v,
+    debugWalletLog:()=>{},storageLeakFlags:()=>({})
+  }
+  const unlock=Function(...Object.keys(deps),stripTypeScriptTypes(context.slice(begin,end))+'\nreturn unlockSession')(...Object.values(deps))
+  if(mode==='unreadable') await assert.rejects(unlock('test'),/fixture read failed/)
+  else assert.equal(await unlock('test'),mode==='success')
+  assert.equal(locked,mode!=='success')
+  assert.equal(secret,mode==='success'?'fixture':null)
+  assert.equal(pass,mode==='success'?'test':null)
+  assert.deepEqual(notes,mode==='success'?[{fixture:true}]:null)
+}
+console.log('PASS wallet unlock callback completion, rejected password and failed note restoration')
