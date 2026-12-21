@@ -81,15 +81,19 @@ const read = path => readFileSync(new URL('../../src/'+path,import.meta.url),'ut
 const source = read('chainWallet/ChainWalletContext.tsx')
 const handlers = source.slice(source.indexOf('  const createWallet = useCallback'),source.indexOf('  const setAccountIndex = useCallback'))
 const nav = read('walletFigma/flow/liveNav.ts').replace(/^import .*$/gm,'').replace(/^export \{.*$/gm,'').replaceAll('export ','')
-const phrase = Array.from({length:12},(_,i)=>'synthetic'+i).join(' ')
-const longPhrase = phrase+' '+phrase
+const full = process.argv.includes('--accounts')
+const keys = full ? await import('../../src/chainWallet/keys.ts') : null
+const accounts = full ? await import('viem/accounts') : null
+const phrase = keys ? keys.newMnemonic() : Array.from({length:12},(_,i)=>'synthetic'+i).join(' ')
+const longPhrase = accounts ? accounts.generateMnemonic(accounts.english,256) : phrase+' '+phrase
 globalThis.sessionStorage = {getItem:()=>null,setItem(){},removeItem(){}}
-for (const mode of ['create','restore','key']) {
+let originalAddresses
+for (const mode of ['create','restore12','restore','key']) {
   reset()
   let mnemonic=null, refresh=0
   const scope = {...session,resolvePhraseWords,parseWalletSecret,labV2:true,
     newMnemonic:()=>phrase,useCallback:fn=>fn,setMnemonic:s=>{mnemonic=s},setLocked(){},
-    assertWalletSecret(){},resolveAccount(){},loadNotes:async()=>[],deriveShieldedSkHex:()=>null,
+    assertWalletSecret:keys?.assertWalletSecret ?? (()=>{}),resolveAccount:keys?.resolveAccount ?? (()=>{}),loadNotes:async()=>[],deriveShieldedSkHex:()=>null,
     debugWalletLog(){},storageLeakFlags:()=>({})}
   const {createWallet,importWallet,importPrivateKey,beforeGo}=Function(...Object.keys(scope),
     stripTypeScriptTypes(handlers+'\n'+nav)+'\nreturn {createWallet,importWallet,importPrivateKey,beforeGo}')(...Object.values(scope))
@@ -98,7 +102,7 @@ for (const mode of ['create','restore','key']) {
   }})
   const secret=mode==='key'?'0x'+'2'.repeat(64):mode==='restore'?longPhrase:phrase
   await go('slide16',mode==='create'?'caution1':'import')
-  if(mode==='restore') await importWallet(secret)
+  if(mode.startsWith('restore')) await importWallet(secret)
   if(mode==='key') await importPrivateKey(secret)
   assert.ok(mnemonic===secret)
   assert.equal(data.has('arxon.mnemonic'),false)
@@ -107,9 +111,21 @@ for (const mode of ['create','restore','key']) {
   assert.ok(!(await go('create',mode==='create'?'backup':'ready-skip')).block)
   assert.equal(refresh,1)
   rememberPassword(null)
-  assert.ok(await unlockWithPassword(pass)===secret)
+  const reopened=await unlockWithPassword(pass)
+  assert.ok(reopened===secret)
+  if(keys) {
+    const addresses=[0,1].map(i=>keys.resolveAccount(reopened,i).address)
+    if(mode==='create') originalAddresses=addresses
+    if(mode==='restore12') assert.ok(addresses.every((a,i)=>a===originalAddresses[i]))
+    if(mode!=='key') {
+      assert.equal(reopened.split(' ').length,mode==='restore'?24:12)
+      assert.ok(addresses[0]!==addresses[1])
+    }
+    assert.ok(addresses[0]===keys.resolveAccount(secret,0).address)
+  }
 }
-console.log('PASS bundled create, phrase restore and key import callbacks with simulated account derivation')
+if(full) console.log('PASS real account derivation, independent 12-word restore, 24-word import and private key reopen')
+else console.log('PASS bundled create, phrase restore and key import callbacks with simulated account derivation')
 
 
 const {sealSecret,hashPassword} = await import('../../src/chainWallet/cryptoBox.ts')
