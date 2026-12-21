@@ -14,7 +14,9 @@ type Inspect = {
 export function receiptStatus(value: string) {
   const text = value.trim().toLowerCase();
   if (!text) return 'Pending';
-  if (text.includes('success') || text === 'included' || text === 'confirmed' || text === 'sent' || text === 'submitted') return 'Successful';
+  if (['success', 'successful', 'confirmed', 'finalized'].includes(text)) return 'Successful';
+  if (['sent', 'submitted', 'included'].includes(text)) return 'Pending';
+  if (text === 'unsuccessful') return 'Failed';
   if (text.includes('fail') || text.includes('revert') || text.includes('not applied') || text.includes('not sent') || text.includes('not moved')) return 'Failed';
   if (text.includes('pend') || text.includes('going')) return 'Pending';
   return value;

@@ -25,23 +25,25 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const leave = () => (back ? back() : go(id === 'receipt' ? 'activity' : 'receipt', false));
-  const label = made ? `FOR ${who.toUpperCase()}${note.trim() ? ` · ${note.trim().toUpperCase()}` : ''}` : 'FOR LAWYER · CASE 2291';
+  const label = made ? `FOR ${who.toUpperCase()}${note.trim() ? ` · ${note.trim().toUpperCase()}` : ''}` : live?.app ? 'Disclosure code' : 'FOR LAWYER · CASE 2291';
 
-  const liveCode = live?.app && live.codes[0]?.code ? live.codes[0].code : CODE;
+  const liveCode = live?.app ? (live.codes[0]?.code ?? '') : CODE;
   const liveInspect = live?.app ? live.inspect : null;
 
   async function copyCode() {
+    if (!liveCode) return;
     await copyAddress(liveCode, 'Copied');
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }
 
   async function shareCode() {
+    if (!liveCode) return;
     await shareText('Arxon disclosure code', liveCode);
   }
 
   async function shareReceipt() {
-    if (sharing) return;
+    if (sharing || (live?.app && !liveInspect)) return;
     setSharing(true);
     try {
       const rows = receiptRows(liveInspect, 'full');
@@ -110,7 +112,7 @@ function LiveReceipt({ go, onShare, sharing }: { go: Go; onShare: () => void; sh
   return (
     <Page>
       <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700 }}>{priv ? 'Private receipt' : 'Receipt'}</h1>
-      <p style={{ margin: '10px 0 0', color: '#8b9097', fontSize: 15, lineHeight: 1.35 }}>{priv ? 'Proof of this payment, stored permanently on the Arxon chain.' : 'Proof of this payment.'}</p>
+      <p style={{ margin: '10px 0 0', color: '#b4b6be', fontSize: 15, lineHeight: 1.35 }}>{inspect?.title || 'Loading transaction…'}</p>
       <div style={{ marginTop: 16, padding: '8px 14px', ...frostPanel }}>
         {(loading ? [['Status', 'Loading…'] as [string, string]] : rows).map(([label, value]) => (
           <FrostLine key={label} label={label} value={value} tone={label === 'Status' && receiptStatus(value) === 'Failed' ? 'bad' : undefined} />
@@ -122,9 +124,9 @@ function LiveReceipt({ go, onShare, sharing }: { go: Go; onShare: () => void; sh
           <span style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#0c1018', wordBreak: 'break-all', lineHeight: 1.35 }}>{hash}</span>
         </button>
       ) : null}
-      {priv ? <p style={{ margin: '12px 0 0', fontSize: 12, color: '#8b9097', lineHeight: 1.4 }}>Only you can see your balance. The other person sees theirs on their own receipt.</p> : null}
+      <p style={{ margin: '14px 0 0', fontSize: 13, color: '#b4b6be', lineHeight: 1.45 }}>Sharing includes the full transaction details and available addresses.</p>
       {priv ? <button type="button" onClick={() => go('code-create')} style={{ ...livePrimary, marginTop: 16 }}>Generate disclosure code</button> : null}
-      <button type="button" onClick={onShare} style={{ ...liveGhost, marginTop: priv ? 10 : 16 }}>{sharing ? 'Preparing image…' : 'Share receipt'}</button>
+      <button type="button" disabled={loading || sharing} onClick={onShare} style={{ ...liveGhost, marginTop: priv ? 10 : 16 }}>{sharing ? 'Preparing image…' : 'Share receipt'}</button>
       {priv ? (
         <button type="button" onClick={() => go('code-log')} style={{ ...linkBtn, position: 'relative', left: 0, top: 0, margin: '12px auto 0' }}>
           View disclosure codes

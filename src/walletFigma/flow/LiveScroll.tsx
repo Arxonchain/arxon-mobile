@@ -254,7 +254,7 @@ function iceBtn(on: boolean): CSSProperties {
 /** Tokens / History sheet on live home. Reuse for list sections across live wallet pages. */
 export const sheetGlass: CSSProperties = {
   border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(10,12,16,0.88)',
+  background: 'rgba(11,11,12,0.96)',
   backdropFilter: 'blur(22px)',
   WebkitBackdropFilter: 'blur(22px)',
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
@@ -334,7 +334,7 @@ export const itemCard: CSSProperties = {
   maxWidth: '100%',
   minWidth: 0,
   border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(10,12,16,0.88)',
+  background: 'rgba(11,11,12,0.96)',
   color: '#fff',
   borderRadius: 18,
   padding: '12px 14px',

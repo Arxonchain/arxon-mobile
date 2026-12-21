@@ -372,6 +372,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const [defaults, setDefaults] = useState(readDefaultPrivacy);
   const [codes, setCodes] = useState(() => listDisclosureCodes());
   const [tick, setTick] = useState(0);
+  const inspectionId = useRef(0);
   const [inspect, setInspect] = useState<LiveInspect | null>(null);
   const [listed, setListed] = useState<ListedToken[]>([]);
   const [receiveAsset, setReceiveAsset] = useState('ETH');
@@ -1063,6 +1064,11 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     activity,
     inspect,
     openTx: async (hash: string, opts?: { detail?: 'short' | 'full' }) => {
+      const request = ++inspectionId.current;
+      setInspect(null);
+      const publish = (value: LiveInspect) => {
+        if (request === inspectionId.current) setInspect(value);
+      };
       const detail = opts?.detail ?? 'short';
       const saved = activity.flatMap((group) => group.items).find((item) => item.hash?.toLowerCase() === hash.toLowerCase());
       const own = {
@@ -1084,41 +1090,42 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         if (fullFrom && !rows.some(([label]) => label === 'From')) rows.splice(Math.min(1, rows.length), 0, ['From', briefAddr(fullFrom)]);
         if (fullTo && !rows.some(([label]) => label === 'To')) rows.splice(Math.min(2, rows.length), 0, ['To', briefAddr(fullTo)]);
         const fullRows = (base.fullRows ?? base.rows).map(([label, value]): [string, string] => {
-          if (label === 'From' && fullFrom) return [label, ownLabel(accountLabel, fullFrom)];
+          if (label === 'From' && fullFrom) return [label, (saved?.kind === 'received' ? fullFrom : ownLabel(accountLabel, fullFrom))];
           if (label === 'To' && fullTo) return [label, fullTo];
           return [label, value];
         });
-        if (fullFrom && !fullRows.some(([label]) => label === 'From')) fullRows.splice(Math.min(1, fullRows.length), 0, ['From', ownLabel(accountLabel, fullFrom)]);
+        if (fullFrom && !fullRows.some(([label]) => label === 'From')) fullRows.splice(Math.min(1, fullRows.length), 0, ['From', (saved?.kind === 'received' ? fullFrom : ownLabel(accountLabel, fullFrom))]);
         if (fullTo && !fullRows.some(([label]) => label === 'To')) fullRows.splice(Math.min(2, fullRows.length), 0, ['To', fullTo]);
-        return { ...base, fullTo: fullTo || base.fullTo, fullFrom: fullFrom || base.fullFrom, accountLabel, rows, fullRows, detail, privateReceipt };
+        return { ...base, fullTo: fullTo || base.fullTo, fullFrom: fullFrom || base.fullFrom, accountLabel: saved?.kind === 'received' ? undefined : accountLabel, rows, fullRows, detail, privateReceipt };
       };
-      if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) {
-        const fromAddr = fullFrom || chainFrom;
+      if ((saved?.network && saved.network !== 'arxon') || !/^0x[0-9a-fA-F]{64}$/.test(hash)) {
+        const fromAddr = fullFrom || (saved?.kind === 'received' ? '' : chainFrom);
+        const sender = (addr: string) => saved?.kind === 'received' ? addr || 'Unknown' : addr ? ownLabel(accountLabel, addr) : accountLabel;
         const toAddr = fullTo || '';
         const rows: [string, string][] = [
-          ['From', fromAddr ? ownLabel(accountLabel, briefAddr(fromAddr)) : accountLabel],
+          ['From', sender(fromAddr ? briefAddr(fromAddr) : '')],
           ...(toAddr ? [['To', briefAddr(toAddr)] as [string, string]] : []),
           ['Network', netName],
-          ['Status', 'Successful'],
+          ['Status', 'Unverified'],
           ['Hash', briefAddr(hash)],
         ];
         const fullRows: [string, string][] = [
-          ['From', fromAddr ? ownLabel(accountLabel, fromAddr) : accountLabel],
+          ['From', sender(fromAddr)],
           ...(toAddr ? [['To', toAddr] as [string, string]] : []),
           ['Network', netName],
-          ['Status', 'Successful'],
+          ['Status', 'Unverified'],
           ['Hash', hash],
         ];
-        setInspect({
+        publish({
           hash,
           title: saved?.title || 'Sent',
           amount: saved?.amount || `${hash.slice(0, 10)}…`,
           fiat: netName,
-          status: 'Successful',
+          status: 'Unverified',
           vault: false,
           fullTo: toAddr || undefined,
           fullFrom: fromAddr || undefined,
-          accountLabel,
+          accountLabel: saved?.kind === 'received' ? undefined : accountLabel,
           rows,
           fullRows,
           detail,
@@ -1129,14 +1136,14 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       try {
         const row = await inspectTx(wallet.rpcUrl, hash as `0x${string}`);
         const inspected = toLiveInspect(row);
-        setInspect(stamp({
+        publish(stamp({
           ...inspected,
           title: saved?.title || inspected.title,
           amount: saved?.amount || inspected.amount,
           fiat: saved?.fiat || inspected.fiat,
         }));
       } catch (e) {
-        setInspect(stamp({
+        publish(stamp({
           hash,
           title: saved?.title || 'Transaction',
           amount: saved?.amount || hash.slice(0, 10),
@@ -1529,11 +1536,11 @@ function groupActivity(items: ActivityItem[]): LiveActivity[] {
   if (!items.length) return [];
   const now = Date.now();
   const groups = new Map<string, LiveActivity>();
-  for (const item of items.slice(0, 80)) {
+  for (const item of [...items].sort((a,b) => b.at - a.at).slice(0, 80)) {
     const dayNumber = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
     const ageDays = dayNumber(new Date(now)) - dayNumber(new Date(item.at));
-    const day = ageDays <= 0 ? 'Today' : ageDays === 1 ? 'Yesterday' : 'Earlier';
-    const age = ageDays <= 0 ? 0 : ageDays === 1 ? 1 : 14;
+    const age = Math.max(0, ageDays);
+    const day = age === 0 ? 'Today' : age === 1 ? 'Yesterday' : new Date(item.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
     const current = groups.get(day) ?? { day, age, items: [] };
     const model =
       item.kind === 'receive' && item.network === 'arxon' && item.to === '' ? 'private' :
@@ -1542,8 +1549,7 @@ function groupActivity(items: ActivityItem[]): LiveActivity[] {
         : item.kind === 'transfer'
           ? 'public'
           : 'onchain';
-    const mainnet = item.network === 'ethereum' || item.network === 'bitcoin' || item.network === 'solana';
-    const place = item.kind === 'receive' ? (mainnet ? 'home' : 'vault') : model === 'public' || model === 'onchain' ? 'home' : 'vault';
+    const place = item.kind === 'receive' ? (model === 'private' ? 'vault' : 'home') : model === 'public' || model === 'onchain' ? 'home' : 'vault';
     const kind =
       item.kind === 'receive'
         ? 'received'
@@ -1557,7 +1563,7 @@ function groupActivity(items: ActivityItem[]): LiveActivity[] {
     const counterparty = item.kind === 'receive' ? (item.from || item.to) : item.to;
     const who = item.kind === 'shield' ? '' : briefAddr(counterparty || '');
     const when = new Date(item.at || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const where = item.kind === 'receive' ? (mainnet ? 'Home' : 'Vault') : place === 'home' ? 'Home' : 'Vault';
+    const where = place === 'home' ? 'Home' : 'Vault';
     const hash = item.hash || '';
     current.items.push({
       title: item.kind === 'receive' ? `Received ${item.token || ''}`.trim() : item.kind === 'swap' ? `Swap ${item.token || ''}`.trim() : item.kind === 'transfer' ? `Sent ${item.token || ''}`.trim() : model === 'shield' ? 'Shield in' : model === 'unshield' ? 'Unshield' : model === 'private' ? 'Private pay' : model === 'public' ? 'Sent' : 'On-chain',
@@ -1595,10 +1601,10 @@ function toLiveInspect(row: InspectedTx): LiveInspect {
   const payout = pick('Payout');
   const toFull = payout && /^0x/i.test(payout) ? payout : row.to ?? undefined;
   const privacy = hidden.length ? hidden.join(', ') : row.kind === 'private' ? 'Amount, Receiver, Sender' : 'Public';
-  const date = row.blockNumber ? `Block ${row.blockNumber}` : 'Pending';
   const fromShort = isRelayerPayer(row.from) ? null : short(row.from);
   const rows: [string, string][] = [
-    ['Date', date],
+    ['Block', row.blockNumber ? String(row.blockNumber) : 'Pending'],
+    ['Network', 'Arxon Testnet'],
     ...(fromShort ? [['From', fromShort] as [string, string]] : []),
     ['To', toFull ? short(toFull) : '—'],
     ['Amount', amount],
@@ -1608,7 +1614,8 @@ function toLiveInspect(row: InspectedTx): LiveInspect {
     ...(anchor ? [['Anchor', fieldText(anchor)] as [string, string]] : []),
   ];
   const fullRows: [string, string][] = [
-    ['Date', date],
+    ['Block', row.blockNumber ? String(row.blockNumber) : 'Pending'],
+    ['Network', 'Arxon Testnet'],
     ['From', row.from],
     ['To', toFull ?? '—'],
     ['Amount', amount],

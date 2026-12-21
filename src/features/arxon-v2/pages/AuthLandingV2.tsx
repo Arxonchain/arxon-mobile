@@ -41,7 +41,7 @@ const PRESS_CSS = `
 .arxon-auth-v2 input:-webkit-autofill:focus {
   -webkit-text-fill-color: #ffffff;
   caret-color: #accafe;
-  box-shadow: 0 0 0 1000px #0a0c10 inset;
+  box-shadow: 0 0 0 1000px #050505 inset;
   transition: background-color 9999s ease-out;
 }
 `;
@@ -56,7 +56,7 @@ const fieldRow: CSSProperties = {
   padding: '0 12px',
   borderRadius: 14,
   border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(10,12,16,0.55)',
+  background: 'rgba(5,5,5,0.55)',
   boxSizing: 'border-box',
 };
 
@@ -281,7 +281,7 @@ export default function AuthLandingV2() {
         boxSizing: 'border-box',
         padding: '16px 16px 24px',
         paddingTop: 'max(72px, calc(env(safe-area-inset-top, 0px) + 52px))',
-        background: '#0a0c10',
+        background: '#050505',
         color: ink.text,
         fontFamily: font.sans,
       }}

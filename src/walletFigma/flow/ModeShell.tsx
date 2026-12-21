@@ -136,7 +136,7 @@ export default function ModeShell({ children }: { children: ReactNode }) {
     <AppModeContext.Provider value={mode}>
       <WalletModeActionsContext.Provider value={actions}>
       <ModeChromeContext.Provider value={chrome}>
-      <div style={{ height: '100%', width: '100%', background: '#0a0c10', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ height: '100%', width: '100%', background: '#050505', position: 'relative', overflow: 'hidden' }}>
         <div
           aria-hidden={mode !== 'wallet'}
           style={{ position: 'absolute', inset: 0, overflow: 'hidden', display: mode === 'wallet' ? 'flex' : 'none', flexDirection: 'column' }}
@@ -150,7 +150,7 @@ export default function ModeShell({ children }: { children: ReactNode }) {
         <div
           aria-hidden={mode !== 'mining'}
           className="arxon-mode-scroll"
-          style={{ position: 'absolute', inset: 0, overflow: 'auto', display: mode === 'mining' ? 'block' : 'none', background: '#0a0c10' }}
+          style={{ position: 'absolute', inset: 0, overflow: 'auto', display: mode === 'mining' ? 'block' : 'none', background: '#050505' }}
         >
           {mode === 'mining' ? <ErrorBoundary soft>{children}</ErrorBoundary> : null}
         </div>
@@ -167,7 +167,7 @@ export default function ModeShell({ children }: { children: ReactNode }) {
             display: 'flex',
             justifyContent: 'center',
             pointerEvents: 'none',
-            background: 'linear-gradient(180deg, rgba(10,12,16,0.92) 0%, rgba(10,12,16,0.55) 48%, rgba(10,12,16,0) 100%)',
+            background: 'linear-gradient(180deg, rgba(5,5,5,0.92) 0%, rgba(5,5,5,0.55) 48%, rgba(5,5,5,0) 100%)',
           }}
         >
           <div data-tour="mode-toggle" style={{ pointerEvents: 'auto' }}>

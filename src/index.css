@@ -12,7 +12,7 @@
 @layer base {
   :root {
     /* Shadcn tokens */
-    --background:225 30% 3%;
+    --background:0 0% 2%;
     --foreground:215 20% 93%;
     --card:225 25% 7%;
     --card-foreground:215 20% 93%;

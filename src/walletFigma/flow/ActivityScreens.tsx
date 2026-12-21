@@ -59,8 +59,8 @@ const VAULT_ROWS: Row[] = [
   { title: 'Moved to Vault', sub: 'Home → Vault · 11:02 AM', amount: '1,000.00 ARX', fiat: '$420.00', kind: 'vault', token: 'ARX', to: 'tx-vault' },
 ];
 
-const TYPES = ['All', 'Sent', 'Received', 'Swaps', 'Private', 'Vault moves'];
-const TOKENS = ['All tokens', 'ARX', 'BTC', 'ETH', 'USDT', 'USDC'];
+const TYPES = ['All', 'Sent', 'Received', 'Swaps', 'Private', 'Vault moves', 'Shield', 'Unshield'];
+const TOKENS = ['All tokens', 'ARX', 'BTC', 'ETH', 'SOL', 'USDT', 'USDC'];
 const DATES = ['Any time', 'Last 7 days', 'Last 30 days'];
 const QUICK = ['All', 'Sent', 'Received', 'Swaps'];
 const SCREENS = new Set(['activity-empty', 'activity', 'tx', 'activity-filter', 'activity-vault', 'tx-vault', 'activity-filtered', 'activity-none']);
@@ -70,7 +70,8 @@ export function isActivityScreen(id: string) {
 }
 
 export function ActivityScreens({ id, go, back }: { id: string; go: Go; back?: () => void }) {
-  const [type, setType] = useState('All');
+  const net = useWalletNetwork();
+  const [type, setType] = useState(id === 'activity-vault' ? 'Vault moves' : net === 'testnet' ? 'Testnet' : 'All');
   const [token, setToken] = useState('All tokens');
   const [date, setDate] = useState('Any time');
   const [draft, setDraft] = useState({ type: 'All', token: 'All tokens', date: 'Any time' });
@@ -80,7 +81,6 @@ export function ActivityScreens({ id, go, back }: { id: string; go: Go; back?: (
   const empty = live?.app
     ? live.activity.length === 0 && id !== 'activity-vault' && id !== 'activity-filtered' && id !== 'tx' && id !== 'tx-vault'
     : id === 'activity-empty';
-  const net = useWalletNetwork();
   if (net === 'mainnet') rememberFromActivity(empty);
   const leave = () => (back ? back() : go(empty ? 'home' : 'activity', false));
 
@@ -132,20 +132,13 @@ export function ActivityScreens({ id, go, back }: { id: string; go: Go; back?: (
   const frame = { position: 'relative' as const, width: 390, height: 844, background: '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' };
 
   if (live?.app && id !== 'tx' && id !== 'tx-vault') {
-    const mainnet = filterLive(
-      live.activity
-        .map((group) => ({ ...group, items: group.items.filter((row) => isMainnetActivity(row)) }))
-        .filter((group) => group.items.length),
-      type,
-      token,
-      date,
-    );
+    const history = filterLive(live.activity, type, token, date);
     return (
       <div style={frame}>
         <LiveHistory
           go={go}
           onBack={leave}
-          mainnet={mainnet}
+          history={history}
           type={type}
           setType={setType}
           refreshing={refreshing}
@@ -198,12 +191,12 @@ export function ActivityScreens({ id, go, back }: { id: string; go: Go; back?: (
   );
 }
 
-const HIST_CHIPS = ['All', 'Sent', 'Received', 'Swaps', 'Private', 'Vault', 'Mainnet', 'Testnet'];
+const HIST_CHIPS = [...TYPES.map(t => t === 'Vault moves' ? 'Vault' : t), 'Mainnet', 'Testnet'];
 
-function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed, onRefresh, onFilter, showSheet, draft, setDraft, onClose, onReset, onApply }: {
+function LiveHistory({ go, onBack, history, type, setType, refreshing, refreshed, onRefresh, onFilter, showSheet, draft, setDraft, onClose, onReset, onApply }: {
   go: Go;
   onBack?: () => void;
-  mainnet: { day: string; items: (Row & { hash?: string })[] }[];
+  history: LiveActivity[];
   type: string;
   setType: (v: string) => void;
   refreshing: boolean;
@@ -218,23 +211,10 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
   onApply: () => void;
 }) {
   const live = useLiveFrame();
-  const mainRows = mainnet.flatMap((group) => group.items.map((item) => ({ ...item, day: group.day, net: 'mainnet' as const })));
-  const testRows = (live?.activity ?? [])
-    .flatMap((group) => group.items.map((item) => ({ ...item, day: group.day })))
-    .filter((row) => !isMainnetActivity(row))
-    .map((row) => ({ ...row, net: 'testnet' as const }));
   const chip = type === 'Vault moves' ? 'Vault' : type;
-  const rows = [...mainRows, ...testRows].filter((row) => {
-    if (chip === 'Mainnet') return row.net === 'mainnet';
-    if (chip === 'Testnet') return row.net === 'testnet';
-    if (chip === 'All') return true;
-    if (chip === 'Sent') return row.kind === 'sent' || row.kind === 'private';
-    if (chip === 'Received') return row.kind === 'received';
-    if (chip === 'Swaps') return row.kind === 'swap';
-    if (chip === 'Private') return row.kind === 'private';
-    if (chip === 'Vault') return row.kind === 'vault';
-    return true;
-  });
+  const rows = history.flatMap(group => group.items.map(item => ({
+    ...item, day: group.day, net: isMainnetActivity(item) ? 'mainnet' : 'testnet',
+  })));
   function pickChip(label: string) {
     setType(label === 'Vault' ? 'Vault moves' : label);
   }
@@ -249,6 +229,7 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
             return (
               <button
                 key={label}
+                aria-pressed={on}
                 type="button"
                 onClick={() => pickChip(label)}
                 style={{
@@ -282,6 +263,7 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
           const tone = inbound ? '#3ddc84' : row.amount.trim().startsWith('-') ? '#f25252' : '#fff';
           return (
             <button
+              disabled={!row.hash}
               key={`${row.hash ?? row.title}-${row.sub}-${row.net}`}
               type="button"
               onClick={() => {
@@ -290,7 +272,7 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
               }}
               style={histCard}
             >
-              <span style={{ ...kindMark, background: inbound ? 'rgba(61,220,132,0.16)' : row.kind === 'private' || row.kind === 'vault' ? 'rgba(172,202,254,0.14)' : 'rgba(255,92,92,0.12)' }}>
+              <span style={{ ...kindMark, background: inbound ? 'rgba(61,220,132,0.16)' : row.kind === 'private' || row.kind === 'vault' || row.kind === 'swap' ? 'rgba(172,202,254,0.14)' : 'rgba(255,92,92,0.12)' }}>
                 <Icon kind={row.kind} />
               </span>
               <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
@@ -298,8 +280,8 @@ function LiveHistory({ go, onBack, mainnet, type, setType, refreshing, refreshed
                 <span style={{ display: 'block', marginTop: 3, fontSize: 12, color: '#8b9097', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.day} · {row.sub}</span>
               </span>
               <span style={{ textAlign: 'right', flexShrink: 0, maxWidth: 120 }}>
-                <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: tone, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.amount}</span>
-                <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: '#8b9097' }}>{row.net === 'testnet' ? 'Testnet' : 'Mainnet'}</span>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: tone, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>{row.amount}</span>
+                <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: '#8b9097' }}>{row.net === 'testnet' ? 'Arxon Testnet' : row.fiat || 'Mainnet'}</span>
               </span>
             </button>
           );
@@ -329,7 +311,12 @@ function filterLive(groups: LiveActivity[], type: string, token: string, date = 
     .map((group) => ({
       ...group,
       items: group.items.filter((row) => {
-        const typeOk = !kind || row.kind === kind || (kind === 'sent' && row.kind === 'private');
+        const typeOk = type === 'Mainnet' ? isMainnetActivity(row)
+          : type === 'Testnet' ? !isMainnetActivity(row)
+          : type === 'Shield' ? row.model === 'shield'
+          : type === 'Unshield' ? row.model === 'unshield'
+          : type === 'Private' ? row.model === 'private' || row.kind === 'private'
+          : !kind || row.kind === kind || (kind === 'sent' && row.kind === 'private');
         const tokenOk = token === 'All tokens' || row.token === token || row.token === `t${token}`;
         return typeOk && tokenOk;
       }),
@@ -461,7 +448,7 @@ function Detail({ id, go, leave }: { id: string; go: Go; leave: () => void }) {
           <p style={{ margin: '16px 0 0', textAlign: 'center', fontSize: 20, fontWeight: 700, padding: '0 12px' }}>{title}</p>
           <p style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 28, fontWeight: 700, padding: '0 12px', wordBreak: 'break-word', lineHeight: 1.2 }}>{amount}</p>
           {fiat ? <p style={{ margin: '6px 0 0', textAlign: 'center', fontSize: 14, color: '#8b9097' }}>{fiat}</p> : null}
-          <span style={{ marginTop: 12, minHeight: 28, borderRadius: 14, background: '#12301f', color: '#3ddc97', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', padding: '0 14px' }}>{status}</span>
+          <span style={{ marginTop: 12, minHeight: 28, borderRadius: 14, background: status === 'Successful' ? '#12301f' : status === 'Failed' ? '#321719' : '#1c2025', color: status === 'Successful' ? '#3ddc97' : status === 'Failed' ? '#ff999b' : '#d3dbea', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', padding: '0 14px' }}>{status}</span>
         </div>
         <div style={{ marginTop: 16, padding: '4px 16px', ...sheetGlass, borderRadius: 22 }}>
           {rows.map(([label, value], index) => (
@@ -613,7 +600,7 @@ const histRow: CSSProperties = { width: '100%', border: 'none', background: '#1c
 const histCard: CSSProperties = {
   width: '100%',
   border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(10,12,16,0.88)',
+  background: '#0b0b0c',
   color: '#fff',
   borderRadius: 18,
   padding: '12px 14px',

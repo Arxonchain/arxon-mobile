@@ -42,6 +42,25 @@ const CATEGORY_LABELS: Record<string, string> = {
   dice_refund: 'Dice refund',
 };
 
+const filters = ['All', 'Credits', 'Deductions', 'Mining', 'Rewards', 'Referrals', 'Nexus', 'Arena', 'Other'];
+function pointsGroup(category: string) {
+  if (category === 'mining') return 'Mining';
+  if (category === 'referral') return 'Referrals';
+  if (['task','checkin','campaign','social'].includes(category)) return 'Rewards';
+  if (category?.startsWith('arena_')) return 'Arena';
+  if (category?.startsWith('nexus_')) return 'Nexus';
+  return 'Other';
+}
+function matchesPoints(entry: LedgerEntry, filter: string) {
+  if (filter === 'All') return true;
+  if (filter === 'Credits') return entry.amount > 0;
+  if (filter === 'Deductions') return entry.amount < 0;
+  return pointsGroup(entry.category) === filter;
+}
+function points(value: number) {
+  return value.toLocaleString(undefined, {maximumFractionDigits: 8});
+}
+
 function relTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
@@ -57,6 +76,9 @@ function relTime(iso: string) {
 export default function PointsHistoryV2() {
   const { user } = useAuth();
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
+  const [filter, setFilter] = useState('All');
+  const [failed, setFailed] = useState(false);
+  const visible = entries.filter(entry => matchesPoints(entry,filter));
   const [loading, setLoading] = useState(true);
 
   const fetchHistory = useCallback(async (silent = false) => {
@@ -71,6 +93,7 @@ export default function PointsHistoryV2() {
         .limit(100);
 
       if (error) throw error;
+      setFailed(false);
       setEntries(
         (data || []).map((row: any) => ({
           id: row.id,
@@ -82,13 +105,14 @@ export default function PointsHistoryV2() {
         }))
       );
     } catch (err) {
+      setFailed(true);
       console.error('Failed to load points history:', err);
     } finally {
       setLoading(false);
     }
   }, [user]);
 
-  useEffect(() => { void fetchHistory(); }, [fetchHistory]);
+  useEffect(() => { void fetchHistory(true); }, [fetchHistory]);
 
   useEffect(() => {
     if (!user) return;
@@ -109,17 +133,33 @@ export default function PointsHistoryV2() {
     <V2Page pull={pull}>
       <ProfileHead
         title="Points history"
-        subtitle="Credits and deductions"
+        subtitle="Latest 100 entries · ARX-P"
       />
       <div style={{ padding: '0 16px 12px' }}>
+        <div role="group" aria-label="Filter points" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '4px 0 14px' }}>
+          {filters.map(name => (
+            <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}
+              style={{ flexShrink: 0, padding: '0 15px', minHeight: 40, borderRadius: 22, border: '1px solid #29292b',
+                background: filter === name ? '#accafe' : '#0b0b0c', color: filter === name ? '#050505' : '#fff', fontFamily: 'inherit', fontWeight: 600 }}>
+              {name}
+            </button>
+          ))}
+        </div>
         <MineLoad waiting={loading} extra={pull.busy} kind="rows" rowCount={6} radius={22}>
-          {entries.length === 0 ? (
+          {failed ? (
+            <GlassSheet>
+              <EmptyCopy title="Couldn’t load points" body="Check your connection and try again." />
+              <button type="button" style={{ width: '100%', minHeight: 44, background: '#accafe', color: '#050505', border: 0, borderRadius: 16 }} onClick={() => void fetchHistory()}>Retry</button>
+            </GlassSheet>
+          ) : visible.length === 0 && entries.length > 0 ? (
+            <GlassSheet><EmptyCopy title="No matching entries" body="Select All to see recent activity." /></GlassSheet>
+          ) : entries.length === 0 ? (
             <GlassSheet>
               <EmptyCopy title="No history yet" body="Complete tasks, mine, or use Nexus and activity will show here." />
             </GlassSheet>
           ) : (
-            <GlassSheet title={`${entries.length} entries`}>
-              {entries.map((entry) => {
+            <GlassSheet title={`${visible.length} of ${entries.length} entries`}>
+              {visible.map((entry) => {
                 const credit = entry.amount > 0;
                 const label = CATEGORY_LABELS[entry.category] || entry.category;
                 return (
@@ -129,7 +169,7 @@ export default function PointsHistoryV2() {
                     icon={credit ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                     glyphBg={credit ? 'rgba(61,220,132,0.22)' : 'rgba(242,82,82,0.22)'}
                     title={entry.description || label}
-                    sub={`${label} · ${relTime(entry.created_at)}${entry.balance_after != null ? ` · ${Math.round(entry.balance_after).toLocaleString()} ARX-P` : ''}`}
+                    sub={`${label} · ${relTime(entry.created_at)}${entry.balance_after != null ? ` · Balance ${points(entry.balance_after)} ARX-P` : ''}`}
                     trailing={
                       <span style={{
                         fontSize: 13,
@@ -138,7 +178,7 @@ export default function PointsHistoryV2() {
                         flexShrink: 0,
                         fontVariantNumeric: 'tabular-nums',
                       }}>
-                        {credit ? '+' : ''}{Math.round(entry.amount).toLocaleString()}
+                        {credit ? '+' : ''}{points(entry.amount)}
                       </span>
                     }
                   />

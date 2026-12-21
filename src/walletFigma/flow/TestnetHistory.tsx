@@ -73,6 +73,7 @@ function HistoryLine({ row, go, sheet }: { row: Item; go: Go; sheet?: boolean })
   return (
     <button
       type="button"
+      disabled={!row.hash}
       onClick={() => {
         if (row.hash) void live?.openTx(row.hash, { detail: 'full' });
         go(row.to || 'tx');

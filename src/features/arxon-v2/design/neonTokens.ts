@@ -11,8 +11,8 @@ export const neon = {
   purple: '#accafe',
   purpleGlow: 'rgba(172,202,254,0.28)',
   arena: '#accafe',
-  deep: '#0a0c10',
-  panel: 'rgba(10,12,16,0.88)',
+  deep: '#050505',
+  panel: 'rgba(11,11,12,0.96)',
   panelBorder: 'rgba(255,255,255,0.08)',
   text: '#ffffff',
   textMuted: '#8c8f99',
@@ -21,7 +21,7 @@ export const neon = {
 
 export const sheetCard = {
   border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(10,12,16,0.88)',
+  background: 'rgba(11,11,12,0.96)',
   backdropFilter: 'blur(22px)',
   WebkitBackdropFilter: 'blur(22px)',
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',

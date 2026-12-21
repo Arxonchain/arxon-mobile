@@ -3,7 +3,7 @@ export const v2 = {
   font: "'Creato Display', -apple-system, system-ui, sans-serif",
 
   brand: {
-    deep: 'hsl(225 30% 3%)',
+    deep: '#050505',
     surface: 'hsl(225 28% 7%)',
     raised: 'hsl(225 24% 11%)',
     steel: 'hsl(215 35% 62%)',

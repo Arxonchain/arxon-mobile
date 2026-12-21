@@ -956,6 +956,7 @@ function HomePayments({ go, tone }: { go: Go; tone?: 'sheet' }) {
           type="button"
           onClick={() => {
             const hash = 'hash' in row ? row.hash : undefined;
+            if (live?.app && !hash) return;
             if (hash) void live?.openTx(hash, { detail: 'full' });
             go(row.to || 'tx');
           }}
@@ -1567,8 +1568,8 @@ const notchedFill: CSSProperties = {
   display: 'block',
   height: PILL_H,
   borderRadius: 16,
-  background: 'transparent',
-  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.34)',
+  background: '#0b0b0c',
+  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.18)',
   ...notchedMask,
 };
 const notchedFillLight: CSSProperties = {
@@ -1595,12 +1596,12 @@ const notchedLabel: CSSProperties = {
   position: 'absolute',
   left: 0,
   right: 0,
-  top: NOTCH_R,
+  top: NOTCH_R + 2,
   height: PILL_H,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontSize: 10,
+  fontSize: 12,
   fontWeight: 600,
   letterSpacing: 0.04,
   color: '#fff',

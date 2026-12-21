@@ -17,7 +17,7 @@ export default function WalletMine() {
         style={{
           minHeight: '100%',
           height: '100%',
-          background: '#0a0c10',
+          background: '#050505',
           paddingTop: 'max(56px, calc(env(safe-area-inset-top, 0px) + 44px))',
           paddingBottom: 24,
         }}

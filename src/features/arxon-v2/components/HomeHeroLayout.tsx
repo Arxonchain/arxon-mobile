@@ -26,7 +26,7 @@ export function HomeHeroBalance({ balance }: { balance: number }) {
   return (
     <div
       style={{
-        padding: '52px 20px 44px',
+        padding: '32px 20px 30px',
         textAlign: 'center',
       }}
     >
@@ -276,7 +276,7 @@ function MineNetToggle({
         boxSizing: 'border-box',
         padding: pad,
         borderRadius: 20,
-        background: '#050608',
+        background: '#050505',
         border: '1px solid rgba(255,255,255,0.08)',
       }}
     >
@@ -318,7 +318,6 @@ export function MiningHistoryCard({
   earnedPoints,
   remainingSeconds,
   pointsPerHour,
-  boostPercentage,
   onMine,
   onClaim,
   loading,
@@ -349,7 +348,7 @@ export function MiningHistoryCard({
   const pts = Math.floor(Math.max(0, earnedPoints));
   const canClaim = !!sessionMaxed || pts >= MIN_CLAIM_ARX;
   const miningLive = isMining && !sessionMaxed;
-  const rateValue = pointsPerHour.toFixed(boostPercentage > 0 ? 1 : 0);
+  const rateValue = pointsPerHour.toLocaleString(undefined, { maximumFractionDigits: 2 });
   const controlBusy = !!(loading || claiming);
 
   return (
@@ -437,15 +436,15 @@ export function MiningHistoryCard({
           >
             <div>
               <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#5c6370' }}>
-                Mining /hr
+                Hourly rate
               </p>
               <p style={{ margin: '2px 0 0', fontSize: 14, fontWeight: 650, color: '#0c1018', lineHeight: 1.2 }}>
-                {rateValue}
+                {rateValue} ARX-P
               </p>
             </div>
             <div>
               <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#5c6370' }}>
-                Point mining
+                Session earnings
               </p>
               <p
                 style={{
@@ -469,7 +468,7 @@ export function MiningHistoryCard({
             </div>
             <div>
               <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#5c6370' }}>
-                Time
+                Time remaining
               </p>
               <p
                 style={{
