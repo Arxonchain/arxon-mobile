@@ -1,3 +1,4 @@
+import { labV2 } from '@/chainWallet/labV2';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
@@ -32,6 +33,7 @@ export function ReceiveScreens({ id, go, back }: { id: string; go: Go; back?: ()
   const [nets, setNets] = useState<Net[]>(() => listNetworks(net));
   const [selected, setSelected] = useState(() => selectedNetwork(net).id);
   const [shielded, setShielded] = useState(false);
+  const [networkError,setNetworkError] = useState(false);
   const [focus, setFocus] = useState('name');
   const [form, setForm] = useState(() =>
     net === 'testnet' && !(live?.app ? live.testnetAdded : sessionStore.testnetAdded())
@@ -52,6 +54,11 @@ export function ReceiveScreens({ id, go, back }: { id: string; go: Go; back?: ()
   }
 
   function save() {
+    if (live?.app && labV2) {
+      if (net !== 'testnet') return;
+      void live.enableTestnet(DEFAULT_RPC).then(() => go('testnet', false)).catch(() => setNetworkError(true));
+      return;
+    }
     const row = saveNetwork(form, net);
     setForm({ name: '', rpc: '', chain: '', symbol: '', explorer: '' });
     if (!row) {
@@ -99,7 +106,17 @@ export function ReceiveScreens({ id, go, back }: { id: string; go: Go; back?: ()
         <Networks nets={nets} selected={selected} onPick={pick} onAdd={() => go('add-network')} onClose={leave} />
       )}
       {id === 'add-network' && (
-        <AddNetwork form={form} setForm={setForm} focus={focus} setFocus={setFocus} onSave={save} leave={leave} />
+        live?.app && labV2 ? (
+          <div style={{ padding: 'max(56px, env(safe-area-inset-top)) 20px 20px' }}>
+            <button type="button" onClick={leave} style={{ background: 'transparent', color: '#accafe', border: 0, minHeight: 44 }}>Back</button>
+            <h2>{net === 'testnet' ? 'Arxon Testnet' : 'Supported networks'}</h2>
+            {net === 'testnet' ? <>
+              <p>Chain {ARXON.id} · tARX</p><p style={{ color: '#b9bec8' }}>{DEFAULT_RPC}</p>
+              <button type="button" style={solidFlow} onClick={save}>Enable Arxon Testnet</button>
+              {networkError && <p role="alert">Couldn’t enable Testnet. Check your connection and try again.</p>}
+            </> : <p>Custom networks are unavailable in this build.</p>}
+          </div>
+        ) : <AddNetwork form={form} setForm={setForm} focus={focus} setFocus={setFocus} onSave={save} leave={leave} />
       )}
     </div>
   );
@@ -107,9 +124,9 @@ export function ReceiveScreens({ id, go, back }: { id: string; go: Go; back?: ()
 
 function receiveCopy(current: Net, liveApp: boolean) {
   const arxon = !liveApp || current.scope === 'testnet' || current.asset === 'ARX' || current.asset === 'ARXt' || current.asset === 'tARX';
-  const caption = arxon ? 'Your Arxon address' : `Your ${current.name} address`;
+  const caption = arxon ? 'Your Arxon Testnet address' : `Your ${current.name} address`;
   const warn = arxon
-    ? 'Only send ARX and Arxon-network assets to this address. Other assets may be lost.'
+    ? 'Receive only Arxon Testnet assets here. Do not send mainnet funds.'
     : `Only send ${current.asset} on ${current.name} to this address. Other assets may be lost.`;
   return { caption, warn, privacy: arxon };
 }
@@ -175,13 +192,13 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
     ? null
     : showingKey
       ? 'Shielded key. Private pay into this vault uses it, and the amount stays hidden.'
-      : 'Public address. Anyone can send ARX here, and that payment is visible.';
+      : 'Public address. Anyone can send tARX here, and that payment is visible.';
   const warn = showingKey
     ? 'Only send a private payment to this shielded key. A normal transfer will not arrive here.'
     : stablecoin
       ? `Only send ${stablecoin} on ${chainName} to this address. ${stablecoin} on another chain will not arrive.`
       : copy.warn;
-  const [chainQr, setChainQr] = useState<string | null>(null);
+  const [chainQr, setChainQr] = useState<{ address: string; url: string } | null>(null);
 
   useEffect(() => {
     if (!showingKey || !shieldedKey) {
@@ -200,26 +217,25 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
   }, [showingKey, shieldedKey]);
 
   useEffect(() => {
-    const chainAddress = (stablecoin && stableChain === 'solana') || asset === 'SOL' || asset === 'BTC';
-    if (!chainAddress || !address) {
+    if (!live?.app || showingKey || !address) {
       setChainQr(null);
       return;
     }
     let cancel = false;
     void qrDataUrl(address).then((url) => {
-      if (!cancel) setChainQr(url);
+      if (!cancel) setChainQr({ address, url });
     }).catch(() => {
       if (!cancel) setChainQr(null);
     });
     return () => {
       cancel = true;
     };
-  }, [stablecoin, stableChain, asset, address]);
+  }, [live?.app, showingKey, address]);
 
   // Never substitute a public QR or a previous account's QR for a pending shielded key.
   const displayQr = showingKey
     ? (shieldedKey && shieldQr?.key === shieldedKey ? shieldQr.url : '')
-    : chainQr || qrSrc;
+    : !live?.app ? qrSrc : chainQr?.address === address ? chainQr.url : '';
   const pull = usePullRefresh(() => live?.refresh?.());
   async function copyShown() {
     if (!shown) return;
@@ -284,12 +300,12 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
         ) : (
           <div style={{ width: 264, height: 264, margin: '22px auto 0' }}><SkelBone h={264} r={24} frost /></div>
         )}
-        <p style={{ margin: '18px 0 0', textAlign: 'center', fontSize: 13, color: '#8b9097' }}>{showingKey ? 'Shielded key' : stablecoin ? `Your ${chainName} address` : copy.caption}</p>
-        <p style={{ margin: '8px 12px 0', textAlign: 'center', fontSize: 15, fontWeight: 500, wordBreak: 'break-all' }}>{shown || (showingKey ? (live?.shieldedKeyIssue || 'Your shielded key is not ready yet.') : stablecoin && stableChain === 'solana' ? 'Your Solana address is not ready yet.' : '')}</p>
+        <p style={{ margin: '18px 0 0', textAlign: 'center', fontSize: 13, color: '#8b9097' }}>{showingKey ? 'Shielded receiving address' : stablecoin ? `Your ${chainName} address` : copy.caption}</p>
+        <p style={{ margin: '8px auto 0', maxWidth: '28ch', fontFamily: 'monospace', textAlign: 'center', fontSize: 14, lineHeight: 1.5, wordBreak: 'break-all' }}>{shown || (showingKey ? (live?.shieldedKeyIssue || 'Your shielded key is not ready yet.') : stablecoin && stableChain === 'solana' ? 'Your Solana address is not ready yet.' : '')}</p>
         {live?.app ? (
           <div style={{ marginTop: 12 }}>
             <HintCard
-              title={showingKey ? 'Shielded key' : about ? 'Public address' : undefined}
+              title={showingKey ? 'Private payment' : about ? 'Public address' : undefined}
               body={warn}
             />
           </div>
@@ -325,7 +341,7 @@ function Networks({ nets, selected, onPick, onAdd, onClose }: { nets: Net[]; sel
   return (
     <>
       <NoteStatus />
-      <div style={{ position: 'absolute', left: 16, top: 64, width: 358, height: 48, borderRadius: 24, background: '#11161f' }} />
+      <div style={{ position: 'absolute', left: 16, top: 64, width: 358, height: 48, borderRadius: 24, background: '#0b0b0c' }} />
       <div style={{ position: 'absolute', left: 16, top: 140, width: 358, height: 220, borderRadius: 20, background: '#0b0f16' }} />
       <NetworkSheet nets={nets} selected={selected} onPick={onPick} onAdd={onAdd} onClose={onClose} />
     </>
@@ -334,17 +350,20 @@ function Networks({ nets, selected, onPick, onAdd, onClose }: { nets: Net[]; sel
 
 /** 12.02 Select network as a bottom sheet. `fixed` pins it to the app frame so it covers the tab bar. */
 export function NetworkSheet({ nets, selected, onPick, onAdd, onClose, fixed = false }: { nets: Net[]; selected: string; onPick: (id: string) => void; onAdd: () => void; onClose: () => void; fixed?: boolean }) {
-  const height = Math.max(524, 83 + (nets.length + 1) * 84 + 100 + 52 + 24);
+  const live = useLiveFrame();
+  const managed = !!live?.app && labV2;
+  const choices = managed ? nets.filter(n => !n.custom) : nets;
+  const height = 83 + choices.length * 84 + (managed ? 70 : 110);
   return (
     <div style={{ position: fixed ? 'fixed' : 'absolute', inset: 0, zIndex: fixed ? 9 : 'auto' }}>
       <button type="button" aria-label="Close" onClick={onClose} style={{ position: 'absolute', inset: 0, border: 'none', background: 'rgba(0,0,0,0.55)', padding: 0, cursor: 'pointer' }} />
       <NoteStatus />
-      <div style={{ position: 'absolute', left: 0, ...(fixed ? { bottom: 0, height: Math.min(height, 640), overflowY: 'auto' as const, WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' } : { top: 844 - height, height }), width: 390, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '28px 28px 0 0' }}>
+      <div style={{ position: 'absolute', left: 0, ...(fixed ? { bottom: 0, height: Math.min(height, 640), overflowY: 'auto' as const, WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' } : { top: 844 - height, height }), width: 390, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '28px 28px 0 0' }}>
         <div style={{ position: 'absolute', left: 170, top: 9, width: 48, height: 4, borderRadius: 2, background: '#2a3447' }} />
         <p style={{ position: 'absolute', left: 23, top: 31, margin: 0, fontSize: 20, fontWeight: 700 }}>Select network</p>
-        {nets.map((net, index) => (
-          <button key={net.id} type="button" onClick={() => onPick(net.id)} style={{ ...netBtn, top: 83 + index * 84, borderColor: net.id === selected ? '#accafe' : '#2a3447', background: net.id === selected ? '#11161f' : '#1c2025' }}>
-            <span style={{ width: 44, height: 44, borderRadius: 22, background: net.scope === 'mainnet' && !net.custom ? '#1c2a44' : '#11161f', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        {choices.map((net, index) => (
+          <button key={net.id} type="button" onClick={() => onPick(net.id)} style={{ ...netBtn, top: 83 + index * 84, borderColor: net.id === selected ? '#accafe' : '#2a3447', background: net.id === selected ? '#0b0b0c' : '#1c2025' }}>
+            <span style={{ width: 44, height: 44, borderRadius: 22, background: net.scope === 'mainnet' && !net.custom ? '#1c2a44' : '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <FigmaImg src={art(net.icon)} width={20} height={20} />
             </span>
             <span style={{ flex: 1, textAlign: 'left' }}>
@@ -358,16 +377,16 @@ export function NetworkSheet({ nets, selected, onPick, onAdd, onClose, fixed = f
             )}
           </button>
         ))}
-        <button type="button" onClick={onAdd} style={{ ...netBtn, top: 83 + nets.length * 84, background: '#1c2025' }}>
-          <span style={{ width: 44, height: 44, borderRadius: 22, background: '#11161f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {managed ? <p style={{ position: 'absolute', left: 20, right: 20, top: 83 + choices.length * 84, margin: 0, fontSize: 13, lineHeight: 1.4, color: '#b9bec8' }}>This wallet supports the listed networks. Custom nodes are unavailable in this build.</p> :
+        <button type="button" onClick={onAdd} style={{ ...netBtn, top: 83 + choices.length * 84, background: '#1c2025' }}>
+          <span style={{ width: 44, height: 44, borderRadius: 22, background: '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <FigmaImg src={art('plus.svg')} width={20} height={20} />
           </span>
           <span style={{ flex: 1, textAlign: 'left' }}>
             <span style={{ display: 'block', fontSize: 16, fontWeight: 600 }}>Custom RPC</span>
             <span style={{ display: 'block', marginTop: 3, fontSize: 13, color: '#8b9097' }}>Add your own node</span>
           </span>
-        </button>
-        <button type="button" onClick={onAdd} style={{ position: 'absolute', left: 15, top: 83 + nets.length * 84 + 100, width: 358, height: 52, borderRadius: 14, border: '1px solid #2a3447', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>Add network</button>
+        </button>}
         <div aria-hidden style={{ height }} />
       </div>
     </div>
@@ -410,7 +429,7 @@ function AddNetwork({ form, setForm, focus, setFocus, onSave, leave }: {
             />
           </label>
         ))}
-        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: '#11161f', border: '1px solid #2a3447', borderRadius: 16, padding: '12px 16px' }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: '#0b0b0c', border: '1px solid #2a3447', borderRadius: 16, padding: '12px 16px' }}>
           <img src={art('info-card.svg')} alt="" width={16} height={16} style={{ width: 16, height: 16, flex: '0 0 16px', objectFit: 'contain', display: 'block' }} />
           <p style={{ margin: 0, flex: 1, fontSize: 13, color: '#8b9097', lineHeight: 1.35, textAlign: 'left' }}>Only add networks you trust. A malicious network can see your activity.</p>
         </div>

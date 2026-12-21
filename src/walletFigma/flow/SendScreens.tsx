@@ -117,10 +117,11 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
   }
   const dest = (picked || who).trim();
   const shownTo = live?.app ? dest : picked || 'arx1q8x4…t7c2n4p';
+  const precision = token.id === 'btc' ? 8 : token.id === 'sol' ? 9 : stableMainnet ? 6 : 18;
   const numeric = Number(amount);
-  const overBalance = Number.isFinite(numeric) && numeric > available + 1e-9;
+  const overBalance = Number.isFinite(numeric) && numeric > available;
   const readyAmount = Number.isFinite(numeric) && numeric > 0 && !overBalance;
-  const shownAmount = readyAmount ? formatAmount(numeric) : live?.app ? '0.00' : '25.00';
+  const shownAmount = readyAmount ? (live?.app ? amount.replace(/\.$/, '') : formatAmount(numeric)) : live?.app ? '0.00' : '25.00';
   const stableSend = token.id === 'usdt' || token.id === 'usdc';
   const unitUsd = live?.app ? (live.usdOf(token.symbol) || liveTokenUsd(live, net, token.id)) : rate(token) || (token.id === 'arx' ? 0.42 : 0);
   const fiat = (readyAmount || overBalance ? numeric : live?.app ? 0 : 25) * unitUsd;
@@ -137,6 +138,12 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
           tokenId={tokenId}
           note={unavailable}
           onPick={(next) => {
+            if (live?.app && net === 'testnet' && next !== 'arx') {
+              setUnavailable('Only tARX transfers are available on Arxon Testnet.');
+              return;
+            }
+            setWho('');
+            setPicked('');
             setUnavailable(null);
             setTokenId(next);
             setStableChain('ethereum');
@@ -150,7 +157,7 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
       {id === 'send-who' && (
         <PickWho
           query={who}
-          setQuery={setWho}
+          setQuery={(text) => { setPicked(''); setWho(text); }}
           picked={picked}
           symbol={token.symbol}
           chain={stableChain}
@@ -170,15 +177,15 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
           vaulted={vaulted}
           flags={flags}
           onFlag={(index) => setFlags((prev) => prev.map((on, i) => (i === index ? !on : on)))}
-          onKey={(key) => setAmount((prev) => punch(prev, key))}
+          onKey={(key) => setAmount((prev) => { const next = punch(prev, key); return (next.split('.')[1]?.length ?? 0) <= precision ? next : prev; })}
           onMax={() => {
             let max = live?.app ? available : available - (token.id === 'arx' ? 0.0004 : 0);
             if (live?.app && token.id === 'eth') max = Math.max(0, available - 0.0005);
             if (live?.app && token.id === 'sol') max = Math.max(0, available - 0.00001);
             if (live?.app && token.id === 'btc') max = Math.max(0, available - 0.00003);
-            setAmount(rawNum(Math.max(0, max)));
+            setAmount(rawNum(Math.max(0, max), precision));
           }}
-          onPaste={(text) => setWho(text)}
+          onPaste={(text) => { setPicked(''); setWho(text.trim()); }}
           ready={readyAmount}
           priceLabel={priceLabel}
           showChain={stableMainnet}
@@ -335,7 +342,7 @@ function PickWho({ query, setQuery, picked, symbol, chain, showChain, onChain, o
           <LiveHead title="Send to" onBack={leave} />
           <label style={{ ...frostField, height: 52, padding: '0 15px' }}>
             <FigmaImg src={art('search.svg')} width={20} height={20} style={frostIcon} />
-            <input ref={fieldRef} className="send-input frost-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Address or name" aria-label="Address or name" style={frostInput} />
+            <input ref={fieldRef} className="send-input frost-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Recipient address" aria-label="Recipient address" style={frostInput} />
             <button type="button" aria-label="Scan" onClick={() => go('send-qr')} style={iconBtn}><FigmaImg src={art('scan.svg')} width={20} height={20} style={frostIcon} /></button>
           </label>
           <button
@@ -408,7 +415,7 @@ function Amount({ token, who, amount, available, vaulted, flags, onFlag, onKey, 
   const net = useWalletNetwork();
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   const typed = Number(String(amount).replace(/,/g, ''));
-  const over = Number.isFinite(typed) && typed > available + 1e-9;
+  const over = Number.isFinite(typed) && typed > available;
   const canReview = ready && !over;
   const privacy = false;
   const privacyTop = vaulted ? 412 : 364;
@@ -568,13 +575,22 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
   ];
   const fromLabel = (live?.accountLabel || 'Account 01').replace(/^Account\s+/i, 'Acc ');
   const sendQty = Number(String(amount).replace(/,/g, ''));
-  const over = !!live?.app && Number.isFinite(sendQty) && sendQty > available + 1e-9;
-  const feeWait = !!live?.app && quoted.busy;
+  const over = !!live?.app && Number.isFinite(sendQty) && sendQty > available;
+  const feeWait = !!live?.app && (quoted.busy || quoted.unavailable);
+  const inProgress = useRef(false);
   const shownFee = live?.app ? quoted.feeLabel : feeLabel;
   const [feeWarn, setFeeWarn] = useState<string | null>(over ? `Not enough ${token.symbol}` : null);
   useEffect(() => {
     if (over) {
       setFeeWarn(`Not enough ${token.symbol}`);
+      return;
+    }
+    if (live?.app && quoted.unavailable) {
+      setFeeWarn('Fee unavailable. Pull down to retry.');
+      return;
+    }
+    if (live?.app && net === 'testnet' && token.id === 'arx' && sendQty + quoted.fee > available) {
+      setFeeWarn('Leave enough tARX for the network fee.');
       return;
     }
     if (!live?.app || quoted.busy || quoted.fee <= 0) {
@@ -590,13 +606,13 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
               : (token.id === 'usdt' || token.id === 'usdc') ? { fee: quoted.fee, pay: 'eth' as const }
                 : null;
     setFeeWarn(pay ? feeCovers(pay, sendQty, live.ethBalance, live.solBalance, live.btcBalance) : null);
-  }, [over, token.symbol, token.id, chain, quoted.busy, quoted.fee, sendQty, live]);
+  }, [over, available, net, quoted.unavailable, token.symbol, token.id, chain, quoted.busy, quoted.fee, sendQty, live]);
   function confirm() {
     if (!live?.app) {
       go('send-success');
       return;
     }
-    if (submitted || feeWait) return;
+    if (submitted || feeWait || inProgress.current || !(sendQty > 0) || !Number.isFinite(sendQty)) return;
     if (over || feeWarn) {
       setErr(feeWarn || `Not enough ${token.symbol}`);
       return;
@@ -608,6 +624,7 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
     }
     setErr(null);
     const testnet = net === 'testnet';
+    inProgress.current = true;
     go('send-success');
     void live.send(token.symbol, to, amount.replace(/,/g, ''), testnet, 'home', undefined, chain).catch((e) => {
       if (!alive.current) return;
@@ -640,15 +657,16 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
         {live?.app ? <PullHint pull={pull.pull} busy={pull.busy} /> : null}
         <div style={{ textAlign: 'left' }}>
           <p style={{ margin: 0, fontSize: 14, color: '#8b9097' }}>You are sending</p>
-          <p style={{ margin: '6px 0 0', fontSize: 40, fontWeight: 700 }}>{amount} {token.symbol}</p>
+          <p style={{ margin: '6px 0 0', fontSize: amount.length > 12 ? 26 : 40, overflowWrap: 'anywhere', fontWeight: 700 }}>{amount} {token.symbol}</p>
           {priceLabel ? <p style={{ margin: '6px 0 0', fontSize: 15, color: '#8b9097' }}>≈ {priceLabel}</p> : null}
         </div>
         <CardLoad extra={quoted.busy || pull.busy} kind="frost" h={148}>
         <div style={{ marginTop: 16, boxSizing: 'border-box', padding: live?.app ? '8px 14px' : '8px 16px', ...(live?.app ? frostPanel : { background: '#1c2025', borderRadius: 16, border: '1px solid #2a3447' }) }}>
           {live?.app ? (
             <>
+              <FrostLine label="Network" value={networkLabel} />
               <FrostLine label="From" value={fromLabel} />
-              <FrostLine label="To" value={briefAddr(to)} />
+              <FrostLine label="To" value={to} />
               <FrostLine label="Amount" value={`${amount} ${token.symbol}`} />
               <FrostLine label="Network fee" value={shownFee} />
               <FrostLine label="Total" value={total} />
@@ -670,7 +688,7 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
         {priv && token.id === 'arx' ? <p style={{ margin: '12px 0 0', fontSize: 12, color: '#8b9097', lineHeight: 1.4, textAlign: 'left' }}>Hidden fields stay off the public record. This can’t be undone once confirmed.</p> : null}
         {shownErr ? <p style={{ margin: '12px 0 0', fontSize: 12, color: submitted || flightHere?.phase === 'done' ? '#accafe' : '#f25252', lineHeight: 1.35 }}>{shownErr}</p> : null}
         <div style={{ marginTop: 16 }}>
-          <SwipeConfirm label={submitted ? 'Submitted' : 'Confirm and send'} disabled={!!submitted || feeWait || !!feeWarn || over} onConfirm={() => confirm()} />
+          <SwipeConfirm label={submitted ? 'Submitted' : 'Confirm and send'} disabled={!!submitted || feeWait || !!feeWarn || over || !(sendQty > 0)} onConfirm={() => confirm()} />
         </div>
         <button type="button" onClick={() => { live?.clearFlight(); leave(); }} style={{ ...ghost, position: 'relative', left: 0, top: 0, width: '100%', marginTop: 10 }}>Cancel</button>
       </div>
@@ -867,7 +885,7 @@ function TokenMark({ id }: { id: string }) {
   }
   if (id === 'sol') {
     return (
-      <span style={{ width: 44, height: 44, borderRadius: 22, background: '#9945ff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#fff', fontSize: 14, fontWeight: 700 }}>S</span>
+      <img src="/wallet-figma/welcome/sol.png" alt="" width={44} height={44} style={{ borderRadius: '50%', flexShrink: 0 }} />
     );
   }
   if (id === 'btc') return <img src={art('btc.svg')} alt="" width={46} height={46} style={{ margin: -1 }} />;
@@ -931,8 +949,9 @@ function punch(prev: string, key: string) {
   return `${prev}${key}`;
 }
 
-function rawNum(value: number) {
-  const text = value.toFixed(8).replace(/\.?0+$/, '');
+function rawNum(value: number, precision: number) {
+  const [whole, fraction = ''] = value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 }).split('.');
+  const text = (whole + '.' + fraction.slice(0, precision)).replace(/\.?0+$/, '');
   return text === '' ? '0' : text;
 }
 

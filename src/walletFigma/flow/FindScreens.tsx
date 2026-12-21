@@ -220,7 +220,7 @@ function AddToken({ go, leave }: { go: Go; leave: () => void }) {
             </div>
           </div>
         )}
-        <div style={{ ...tip, background: '#11161f', border: '1px solid #2a3447' }}>
+        <div style={{ ...tip, background: '#0b0b0c', border: '1px solid #2a3447' }}>
           <span style={infoBubble}><FigmaImg src={art('info.svg')} width={16} height={16} /></span>
           <span style={{ width: 262, fontSize: 13, color: '#8b9097', lineHeight: 1.35 }}>Anyone can create a token with any name. Only add tokens from sources you trust.</span>
         </div>
@@ -296,7 +296,7 @@ function NoteRow({ item, last }: { item: { title: string; body: string; time: st
     <>
       <button type="button" onClick={item.onOpen} disabled={!item.onOpen} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: 'inherit', fontFamily: font.sans, textAlign: 'left', padding: 0, cursor: item.onOpen ? 'pointer' : 'default' }}>
       <div style={{ minHeight: 74, display: 'flex', alignItems: 'flex-start', gap: 12, padding: '15px 15px 12px' }}>
-        <span style={{ width: 44, height: 44, borderRadius: 22, background: '#11161f', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <span style={{ width: 44, height: 44, borderRadius: 22, background: '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <FigmaImg src={art(noteIcon(item.icon))} width={20} height={20} />
         </span>
         <span style={{ flex: 1, minWidth: 0, paddingTop: 0 }}>
@@ -371,7 +371,7 @@ function TokenIcon({ kind }: { kind: 'arx' | 'btc' | 'eth' | 'usdc' | 'usdt' | '
   }
   if (kind === 'sol') {
     return (
-      <span style={{ width: 40, height: 40, borderRadius: 20, background: '#9945ff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#fff', fontSize: 13, fontWeight: 700 }}>S</span>
+      <img src="/wallet-figma/welcome/sol.png" alt="" width={40} height={40} style={{ borderRadius: '50%', flexShrink: 0 }} />
     );
   }
   if (kind === 'btc') return <FigmaImg src={art('btc.svg')} width={40} height={40} />;
@@ -398,7 +398,7 @@ const tip: CSSProperties = { background: '#1c2025', borderRadius: 16, display: '
 const infoBubble: CSSProperties = { width: 36, height: 36, borderRadius: 18, background: '#2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const iconBtn: CSSProperties = { width: 40, height: 40, minWidth: 40, minHeight: 40, border: 'none', background: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const box: CSSProperties = { background: '#1c2025', borderRadius: 14, boxSizing: 'border-box' };
-const secondaryBtn: CSSProperties = { position: 'absolute', left: 16, top: 744, width: 358, height: 52, borderRadius: 14, border: '1px solid #2a3447', background: '#11161f', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
+const secondaryBtn: CSSProperties = { position: 'absolute', left: 16, top: 744, width: 358, height: 52, borderRadius: 14, border: '1px solid #2a3447', background: '#0b0b0c', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
 const primaryBtn: CSSProperties = { position: 'absolute', left: 16, top: 744, width: 358, height: 52, borderRadius: 14, border: 'none', background: '#accafe', color: '#0c1018', fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
 const noteCard: CSSProperties = { position: 'absolute', left: 16, width: 358, background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, boxSizing: 'border-box', overflow: 'hidden' };
 const groupLabel = (top: number): CSSProperties => ({ position: 'absolute', left: 24, top, margin: 0, fontSize: 12, fontWeight: 600, color: '#8b9097' });

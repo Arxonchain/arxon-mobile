@@ -14,6 +14,9 @@ import {
   estimateReceive,
   maxSpendable,
   quotedReceive,
+  quoteExpired,
+  toBaseUnits,
+  sameWalletAddress,
   SWAP_TOKENS,
   swapFeeLabel,
   swapToken,
@@ -49,7 +52,16 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
   const payBal = live ? tokenBalance(live, payTok) : 0;
   const numeric = Number(amount);
   const ready = Number.isFinite(numeric) && numeric > 0;
-  const over = payBal > 0 && numeric > payBal;
+  const over = ready && (!Number.isFinite(payBal) || payBal <= 0 || numeric > payBal);
+  const submitting = useRef(false);
+  const [, updateTime] = useState(0);
+  useEffect(() => {
+    if (!quote) return;
+    const timer = window.setInterval(() => {
+      if (quoteExpired(quote)) { window.clearInterval(timer); updateTime(v => v + 1); }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [quote]);
   const quoteFn = live?.quoteSwap;
   const quoteFnRef = useRef(quoteFn);
   quoteFnRef.current = quoteFn;
@@ -72,6 +84,8 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
   };
 
   useEffect(() => {
+    setQuote(null);
+    setErr(null);
     if (!ready || over) {
       setQuote(null);
       setQuoteErr(null);
@@ -106,7 +120,7 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
       cancel = true;
       window.clearTimeout(t);
     };
-  }, [amount, over, pay, ready, recv, retry, waitingAddr]);
+  }, [amount, over, pay, ready, recv, retry, waitingAddr, fromAddr, toAddr]);
 
   const lifiOut = quote && quote.fromId === pay && quote.toId === recv
     ? quotedReceive(quote.estimate.toAmount, quote.action?.toToken?.decimals || recvTok.decimals)
@@ -117,9 +131,10 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
   const estOut = estimateReceive(numeric, usdPrice(payTok, prices), usdPrice(recvTok, prices));
   const shownOut = lifiOut > 0 ? lifiOut : estOut;
   const estimated = !(lifiOut > 0) && estOut > 0;
-  const tool = quote?.toolDetails?.name || quote?.tool || 'Route';
+  const tool = quote?.toolDetails?.name || quote?.tool || '—';
   const seconds = quote?.estimate.executionDuration;
-  const canReview = ready && !over && !!quote && lifiOut > 0 && !quoting && (quote.signable || !!(quote.transactionRequest?.data || quote.transactionRequest?.to));
+  const expired = !!quote && quoteExpired(quote);
+  const canReview = ready && !over && !!quote && !expired && matchesSwap(quote,payTok,recvTok,amount,fromAddr,toAddr) && lifiOut > 0 && !quoting && (quote.signable || !!(quote.transactionRequest?.data || quote.transactionRequest?.to));
   const payFiat = format(tokenUsd(payTok, numeric, prices));
   const lifiUsd = Number(quote?.estimate.toAmountUSD);
   const recvFiat = format(
@@ -146,11 +161,16 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
   function pickMax() {
     if (payBal <= 0) return;
     const next = maxSpendable(payBal, payTok);
-    setAmount(next === '0' ? amountFromBalance(payBal, 1, payTok) : next);
+    setAmount(next);
   }
 
   async function confirm() {
-    if (!live?.executeSwap || !quote) return;
+    if (!live?.executeSwap || !quote || busy || submitting.current) return;
+    if (!canReview || quoteExpired(quote)) {
+      setErr('Check the balance and refresh the quote before reviewing again.');
+      return;
+    }
+    submitting.current = true;
     setErr(null);
     setBusy(true);
     try {
@@ -160,6 +180,7 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Swap failed. Nothing extra was sent.');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -190,7 +211,7 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
       <Shell>
         <style>{`.swap-search::placeholder{color:#8b9097}`}</style>
         <button type="button" aria-label="Close" onClick={closeToSwap} style={{ position: 'absolute', inset: 0, border: 'none', background: 'rgba(0,0,0,0.6)', padding: 0, cursor: 'pointer' }} />
-        <div style={{ position: 'absolute', left: 0, top: 180, width: 390, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '24px 24px 0 0', padding: '10px 16px calc(28px + env(safe-area-inset-bottom, 0px))', maxHeight: 664, overflowY: 'auto' }}>
+        <div style={{ position: 'absolute', left: 0, top: 180, width: 390, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '24px 24px 0 0', padding: '10px 16px calc(28px + env(safe-area-inset-bottom, 0px))', maxHeight: 664, overflowY: 'auto' }}>
           <div style={{ width: 36, height: 4, borderRadius: 2, background: '#5c5f64', margin: '0 auto' }} />
           <p style={{ margin: '14px 0 0', fontSize: 20, fontWeight: 700 }}>Select token</p>
           <label style={{ marginTop: 14, height: 44, borderRadius: 14, background: '#1c2025', display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px' }}>
@@ -232,10 +253,9 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
         recvFiat={recvFiat}
         tool={tool}
         seconds={seconds}
-        feeApplied={!!quote.feeApplied}
-        feeLabel={swapFeeLabel(quote, format)}
-        quoting={quoting}
-        quoteErr={quoteErr}
+        feeLabel={quote.estimate?.feeCosts?.some(row => Number(row.amountUSD) > 0) ? swapFeeLabel(quote, format) : 'Unavailable'}
+        quoting={quoting || !canReview}
+        quoteErr={expired ? 'Quote expired. Go back and refresh the quote.' : !canReview && !quoting ? 'Review the updated balance and route.' : quoteErr}
         err={err}
         busy={busy}
         onConfirm={() => void confirm()}
@@ -245,7 +265,8 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
     );
   }
 
-  const cta = canReview
+  const retryable = !over && (expired || !!quoteErr || (!!quote && !canReview && !quoting));
+  const cta = over ? 'Not enough ' + payTok.symbol : retryable ? 'Refresh quote' : canReview
     ? 'Review'
     : quoting || waitingAddr
       ? 'Finding route…'
@@ -256,8 +277,8 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
           : 'Enter an amount';
 
   const rate = estOut > 0 && numeric > 0 ? shownOut / numeric : 0;
-  const feeName = payTok.chain === recvTok.chain ? 'Swap fee' : 'Bridge fee';
-  const feeValue = quoting ? '…' : swapFeeLabel(quote, format);
+  const feeName = 'Estimated fees';
+  const feeValue = quoting ? '…' : quote ? quote.estimate?.feeCosts?.some(row => Number(row.amountUSD) > 0) ? swapFeeLabel(quote, format) : 'Unavailable' : '—';
 
   return (
     <Shell>
@@ -293,21 +314,21 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
         <div style={{ marginTop: 16, padding: '8px 14px', ...sheetGlass, borderRadius: 18 }}>
           <Row label="Rate" value={rate > 0 ? `1 ${payTok.symbol} ≈ ${showQty(rate, recvTok.symbol)}` : '—'} />
           <Row label="Route" value={quoting ? 'Finding route…' : quoteErr ? 'No route' : tool} />
-          <Row label={feeName} value={quote && !quote.feeApplied ? 'Not applied' : feeValue} />
+          <Row label={feeName} value={feeValue} />
           <Row label="Min received" value={minOut > 0 ? showQty(minOut, recvTok.symbol) : '—'} />
         </div>
         {quoteErr ? <p style={{ margin: '12px 4px 0', color: '#f25252', fontSize: 12, lineHeight: 1.35 }}>{quoteErr}</p> : null}
         <button
           type="button"
-          disabled={quoting || waitingAddr || (!canReview && !quoteErr)}
+          disabled={over || quoting || waitingAddr || (!canReview && !retryable)}
           onClick={() => {
-            if (quoteErr) {
+            if (retryable) {
               setRetry((n) => n + 1);
               return;
             }
             go('swap-review');
           }}
-          style={{ ...action, position: 'relative', left: 0, top: 0, width: '100%', marginTop: 20, height: 48, borderRadius: 12, background: canReview || quoteErr ? '#accafe' : '#1c2025', color: canReview || quoteErr ? '#0c1018' : '#5c5f64' }}
+          style={{ ...action, position: 'relative', left: 0, top: 0, width: '100%', marginTop: 20, height: 48, borderRadius: 12, background: canReview || retryable ? '#accafe' : '#1c2025', color: canReview || retryable ? '#0c1018' : '#5c5f64' }}
         >
           {cta}
         </button>
@@ -318,10 +339,10 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
 }
 
 function Review({
-  pay, recv, amount, out, minOut, payFiat, recvFiat, tool, seconds, feeApplied, feeLabel, quoting, quoteErr, err, busy, onConfirm, leave, refresh,
+  pay, recv, amount, out, minOut, payFiat, recvFiat, tool, seconds, feeLabel, quoting, quoteErr, err, busy, onConfirm, leave, refresh,
 }: {
   pay: SwapToken; recv: SwapToken; amount: number; out: number; minOut: number; payFiat: string; recvFiat: string; tool: string; seconds?: number;
-  feeApplied: boolean; feeLabel: string; quoting: boolean; quoteErr: string | null; err: string | null; busy: boolean;
+  feeLabel: string; quoting: boolean; quoteErr: string | null; err: string | null; busy: boolean;
   onConfirm: () => void; leave: () => void; refresh: () => Promise<void>;
 }) {
   const live = useLiveFrame();
@@ -355,7 +376,7 @@ function Review({
             <FrostLine label="Min received" value={showQty(minOut, recv.symbol)} />
             <FrostLine label="Route" value={tool} />
             <FrostLine label="Time" value={eta} />
-            <FrostLine label={pay.chain === recv.chain ? 'Swap fee' : 'Bridge fee'} value={feeApplied ? feeLabel : 'Not applied'} />
+            <FrostLine label={'Estimated fees'} value={feeLabel} />
             <FrostLine label="To" value={shortDest(live, recv)} />
           </div>
           <div style={{ marginTop: 12 }}>
@@ -496,6 +517,14 @@ function HomeBar() {
       <div style={{ position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)', width: 134, height: 5, borderRadius: 100, background: '#fff' }} />
     </div>
   );
+}
+
+function matchesSwap(quote: LifiQuote, from: SwapToken, to: SwapToken, amount: string, sender: string, recipient: string) {
+  try {
+    return quote.fromId === from.id && quote.toId === to.id &&
+      quote.action.fromAmount === toBaseUnits(amount, from.decimals) &&
+      sameWalletAddress(quote.action.fromAddress, sender) && sameWalletAddress(quote.action.toAddress, recipient);
+  } catch { return false; }
 }
 
 function tokenBalance(live: NonNullable<ReturnType<typeof useLiveFrame>>, token: SwapToken) {

@@ -44,7 +44,7 @@ import { useWc } from '@/chainWallet/wcProvider';
 import { activePhrase } from './phraseWords';
 import { beforeGo, type NavDecision } from './liveNav';
 import { useWalletModeActions } from './ModeShell';
-import { destAddressFor, executeQuote, quoteExpired, quoteSwap as requestSwapQuote, swapStatus, swapToken, type LifiQuote } from '@/chainWallet/swap';
+import { toBaseUnits, destAddressFor, executeQuote, quoteExpired, quoteSwap as requestSwapQuote, swapStatus, swapToken, type LifiQuote } from '@/chainWallet/swap';
 import {
   addressesFromMnemonic,
   mainnetReceiveAddress,
@@ -835,7 +835,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           return;
         }
         const dest = to.trim();
-        if (isArxonStable(symbol)) {
+        if (isArxonStable(symbol) || (testnet && !isArxonSymbol(symbol))) {
           throw new Error('USDT/USDC ARX-20 transfers are not wired yet.');
         }
         if (testnet || isArxonSymbol(symbol)) {
@@ -983,13 +983,20 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       const from = swapToken(fromId);
       const to = swapToken(toId);
       if (!from || !to) throw new Error('Unknown swap asset.');
+      const balances: Record<string, number> = {
+        btc: altBal.btc, sol: altBal.sol, eth: num(eth.ETH), usdt: num(eth.USDT),
+        usdc: num(eth.USDC), 'usdt-sol': altBal.usdt, 'usdc-sol': altBal.usdc,
+      };
+      const available = balances[from.id];
+      if (!Number.isFinite(available) || !(Number(amount) > 0) || Number(amount) > available)
+        throw new Error('Insufficient balance. Review your amount.');
+      if (quoteExpired(quote) || quote.fromId !== from.id || quote.toId !== to.id ||
+          quote.action.fromAmount !== toBaseUnits(amount, from.decimals))
+        throw new Error('Quote changed or expired. Review a fresh quote.');
       const flying = startFlight({ screen: 'swap-review', done: 'swap-success', title: `Swap ${from.symbol}` });
       try {
-        const fresh = quoteExpired(quote)
-          ? await requestSwapQuote({ from, to, amount, addrs: addrsNow() })
-          : quote;
         const result = await executeQuote({
-          quote: fresh,
+          quote,
           from,
           to,
           mnemonic: wallet.mnemonic,
@@ -1023,7 +1030,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         throw new Error(detail);
       }
     },
-    [alt?.btc, alt?.eth, alt?.sol, startFlight, trackFlight, wallet.accountIndex, wallet.address, wallet.mnemonic],
+    [alt?.btc, alt?.eth, alt?.sol, altBal, eth, startFlight, trackFlight, wallet.accountIndex, wallet.address, wallet.mnemonic],
   );
 
   const scanQr = useCallback(() => scanAddressQr(), []);
@@ -1187,10 +1194,10 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     setRpcUrl: wallet.setRpcUrl,
     testnetAdded,
     enableTestnet: async (rpc?: string) => {
-      sessionStore.setTestnetAdded(true);
-      setTestnetAdded(true);
       await wallet.setRpcUrl(rpc?.trim() || DEFAULT_RPC);
       await wallet.setNetwork('arxon');
+      sessionStore.setTestnetAdded(true);
+      setTestnetAdded(true);
     },
     openFaucet: () => {
       void openArxonFaucet();

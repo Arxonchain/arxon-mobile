@@ -413,9 +413,6 @@ function LiveMainnetHome({
           <NotchedPill label="Swap" onClick={() => go('swap')}>
             <FigmaImg src={art('swap.svg')} width={14} height={14} />
           </NotchedPill>
-          <NotchedPill label="Buy" onClick={() => go('buy')}>
-            <FigmaImg src={art('buy.svg')} width={14} height={14} />
-          </NotchedPill>
         </div>
       </div>
 

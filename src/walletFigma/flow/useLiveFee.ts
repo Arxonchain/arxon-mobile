@@ -7,15 +7,22 @@ import type { EthereumToken } from '@/chainWallet/networks';
 import { quoteSolanaFee } from '@/chainWallet/solanaSend';
 import { useLiveFrame } from './liveFrame';
 
-function qtyLabel(value: number, symbol: string) {
-  if (!Number.isFinite(value) || value <= 0) return `0 ${symbol}`;
-  const digits = value >= 1 ? 4 : value >= 0.0001 ? 6 : 8;
-  return `${value.toLocaleString('en-US', { maximumFractionDigits: digits })} ${symbol}`;
+function feeText(fee: number) {
+  return fee.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 18 });
 }
 
-function amountLabel(value: number, symbol: string) {
-  const digits = Number.isInteger(value) ? 2 : value >= 1 ? 4 : 6;
-  return `${value.toLocaleString('en-US', { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits })} ${symbol}`;
+// Add decimal strings without rounding the entered amount to a display precision.
+function reviewTotal(raw: string, symbol: string, fee: number, unit: string) {
+  const amount = raw.replace(/,/g, '').trim();
+  const cost = feeText(fee);
+  if (symbol.toUpperCase() !== unit.toUpperCase()) return `${amount} ${symbol} + ${cost} ${unit}`;
+  if (!/^\d+(\.\d*)?$/.test(amount) || !/^\d+(\.\d+)?$/.test(cost)) return 'Unavailable';
+  const [a, b = ''] = amount.split('.');
+  const [c, d = ''] = cost.split('.');
+  const scale = Math.max(b.length, d.length, 2);
+  const sum = BigInt(a + b.padEnd(scale, '0')) + BigInt(c + d.padEnd(scale, '0'));
+  const digits = String(sum).padStart(scale + 1, '0');
+  return digits.slice(0, -scale) + '.' + digits.slice(-scale).replace(/0+$/, '').padEnd(2, '0') + ' ' + unit;
 }
 
 export function useLiveFee(opts: {
@@ -57,14 +64,10 @@ export function useLiveFee(opts: {
     };
   }, [opts.disabled, live?.app, live?.address, live?.rpcUrl, live?.btcAddress, live?.solAddress, opts.amount, opts.to, opts.symbol, opts.testnet, opts.chain, tick, unitGuess]);
 
-  const sendQty = Number(String(opts.amount).replace(/,/g, '')) || 0;
-  const feeLabel = busy ? 'Checking…' : qtyLabel(fee, unit);
-  const same = unit.toUpperCase() === unitGuess.toUpperCase() || unit.toUpperCase() === opts.symbol.toUpperCase();
-  const totalLabel = !busy && same && fee > 0
-    ? amountLabel(sendQty + fee, unitGuess)
-    : amountLabel(sendQty, unitGuess);
-
-  return { fee, unit, busy, requote, feeLabel, totalLabel };
+  const unavailable = !busy && (!Number.isFinite(fee) || fee <= 0 || feeText(fee) === '0');
+  const feeLabel = busy ? 'Checking…' : unavailable ? 'Unavailable' : feeText(fee) + ' ' + unit;
+  const totalLabel = busy || unavailable ? feeLabel : reviewTotal(opts.amount, /^(ARX|ARXT|TARX)$/i.test(opts.symbol) ? unitGuess : opts.symbol, fee, unit);
+  return { fee, unit, busy, requote, feeLabel, totalLabel, unavailable };
 }
 
 async function quoteFee(
