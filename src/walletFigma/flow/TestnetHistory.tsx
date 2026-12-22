@@ -1,3 +1,4 @@
+import { readPrivacyUi } from '@/walletFigma/privacyPrefs';
 import { PhraseCheck } from './PhraseCheck';
 import { useState } from 'react';
 import { font } from '@/walletFigma/tokens';
@@ -88,7 +89,7 @@ function HistoryLine({ row, go, sheet }: { row: Item; go: Go; sheet?: boolean })
         <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.title}</span>
         <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#8b9097', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.day} · {row.sub}</span>
       </span>
-      <span style={{ fontSize: 13, fontWeight: 600, textAlign: 'right', flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.amount}</span>
+      <span style={{ fontSize: 13, fontWeight: 600, textAlign: 'right', flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{readPrivacyUi().hideActivity ? '••••' : row.amount}</span>
     </button>
   );
 }

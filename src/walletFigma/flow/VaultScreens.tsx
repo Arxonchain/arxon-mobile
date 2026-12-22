@@ -357,12 +357,13 @@ function Amount({ id, token, to, amount, leave, onKey, go }: { id: string; token
           <span style={{ fontSize: live?.app ? Math.min(44, 400 / Math.max(1, amount.length)) : 56, fontWeight: 700, lineHeight: 1, color: over ? '#f25252' : '#fff' }}>{amount || '0'}</span>
           <span style={{ fontSize: 18, fontWeight: 600, color: '#accafe', marginBottom: 6 }}>{liveTicker(token, !!live?.app)}</span>
         </div>
-        <p style={{ margin: '8px 0 0', color: '#8b9097', fontSize: 15 }}>{live?.app && token === 'ARX' ? '$0.00' : `≈ ${money(fiat)}`}</p>
+        <p style={{ margin: '8px 0 0', color: '#8b9097', fontSize: 15 }}>{live?.app && token === 'ARX' ? 'Arxon Testnet' : `≈ ${money(fiat)}`}</p>
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 14 }}>
-        <span style={live?.app ? { ...frostAvail, color: over ? '#f25252' : '#0c1018' } : { ...pill, color: over ? '#f25252' : '#8b9097' }}>{spending ? 'Per payment' : 'Available'} {spending ? limit : available} {liveTicker(token, !!live?.app)}</span>
-        <Max onClick={() => fill(onKey, amount, max)} />
+        <span style={live?.app ? { ...frostAvail, color: over ? '#f25252' : '#0c1018' } : { ...pill, color: over ? '#f25252' : '#8b9097' }}>{spending ? 'Max per payment' : 'Available'} {spending ? limit : available} {liveTicker(token, !!live?.app)}</span>
+        <Max disabled={Number(max) <= 0} onClick={() => fill(onKey, amount, max)} />
       </div>
+      {spending && available === 0 && <p role="status" style={{textAlign:'center', color:'#accafe', fontSize:13}}>Shield tARX first or refresh your shielded balance.</p>}
       {over && <p style={{ margin: '10px 0 0', textAlign: 'center', color: '#f25252', fontSize: 13 }}>{spending ? 'This exceeds the largest available note.' : 'Not enough on Home'}</p>}
       </div>
       {flightHere?.detail ? <p style={{ margin: '8px 18px 0', textAlign: 'center', color: flightHere.phase === 'error' ? '#f25252' : '#accafe', fontSize: 12 }}>{flightHere.detail}</p> : null}
@@ -475,7 +476,7 @@ function Review({ id, token, amount, to, mask, setMask, go, leave }: { id: strin
         <div style={{ textAlign: 'left', marginTop: 4, padding: '0 18px' }}>
           <p style={{ margin: 0, color: '#8b9097', fontSize: 14 }}>{verb}</p>
           <p style={{ margin: '8px 0 0', fontSize: 32, fontWeight: 700 }}>{amountText}</p>
-          <p style={{ margin: '6px 0 0', color: '#8b9097' }}>$0.00</p>
+          <p style={{ margin: '6px 0 0', color: '#8b9097' }}>Arxon Testnet</p>
         </div>
         <div style={{ margin: '12px 18px 0', ...frostPanel, padding: '8px 14px' }}>
           <FrostLine label="From" value={fromText} />
@@ -497,11 +498,15 @@ function Review({ id, token, amount, to, mask, setMask, go, leave }: { id: strin
             go(shielding ? 'vault-pending' : paying ? 'priv-pending' : 'unshield-pending');
             return;
           }
+          if (shielding && (quoted.busy || quoted.unavailable)) {
+            setErr('Wait for the network fee or pull down to refresh.');
+            return;
+          }
           if (paying && !isShieldedPk(to)) {
             setErr('Private pay needs the other wallet’s shielded key.');
             return;
           }
-          if (!shielding && !paying && !/^0x[0-9a-fA-F]{40}$/.test(to.trim())) {
+          if (!shielding && !paying && !validPublicTarget(to)) {
             setErr('Unshield needs a 0x address.');
             return;
           }
@@ -1001,23 +1006,41 @@ function UnshieldWho({ leave, onSelf, onOther }: { leave: () => void; onSelf: ()
   );
 }
 
+function validPublicTarget(raw: string) {
+  return /^0x[0-9a-fA-F]{40}$/.test(raw.trim()) && !/^0x0{40}$/.test(raw.trim());
+}
+
 function PayAddress({ id, value, setValue, leave, onNext, self }: { id: string; value: string; setValue: (v: string) => void; leave: () => void; onNext: () => void; self?: string | null }) {
   const paying = id === 'priv-addr';
   const fieldRef = useRef<HTMLInputElement>(null);
-  const ready = paying ? isShieldedPk(value) : /^0x[0-9a-fA-F]{40}$/.test(value.trim());
+  const [scanError, setScanError] = useState('');
+  const ready = paying ? isShieldedPk(value) : validPublicTarget(value);
   const live = useLiveFrame();
   if (live?.app) {
     return (
       <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#050505', padding: 'max(54px, env(safe-area-inset-top, 0px)) 18px 16px', boxSizing: 'border-box' }}>
         <LiveHead title={paying ? 'Private pay' : 'Unshield'} onBack={leave} />
         <label style={{ ...itemCard, ...frostField, minHeight: 52, padding: '0 14px' }}>
-          <input className="frost-input" ref={fieldRef} value={value} onChange={(e) => setValue(e.target.value.trim())} placeholder={paying ? 'Shielded key' : '0x address'} style={frostInput} />
+          <input className="frost-input" ref={fieldRef} value={value} onChange={(e) => setValue(e.target.value.trim())} placeholder={paying ? 'Shielded receiving address' : '0x address'} style={frostInput} />
         </label>
-        <button type="button" onPointerDown={onPasteTap((text) => setValue(text.trim()), fieldRef)} style={{ ...liveGhost, height: 44, marginTop: 10 }}>Paste</button>
+        <div style={{display:'flex', gap:10, marginTop:10}}>
+          <button type="button" onPointerDown={onPasteTap(text => { setScanError(''); setValue(text.trim()); }, fieldRef)} style={{...liveGhost, flex:1, height:44}}>Paste</button>
+          <button type="button" style={{...liveGhost, flex:1, height:44}} onClick={async () => {
+            setScanError('');
+            setValue('');
+            try {
+              const raw = (await live.scanQr()).trim();
+              if (!raw) return;
+              if (paying ? isShieldedPk(raw) : validPublicTarget(raw)) setValue(raw);
+              else setScanError(paying ? 'Scan a shielded receiving address.' : 'Scan a public 0x address.');
+            } catch { setScanError('Scan unavailable. Paste the address instead.'); }
+          }}>Scan QR</button>
+        </div>
+        {scanError && !value && <p role="alert" style={{color:'#ff8585'}}>{scanError}</p>}
         {!paying && self ? <p style={{ margin: '10px 2px 0', color: '#5c5f64', fontSize: 12 }}>Your address is {shortAddr(self)}</p> : null}
         <div style={{ marginTop: 12 }}>
           <HintCard
-            title={paying ? 'Shielded key only' : 'Public address'}
+            title={paying ? 'Shielded receiving address only' : 'Public address'}
             body={paying ? 'Paste the shielded key of the wallet you are paying. A public address cannot receive this.' : 'Enter the 0x address that should receive the public balance.'}
           />
         </div>
@@ -1035,7 +1058,7 @@ function PayAddress({ id, value, setValue, leave, onNext, self }: { id: string; 
         {paying ? 'Paste the shielded key of the wallet you are paying. A public address cannot receive this.' : 'Enter the 0x address that should receive the public balance.'}
       </p>
       <label style={{ margin: '16px 18px 0', minHeight: 56, borderRadius: 14, background: '#1c2025', border: '1px solid #2a3447', display: 'flex', alignItems: 'center', padding: '0 14px', gap: 8 }}>
-        <input ref={fieldRef} value={value} onChange={(e) => setValue(e.target.value.trim())} placeholder={paying ? 'Shielded key' : '0x address'} style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 15 }} />
+        <input ref={fieldRef} value={value} onChange={(e) => setValue(e.target.value.trim())} placeholder={paying ? 'Shielded receiving address' : '0x address'} style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 15 }} />
       </label>
       <button type="button" onPointerDown={onPasteTap((text) => setValue(text.trim()), fieldRef)} style={{ margin: '12px 18px 0', height: 44, borderRadius: 14, border: '1px solid #2a3447', background: 'transparent', color: '#accafe', fontFamily: font.sans, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Paste</button>
       {!paying && self ? <p style={{ margin: '12px 18px 0', color: '#5c5f64', fontSize: 12 }}>Your address is {shortAddr(self)}</p> : null}
@@ -1371,11 +1394,12 @@ function Mini({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-function Max({ onClick }: { onClick: () => void }) {
+function Max({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
   const live = useLiveFrame();
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
       style={live?.app
         ? { height: 36, minWidth: 56, padding: '0 14px', border: 'none', borderRadius: 12, background: '#3d6dff', color: '#fff', fontFamily: font.sans, fontSize: 13, fontWeight: 700, cursor: 'pointer' }

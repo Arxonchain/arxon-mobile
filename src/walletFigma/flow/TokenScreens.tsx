@@ -1,3 +1,4 @@
+import { readPrivacyUi } from '@/walletFigma/privacyPrefs';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
@@ -163,7 +164,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
     go(live?.app && net === 'testnet' ? 'testnet' : (empty ? 'home' : 'home-funded'), false);
   };
   const sendTo = live?.app ? 'send-token' : frame.vaultFunds ? 'send-amount-vault' : 'send-token';
-  const swapTo = live?.app ? 'swap' : frame.vaultFunds ? 'swap-vault' : 'swap';
+  const swapTo = live?.app && net === 'testnet' ? 'activity' : live?.app ? 'swap' : frame.vaultFunds ? 'swap-vault' : 'swap';
 
   if (live?.app) {
     return (
@@ -301,7 +302,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
           </span>
           <span style={{ flex: 1 }} />
           <span style={{ width: 110, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'right' }}>
-            <span style={{ fontSize: 15, fontWeight: 600, color: inbound ? '#3ddc84' : '#fff' }}>{live?.hidden ? '••••' : row.amount}</span>
+            <span style={{ fontSize: 15, fontWeight: 600, color: inbound ? '#3ddc84' : '#fff' }}>{live?.hidden || readPrivacyUi().hideActivity ? '••••' : row.amount}</span>
             <span style={{ fontSize: 13, color: '#8b9097' }}>{row.fiat}</span>
           </span>
         </button>
@@ -487,13 +488,13 @@ function LiveToken({
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{row.title}</span>
                 <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#8b9097' }}>{row.sub}</span>
               </span>
-              <span style={{ fontSize: 14, fontWeight: 700, color: inbound ? '#3ddc84' : '#fff' }}>{live?.hidden ? '••••' : row.amount}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: inbound ? '#3ddc84' : '#fff' }}>{live?.hidden || readPrivacyUi().hideActivity ? '••••' : row.amount}</span>
             </button>
           );
         })}
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'max(40px, calc(28px + env(safe-area-inset-bottom, 0px)))', display: 'flex', justifyContent: 'center', gap: 8, padding: '0 24px', pointerEvents: 'none' }}>
-        <button type="button" onClick={() => go(swapTo)} style={{ ...ghostBtn, pointerEvents: 'auto' }}>Swap</button>
+        <button type="button" onClick={() => go(swapTo)} style={{ ...ghostBtn, pointerEvents: 'auto' }}>{swapTo === 'activity' ? 'History' : 'Swap'}</button>
         <button type="button" onClick={onReceive} style={{ ...ghostBtn, pointerEvents: 'auto' }}>Receive</button>
         <button type="button" onClick={() => go(sendTo)} style={{ ...sendBtn, pointerEvents: 'auto' }}>Send {symbol}</button>
       </div>

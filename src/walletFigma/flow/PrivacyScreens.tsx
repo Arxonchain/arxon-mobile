@@ -41,7 +41,7 @@ export function PrivacyScreens({ id, go, back, password, setPassword }: { id: st
   const [finger, setFinger] = useState(() => sessionStore.bioFinger() || sessionStore.biometrics());
   const [faceSend, setFaceSend] = useState(true);
   const [facePhrase, setFacePhrase] = useState(true);
-  const [faceVault, setFaceVault] = useState(true);
+  const [faceVault, setFaceVault] = useState(() => sessionStore.vaultLock());
   const expected = password.length >= 8 ? password : 'Arxon123!';
   const leave = (fallback: string) => (back ? back() : go(fallback, false));
 
@@ -126,19 +126,18 @@ function Settings(props: {
         <Back onClick={props.onBack} />
         <p style={headline}>Privacy</p>
         <p style={lead}>Control what Arxon shows and shares.</p>
-        <div style={heroCard}>
+        {live?.app ? <div style={heroCard}><span style={copy}><span style={rowTitle}>Payment privacy</span><span style={rowSub}>Public transfers stay public. Use Private pay for a shielded recipient.</span></span></div> : <div style={heroCard}>
           <span style={iconWrap}><FigmaImg src={art('shield.svg')} width={22} height={22} /></span>
           <span style={copy}>
             <span style={rowTitle}>Private mode</span>
             <span style={rowSub}>Applies your default privacy</span>
           </span>
           <Toggle name="Private mode" on={props.privateMode} onClick={() => props.setPrivateMode(!props.privateMode)} />
-        </div>
+        </div>}
         <p style={kicker}>DISPLAY</p>
         <div style={group}>
-          <ToggleRow title="Hide balance on launch" sub="Show only after unlock" on={props.hideLaunch} onClick={() => props.setHideLaunch(!props.hideLaunch)} />
-          <div style={divider} />
-          <ToggleRow title="Hide amounts in activity" sub="Mask values in history" on={props.hideActivity} onClick={() => props.setHideActivity(!props.hideActivity)} />
+          {!live?.app && <><ToggleRow title="Hide balance on launch" sub="Show only after unlock" on={props.hideLaunch} onClick={() => props.setHideLaunch(!props.hideLaunch)} /><div style={divider} /></>}
+          <ToggleRow title="Hide amounts in activity" sub="Mask amounts in activity lists" on={props.hideActivity} onClick={() => props.setHideActivity(!props.hideActivity)} />
         </div>
         <p style={kicker}>TRANSACTIONS</p>
         <div style={group}>
@@ -146,8 +145,7 @@ function Settings(props: {
             <span style={copy}><span style={rowTitle}>Default privacy</span><span style={rowSub}>Choose what each payment hides</span></span>
             <FigmaImg src={art('chev.svg')} width={16} height={16} />
           </button>
-          <div style={divider} />
-          <ToggleRow title="Screenshot protection" sub="Block captures in sensitive screens" on={props.shots} onClick={() => props.setShots(!props.shots)} />
+          {!live?.app && <><div style={divider} /><ToggleRow title="Screenshot protection" sub="Block captures in sensitive screens" on={props.shots} onClick={() => props.setShots(!props.shots)} /></>}
         </div>
         <p style={kicker}>SECURITY</p>
         <div style={group}>
@@ -250,7 +248,7 @@ function LockSheet({ value, onClose, onPick }: { value: string; onClose: () => v
   return (
     <>
       <button type="button" aria-label="Close" onClick={onClose} style={{ position: 'absolute', inset: 0, border: 'none', background: 'rgba(0,0,0,0.6)', zIndex: 3, cursor: 'pointer' }} />
-      <div style={{ position: 'absolute', left: 0, top: 395, width: 390, height: 449, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderBottom: 'none', borderRadius: '24px 24px 0 0', zIndex: 4, padding: '11px 16px 0' }}>
+      <div style={{ position: 'absolute', left: 0, top: 395, width: 390, height: 449, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #26272b', borderBottom: 'none', borderRadius: '24px 24px 0 0', zIndex: 4, padding: '11px 16px 0' }}>
         <div style={{ width: 36, height: 4, borderRadius: 2, background: '#5c5f64', margin: '0 auto' }} />
         <p style={{ margin: '14px 0 0', fontSize: 20, fontWeight: 700 }}>Auto-lock</p>
         <p style={{ margin: '8px 0 14px', fontSize: 13, color: '#8b9097', lineHeight: 1.4 }}>Lock Arxon after it’s been in the background for:</p>
@@ -382,7 +380,7 @@ function Face(props: {
         {live?.app ? (
           <label style={{ display: 'block', marginTop: 16 }}>
             <span style={{ display: 'block', marginBottom: 8, fontSize: 13, color: '#8b9097' }}>Wallet password</span>
-            <span style={{ height: 52, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 14px' }}>
+            <span style={{ height: 52, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #26272b', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 14px' }}>
               <input
                 type="password"
                 value={gate}
@@ -394,12 +392,13 @@ function Face(props: {
           </label>
         ) : null}
         {noteText ? <p style={{ ...note, color: noteText.includes('is on.') ? '#3ddc84' : busy ? '#accafe' : '#f25252' }}>{noteText}</p> : null}
-        <p style={kicker}>{live?.app ? 'REQUIRE BIOMETRICS FOR' : 'REQUIRE FACE ID FOR'}</p>
+        <p style={kicker}>{live?.app ? 'VAULT ACCESS' : 'REQUIRE FACE ID FOR'}</p>
         <div style={group}>
-          <ToggleRow title="Sending funds" sub="Confirm every transfer" on={props.send} onClick={() => props.setSend(!props.send)} />
+          {!live?.app && <><ToggleRow title="Sending funds" sub="Confirm every transfer" on={props.send} onClick={() => props.setSend(!props.send)} />
           <div style={divider} />
           <ToggleRow title="Viewing recovery phrase" sub="Extra check before it’s revealed" on={props.phrase} onClick={() => props.setPhrase(!props.phrase)} />
           <div style={divider} />
+          </>}
           <ToggleRow title="Opening the Vault" sub="Extra check before it opens" on={props.vault} onClick={() => props.setVault(!props.vault)} />
         </div>
         <p style={kicker}>PASSWORD</p>
@@ -434,7 +433,7 @@ function Change({ expected, onSave, persist, unlock, onBack, onDone }: { expecte
           <Field label="Current password" value={current} setValue={setCurrent} show={show[0]} toggle={() => setShow([!show[0], show[1], show[2]])} error={error} />
           <Field label="New password" value={next} setValue={setNext} show={show[1]} toggle={() => setShow([show[0], !show[1], show[2]])} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
-            {[0, 1, 2].map((i) => <span key={i} style={{ width: 76, height: 4, borderRadius: 2, background: i < bars ? (strength === 'Strong' ? '#3ddb85' : strength === 'Okay' ? '#accafe' : '#f25252') : '#2a3447' }} />)}
+            {[0, 1, 2].map((i) => <span key={i} style={{ width: 76, height: 4, borderRadius: 2, background: i < bars ? (strength === 'Strong' ? '#3ddb85' : strength === 'Okay' ? '#accafe' : '#f25252') : '#26272b' }} />)}
             <span style={{ marginLeft: 'auto', fontSize: 12, color: strength === 'Strong' ? '#3ddb85' : '#8b9097' }}>{strength}</span>
           </div>
           <Field label="Confirm new password" value={confirm} setValue={setConfirm} show={show[2]} toggle={() => setShow([show[0], show[1], !show[2]])} />
@@ -456,7 +455,7 @@ function Change({ expected, onSave, persist, unlock, onBack, onDone }: { expecte
           onSave(next);
           onDone();
         }}
-        style={{ ...primary, background: ready ? '#accafe' : '#1c2025', color: ready ? '#0c1018' : '#5c5f64' }}
+        style={{ ...primary, background: ready ? '#accafe' : '#0b0b0c', color: ready ? '#0c1018' : '#5c5f64' }}
       >
         Update password
       </button>
@@ -476,7 +475,7 @@ function Verify({ expected, unlock, unlockBiometric, onBack, onNext }: { expecte
         <p style={headline}>Confirm it’s you</p>
         <p style={lead}>Enter your password to view your recovery phrase.</p>
         <p style={{ margin: '8px 6px 8px', fontSize: 14, color: '#8b9097' }}>Password</p>
-        <div style={{ height: 56, boxSizing: 'border-box', background: '#1c2025', border: `1px solid ${error ? '#f25252' : '#2a3447'}`, borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 12 }}>
+        <div style={{ height: 56, boxSizing: 'border-box', background: '#0b0b0c', border: `1px solid ${error ? '#f25252' : '#26272b'}`, borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 12 }}>
           <input value={value} onChange={(e) => { setValue(e.target.value); setError(false); }} type={show ? 'text' : 'password'} style={input} />
           <button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow((v) => !v)} style={eyeBtn}>
             <FigmaImg src={show ? '/wallet-figma/create/eye.svg' : '/wallet-figma/eye-off.svg'} width={show ? 20 : 16} height={show ? 20 : 16} />
@@ -490,14 +489,14 @@ function Verify({ expected, unlock, unlockBiometric, onBack, onNext }: { expecte
           }
           if (value === expected) onNext();
           else setError(true);
-        }} style={{ ...primary, position: 'relative', left: 0, bottom: 'auto', width: '100%', marginTop: 16, height: 55, borderRadius: 8, background: value ? '#accafe' : '#1c2025', color: value ? '#0c1018' : '#5c5f64' }}>Continue</button>
+        }} style={{ ...primary, position: 'relative', left: 0, bottom: 'auto', width: '100%', marginTop: 16, height: 55, borderRadius: 8, background: value ? '#accafe' : '#0b0b0c', color: value ? '#0c1018' : '#5c5f64' }}>Continue</button>
         <button type="button" onClick={() => {
           if (unlockBiometric) {
             void unlockBiometric().then((ok) => (ok ? onNext() : setError(true)));
             return;
           }
           onNext();
-        }} style={{ marginTop: 12, width: '100%', height: 52, borderRadius: 14, border: '1px solid #2a3447', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 15, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        }} style={{ marginTop: 12, width: '100%', height: 52, borderRadius: 14, border: '1px solid #26272b', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 15, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           <FigmaImg src="/wallet-figma/unlock/face.svg" width={20} height={20} />
           Unlock with fingerprint or Face ID
         </button>
@@ -608,7 +607,7 @@ function WordGrid({ blur }: { blur?: boolean }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid #accafe', borderRadius: 12, overflow: 'hidden', filter: blur ? 'blur(6px)' : undefined }}>
       {slots.map((word, index) => (
-        <div key={index} style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', boxSizing: 'border-box', borderTop: index > 1 ? '1px solid #2a3447' : undefined, borderLeft: index % 2 ? '1px solid #2a3447' : undefined }}>
+        <div key={index} style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', boxSizing: 'border-box', borderTop: index > 1 ? '1px solid #26272b' : undefined, borderLeft: index % 2 ? '1px solid #26272b' : undefined }}>
           <span style={{ width: 20, color: '#8b9097', fontSize: 12, flexShrink: 0 }}>{index + 1}</span>
           <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>{!blur && resolved.usable ? word : '••••••'}</span>
         </div>
@@ -621,7 +620,7 @@ function Field({ label, value, setValue, show, toggle, error }: { label: string;
   return (
     <label style={{ display: 'block', marginTop: 16 }}>
       <span style={{ display: 'block', marginBottom: 8, fontSize: 13, color: '#8b9097' }}>{label}</span>
-      <span style={{ height: 52, boxSizing: 'border-box', background: '#1c2025', border: `1px solid ${error ? '#f25252' : '#2a3447'}`, borderRadius: 14, display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px' }}>
+      <span style={{ height: 52, boxSizing: 'border-box', background: '#0b0b0c', border: `1px solid ${error ? '#f25252' : '#26272b'}`, borderRadius: 14, display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px' }}>
         <input value={value} onChange={(e) => setValue(e.target.value)} type={show ? 'text' : 'password'} style={input} />
         <button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={toggle} style={eyeBtn}>
           <FigmaImg src={show ? '/wallet-figma/create/eye.svg' : '/wallet-figma/eye-off.svg'} width={show ? 20 : 16} height={show ? 20 : 16} />
@@ -672,7 +671,7 @@ function Toggle({ name, on, onClick }: { name: string; on: boolean; onClick: () 
 
 function Back({ onClick, floating }: { onClick: () => void; floating?: boolean }) {
   return (
-    <button type="button" aria-label="Back" onClick={onClick} style={{ position: floating ? 'absolute' : 'relative', left: floating ? 18 : 0, top: floating ? 56 : 0, width: 40, height: 40, border: 'none', borderRadius: 20, background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, zIndex: 2 }}>
+    <button type="button" aria-label="Back" onClick={onClick} style={{ position: floating ? 'absolute' : 'relative', left: floating ? 18 : 0, top: floating ? 56 : 0, width: 40, height: 40, border: 'none', borderRadius: 20, background: '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, zIndex: 2 }}>
       <FigmaImg src={art('back.svg')} width={20} height={20} />
     </button>
   );
@@ -706,9 +705,9 @@ const page: CSSProperties = { boxSizing: 'border-box', width: 390, padding: '56p
 const headline: CSSProperties = { margin: '16px 0 0', fontSize: 30, fontWeight: 700, lineHeight: 1.15 };
 const centerTitle: CSSProperties = { margin: '4px 48px 0', textAlign: 'center', fontSize: 17, fontWeight: 600, lineHeight: 1.3 };
 const lead: CSSProperties = { margin: '10px 0 0', color: '#8b9097', fontSize: 15, lineHeight: 1.4 };
-const heroCard: CSSProperties = { marginTop: 18, minHeight: 84, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 14, padding: 16 };
-const group: CSSProperties = { marginTop: 8, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, overflow: 'hidden' };
-const iconWrap: CSSProperties = { width: 44, height: 44, borderRadius: 22, background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
+const heroCard: CSSProperties = { marginTop: 18, minHeight: 84, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #26272b', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 14, padding: 16 };
+const group: CSSProperties = { marginTop: 8, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #26272b', borderRadius: 14, overflow: 'hidden' };
+const iconWrap: CSSProperties = { width: 44, height: 44, borderRadius: 22, background: '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const copy: CSSProperties = { flex: 1, minWidth: 0 };
 const rowTitle: CSSProperties = { display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.3 };
 const rowSub: CSSProperties = { display: 'block', marginTop: 4, fontSize: 13, color: '#8b9097', lineHeight: 1.35 };
@@ -716,8 +715,8 @@ const valueText: CSSProperties = { color: '#8b9097', fontSize: 14, fontWeight: 5
 const linkRow: CSSProperties = { width: '100%', minHeight: 72, border: 'none', background: 'none', color: '#fff', fontFamily: font.sans, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', cursor: 'pointer', textAlign: 'left', boxSizing: 'border-box' };
 const textHit: CSSProperties = { flex: 1, minWidth: 0, border: 'none', background: 'none', color: '#fff', textAlign: 'left', fontFamily: font.sans, padding: 0, cursor: 'pointer' };
 const kicker: CSSProperties = { margin: '22px 6px 8px', fontSize: 12, fontWeight: 600, letterSpacing: 0.96, color: '#8b9097' };
-const divider: CSSProperties = { height: 1, margin: '0 16px', background: '#2a3447' };
-const note: CSSProperties = { marginTop: 16, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderRadius: 14, padding: '14px 16px', color: '#8b9097', fontSize: 13, lineHeight: 1.45 };
+const divider: CSSProperties = { height: 1, margin: '0 16px', background: '#26272b' };
+const note: CSSProperties = { marginTop: 16, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #26272b', borderRadius: 14, padding: '14px 16px', color: '#8b9097', fontSize: 13, lineHeight: 1.45 };
 const primary: CSSProperties = { position: 'absolute', left: 16, bottom: 16, width: 358, height: 52, border: 'none', borderRadius: 14, background: '#accafe', color: '#0c1018', fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
 const input: CSSProperties = { flex: 1, border: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 16, outline: 'none' };
 const eyeBtn: CSSProperties = { width: 40, height: 40, margin: -8, border: 'none', background: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };

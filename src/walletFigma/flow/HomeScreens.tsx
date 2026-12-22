@@ -1,3 +1,4 @@
+import { readPrivacyUi } from '@/walletFigma/privacyPrefs';
 import { RecoveryCheck } from './RecoveryCheck';
 import { labV2 } from '@/chainWallet/labV2';
 import { WalletScanButton } from './WalletScanButton';
@@ -603,7 +604,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
             live?.setReceiveAsset('tARX');
             go('receive');
           }}><FigmaImg src={art('receive.svg')} width={24} height={24} /></Action>
-          <Action label="Swap" onClick={() => go(on ? 'swap' : 'add-network')}><FigmaImg src={art('swap.svg')} width={24} height={24} /></Action>
+          <Action label="History" onClick={() => go('activity')}><span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>↶</span></Action>
           <Action label="Shield in" onClick={() => openVaultFlow('shield-explain')}><FigmaImg src={art('shield.svg')} width={24} height={24} /></Action>
         </div>
         <div style={{ display: 'flex', gap: 8, marginBottom: on ? 16 : 24 }}>
@@ -835,8 +836,8 @@ function LiveTestnetHome({
           }}>
             <FigmaImg src={art('receive.svg')} width={14} height={14} />
           </NotchedPill>
-          <NotchedPill label="Swap" onClick={() => go(on ? 'swap' : 'add-network')}>
-            <FigmaImg src={art('swap.svg')} width={14} height={14} />
+          <NotchedPill label="History" onClick={() => go('activity')}>
+            <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>↶</span>
           </NotchedPill>
           <NotchedPill label="Faucet" onClick={openFaucet}>
             <FaucetMark />
@@ -963,7 +964,7 @@ function HomePayments({ go, tone }: { go: Go; tone?: 'sheet' }) {
             <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.title}</span>
             <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#8b9097', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.day} · {row.sub}</span>
           </span>
-          <span style={{ fontSize: 13, fontWeight: 600, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right' }}>{row.amount}</span>
+          <span style={{ fontSize: 13, fontWeight: 600, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right' }}>{readPrivacyUi().hideActivity ? '••••' : row.amount}</span>
         </button>
       ))}
         </CardLoad>

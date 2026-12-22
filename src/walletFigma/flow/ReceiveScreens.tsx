@@ -194,7 +194,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
       ? 'Shielded key. Private pay into this vault uses it, and the amount stays hidden.'
       : 'Public address. Anyone can send tARX here, and that payment is visible.';
   const warn = showingKey
-    ? 'Only send a private payment to this shielded key. A normal transfer will not arrive here.'
+    ? 'Use this address for Private pay on Arxon Testnet. For a public transfer, select Public.'
     : stablecoin
       ? `Only send ${stablecoin} on ${chainName} to this address. ${stablecoin} on another chain will not arrive.`
       : copy.warn;
@@ -248,7 +248,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
 
   function share() {
     if (!shown) return;
-    const title = showingKey ? 'Shielded key' : `${current.name} address`;
+    const title = showingKey ? 'Shielded receiving address' : `${current.name} address`;
     void shareText(title, shown);
   }
 
@@ -325,7 +325,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
         ) : (
         <button type="button" disabled={!shown} onClick={() => void copyShown()} style={solidFlow}>
           <FigmaImg src={art('copy.svg')} width={18} height={18} />
-          {copied ? 'Address copied' : showingKey ? 'Copy key' : 'Copy address'}
+          {copied ? 'Address copied' : showingKey ? 'Copy shielded address' : 'Copy address'}
         </button>
         )}
         <button type="button" disabled={!shown} onClick={share} style={{ ...outlineFlow, opacity: shown ? 1 : 0.45 }}>

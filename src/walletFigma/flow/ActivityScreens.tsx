@@ -1,3 +1,4 @@
+import { readPrivacyUi } from '@/walletFigma/privacyPrefs';
 import { useState, type CSSProperties } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
@@ -280,8 +281,8 @@ function LiveHistory({ go, onBack, history, type, setType, refreshing, refreshed
                 <span style={{ display: 'block', marginTop: 3, fontSize: 12, color: '#8b9097', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.day} · {row.sub}</span>
               </span>
               <span style={{ textAlign: 'right', flexShrink: 0, maxWidth: 120 }}>
-                <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: tone, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>{row.amount}</span>
-                <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: '#8b9097' }}>{row.net === 'testnet' ? 'Arxon Testnet' : row.fiat || 'Mainnet'}</span>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: tone, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>{readPrivacyUi().hideActivity ? '••••' : row.amount}</span>
+                <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: '#8b9097' }}>{row.net === 'testnet' ? 'Arxon Testnet' : readPrivacyUi().hideActivity ? 'Mainnet' : row.fiat || 'Mainnet'}</span>
               </span>
             </button>
           );
@@ -373,7 +374,7 @@ function List({ groups, go, onOpen, onRefresh }: { groups: { day: string; items:
                 <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: '#8b9097' }}>{row.sub}</span>
               </span>
               <span style={{ textAlign: 'right' }}>
-                <span style={{ display: 'block', fontSize: 16, fontWeight: 500, color: row.tint || '#fff' }}>{row.amount}</span>
+                <span style={{ display: 'block', fontSize: 16, fontWeight: 500, color: row.tint || '#fff' }}>{readPrivacyUi().hideActivity ? '••••' : row.amount}</span>
                 <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: '#8b9097' }}>{row.fiat}</span>
               </span>
             </button>

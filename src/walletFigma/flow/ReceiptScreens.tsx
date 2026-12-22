@@ -73,6 +73,13 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
     }
   }
 
+  if (live?.app && id.startsWith('code-')) {
+    return <div style={{ background: '#050505', color: '#fff', height: 844, padding: '72px 20px' }}>
+      <button type="button" onClick={leave} style={liveGhost}>Back</button>
+      <h2>Disclosure unavailable</h2>
+      <p>Local codes cannot verify this payment or grant access to its details.</p>
+    </div>;
+  }
   return (
     <div style={{ position: 'relative', width: 390, height: 844, background: '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' }}>
       <style>{`.receipt-note::placeholder{color:#5c6578}`}</style>
@@ -83,13 +90,13 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
       <HomeBar />
       {shareError && id === 'receipt' ? <p role="alert" style={{ position: 'absolute', zIndex: 5, top: 52, left: 64, color: '#ffaaaa', background: '#050505', padding: 8 }}>Couldn’t share. Please retry.</p> : null}
       {id === 'receipt' && live?.app ? (
-        <LiveReceipt go={go} onShare={() => void shareReceipt()} sharing={sharing} />
+        <LiveReceipt onShare={() => void shareReceipt()} sharing={sharing} />
       ) : id === 'receipt' ? (
         <Receipt go={go} onShare={() => void shareReceipt()} />
       ) : null}
       {id === 'code-create' && (
         <Create who={who} setWho={setWho} note={note} setNote={setNote} onGenerate={() => {
-          if (live?.app) live.makeCode(who, note);
+          if (live?.app) return;
           setMade(true);
           go('code-ready');
         }} />
@@ -112,7 +119,7 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
-function LiveReceipt({ go, onShare, sharing }: { go: Go; onShare: () => void; sharing: boolean }) {
+function LiveReceipt({ onShare, sharing }: { onShare: () => void; sharing: boolean }) {
   const live = useLiveFrame();
   const inspect = live?.app ? live.inspect : null;
   const mode = 'short';
@@ -138,14 +145,8 @@ function LiveReceipt({ go, onShare, sharing }: { go: Go; onShare: () => void; sh
         </button>
       ) : null}
       <p style={{ margin: '14px 0 0', fontSize: 13, color: '#b4b6be', lineHeight: 1.45 }}>{priv ? 'Shared summary includes only network and status. It cannot verify an individual payment.' : 'Sharing includes full transaction details and available addresses.'}</p>
-      {priv ? <button type="button" onClick={() => go('code-create')} style={{ ...livePrimary, marginTop: 16 }}>Generate disclosure code</button> : null}
       <button type="button" disabled={loading || sharing} onClick={onShare} style={{ ...liveGhost, marginTop: priv ? 10 : 16 }}>{sharing ? 'Preparing image…' : priv ? 'Share summary' : 'Share receipt'}</button>
-      {priv ? (
-        <button type="button" onClick={() => go('code-log')} style={{ ...linkBtn, position: 'relative', left: 0, top: 0, margin: '12px auto 0' }}>
-          View disclosure codes
-          <FigmaImg src={art('chev.svg')} width={5.8} height={9.8} />
-        </button>
-      ) : null}
+
     </Page>
   );
 }
