@@ -234,16 +234,20 @@ function Connected({ back }: { back: () => void; go: Go }) {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const pairing = useRef(false);
+  const canPair = !busy && /^wc:[^\s]+$/.test(uri.trim());
   async function pair(raw?: string) {
     const value = (raw ?? uri).trim();
     if (!live?.app) {
       setNote('Open this wallet on your phone to connect apps.');
       return;
     }
-    if (!value.startsWith('wc:')) {
+    if (pairing.current) return;
+    if (!/^wc:[^\s]+$/.test(value)) {
       setNote('Paste a WalletConnect link from the dapp (starts with wc:).');
       return;
     }
+    pairing.current = true;
     setBusy(true);
     setNote('Connecting…');
     try {
@@ -253,6 +257,7 @@ function Connected({ back }: { back: () => void; go: Go }) {
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not connect that app.');
     } finally {
+      pairing.current = false;
       setBusy(false);
     }
   }
@@ -276,7 +281,7 @@ function Connected({ back }: { back: () => void; go: Go }) {
 
   return (
     <Screen clock="ready">
-      <button type="button" onClick={back} aria-label="Back" style={{ position: 'absolute', left: 18, top: 56, width: 40, height: 40, borderRadius: 20, border: 'none', background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 2 }}>
+      <button type="button" onClick={back} aria-label="Back" style={{ position: 'absolute', left: 18, top: 56, width: 40, height: 40, borderRadius: 20, border: 'none', background: '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 2 }}>
         <img src={art('chev.svg')} alt="" width={20} height={20} />
       </button>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 100, bottom: 0, overflowY: 'auto', padding: '0 18px 32px', boxSizing: 'border-box' }}>
@@ -304,24 +309,24 @@ function Connected({ back }: { back: () => void; go: Go }) {
           ))}
         </div>
         <div style={{ marginTop: 16 }}>
-          <label style={{ height: 52, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 10px 0 14px', gap: 8 }}>
+          <label style={{ height: 52, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #26272a', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 10px 0 14px', gap: 8 }}>
             <input
-              value={uri}
+              disabled={busy} autoComplete="off" spellCheck={false} value={uri}
               onChange={(e) => { setUri(e.target.value); setNote(null); }}
               placeholder="Paste wc: link from a dapp"
               aria-label="WalletConnect link"
               style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 14 }}
             />
-            <button type="button" onClick={() => void scan()} aria-label="Scan WalletConnect QR" style={iconBtn}>
+            <button type="button" disabled={busy} onClick={() => void scan()} aria-label="Scan WalletConnect QR" style={iconBtn}>
               <img src="/wallet-figma/send/scan.svg" alt="" width={20} height={20} />
             </button>
           </label>
-          <button type="button" disabled={busy} onClick={() => void pair()} style={{ width: '100%', minHeight: 48, marginTop: 10, border: 'none', borderRadius: 12, background: '#accafe', color: '#0c1018', fontFamily: font.sans, fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>
+          <button type="button" disabled={!canPair} onClick={() => void pair()} style={{ opacity: canPair ? 1 : 0.45, width: '100%', minHeight: 48, marginTop: 10, border: 'none', borderRadius: 12, background: '#accafe', color: '#0c1018', fontFamily: font.sans, fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>
             {busy ? 'Connecting...' : 'Connect app'}
           </button>
           {note ? <p style={{ margin: '10px 4px 0', fontSize: 13, color: noteColor }}>{note}</p> : null}
           <p style={{ margin: '12px 4px 0', color: '#8b9097', fontSize: 13, lineHeight: 1.4 }}>
-            Disconnecting stops an app from seeing your address. You can connect it again later.
+            Disconnecting ends this session. The app may retain your address and any existing token approvals.
           </p>
         </div>
       </div>

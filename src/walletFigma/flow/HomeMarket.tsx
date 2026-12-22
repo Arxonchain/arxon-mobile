@@ -117,10 +117,10 @@ export function MarketScreen({ go, back }: { go: Go; back?: () => void }) {
             );
           })}
         </div>
-        <p style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>The List</p>
+        <p style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>Prices · 24h change</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {coins.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 13, color: '#8b9097' }}>{chip === 'Favourite' ? 'No favourite coins yet. Star a coin on its page.' : 'No coins in this filter.'}</p>
+            <p style={{ margin: 0, fontSize: 13, color: '#8b9097' }}>{query.trim() ? 'No matching coins in this filter.' : chip === 'Favourite' ? 'No favourite coins yet. Star a coin on its page.' : 'No coins in this filter.'}</p>
           ) : coins.map((coin) => (
             <MarketRow key={coin.symbol} coin={coin} go={go} prices={prices} />
           ))}

@@ -122,7 +122,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
   const spotDown = (spot?.change24h ?? 0) < 0;
   const [range, setRange] = useState<ChartRange>('1D');
   const chart = useMarketChart(live?.app ? marketSym : null, range);
-  const chartMove = chart.change;
+  const chartMove = range === '1D' ? spot?.change24h ?? chart.change : chart.change;
   const amount = liveTok?.amount ?? frame.amount;
   const fiat = liveTok?.value ?? frame.fiat;
   const change = live?.app && chartMove != null
@@ -171,9 +171,9 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
         title={frame.title}
         amount={amount}
         fiat={fiat}
-        change={change}
+        change={chartMove == null && range !== '1D' ? '—' : change}
         changeUp={changeUp}
-        changeFlat={changeFlat}
+        changeFlat={chartMove == null || changeFlat}
         vaultLabel={vaultLabel}
         marketSym={marketSym}
         spotUsd={formatUsd(spot?.usd) || '—'}
@@ -301,7 +301,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
           </span>
           <span style={{ flex: 1 }} />
           <span style={{ width: 110, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'right' }}>
-            <span style={{ fontSize: 15, fontWeight: 600, color: inbound ? '#3ddc84' : '#fff' }}>{row.amount}</span>
+            <span style={{ fontSize: 15, fontWeight: 600, color: inbound ? '#3ddc84' : '#fff' }}>{live?.hidden ? '••••' : row.amount}</span>
             <span style={{ fontSize: 13, color: '#8b9097' }}>{row.fiat}</span>
           </span>
         </button>
@@ -449,18 +449,18 @@ function LiveToken({
         </div>
         <div style={{ ...sheetGlass, borderRadius: 18, display: 'flex', alignItems: 'stretch', padding: '14px 0' }}>
           <div style={{ flex: 1, textAlign: 'center' }}>
-            <p style={{ margin: 0, fontSize: 12, color: '#8c8f99' }}>Balance</p>
-            <p style={{ margin: '6px 0 0', fontSize: 16, fontWeight: 700 }}>{qty || amount}</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#8c8f99' }}>Balance · {symbol}</p>
+            <p style={{ margin: '6px 0 0', fontSize: 16, fontWeight: 700 }}>{live?.hidden ? '••••' : qty || amount}</p>
           </div>
           <div style={{ width: 1, background: 'rgba(255,255,255,0.08)' }} />
           <div style={{ flex: 1, textAlign: 'center' }}>
             <p style={{ margin: 0, fontSize: 12, color: '#8c8f99' }}>Value</p>
-            <p style={{ margin: '6px 0 0', fontSize: 16, fontWeight: 700 }}>{fiat || spotUsd}</p>
+            <p style={{ margin: '6px 0 0', fontSize: 16, fontWeight: 700 }}>{live?.hidden ? '••••' : fiat || '—'}</p>
           </div>
         </div>
         {vaultLabel ? (
           <button type="button" onClick={() => go(vaultEntry('vault'))} style={{ marginTop: 10, width: '100%', border: 'none', ...sheetGlass, borderRadius: 14, padding: '10px 12px', color: '#accafe', fontFamily: font.sans, fontSize: 13, fontWeight: 500, cursor: 'pointer', textAlign: 'left' }}>
-            {vaultLabel} · not counted here
+            {live?.hidden ? 'Shielded balance hidden' : vaultLabel} · not counted here
           </button>
         ) : null}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '18px 0 8px' }}>
@@ -487,7 +487,7 @@ function LiveToken({
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{row.title}</span>
                 <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#8b9097' }}>{row.sub}</span>
               </span>
-              <span style={{ fontSize: 14, fontWeight: 700, color: inbound ? '#3ddc84' : '#fff' }}>{row.amount}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: inbound ? '#3ddc84' : '#fff' }}>{live?.hidden ? '••••' : row.amount}</span>
             </button>
           );
         })}

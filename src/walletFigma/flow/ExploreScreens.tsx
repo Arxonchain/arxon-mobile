@@ -130,8 +130,8 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
                   <button key={visit.url + visit.at} type="button" onClick={() => visitSite(visit.title, visit.url)} style={app ? itemCard : { ...row, borderTop: index ? '1px solid #29333d' : 'none' }}>
                     <SiteLogo name={visit.title} url={visit.url} letter={(hostOf(visit.url)[0] || 'A').toUpperCase()} />
                     <span style={copy}>
-                      <span style={title}>{visit.title}</span>
-                      <span style={sub}>{hostOf(visit.url)}</span>
+                      <span style={title}>{hostOf(visit.url)}</span>
+                      <span style={sub}>{new Date(visit.at).toLocaleDateString()}</span>
                     </span>
                     <span style={openMark}>Open</span>
                   </button>
@@ -182,14 +182,14 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
         {show('tools') ? (
           <Section first={!show('browser') && !show('dapps')} label="WALLET TOOLS">
             <ItemStack live={app}>
-              <button type="button" onClick={() => go('buy')} style={app ? itemCard : row}>
+              {!app && <button type="button" onClick={() => go('buy')} style={app ? itemCard : row}>
                 <span style={{ ...mark, background: '#293342' }}><FigmaImg src={art('buy.svg')} width={18} height={18} /></span>
                 <span style={copy}>
                   <span style={title}>Buy crypto</span>
                   <span style={sub}>Buy with a card in your local currency</span>
                 </span>
                 <FigmaImg src={art('chev.svg')} width={18} height={18} />
-              </button>
+              </button>}
               <button type="button" onClick={() => go('connected')} style={app ? itemCard : { ...row, borderTop: '1px solid #29333d' }}>
                 <span style={{ ...mark, background: '#293342' }}><FigmaImg src={art('apps.svg')} width={18} height={18} /></span>
                 <span style={copy}>
@@ -198,14 +198,14 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
                 </span>
                 <FigmaImg src={art('chev.svg')} width={18} height={18} />
               </button>
-              <div style={app ? { ...itemCard, cursor: 'default' } : { ...row, borderTop: '1px solid #29333d', cursor: 'default' }}>
+              {!app && <div style={app ? { ...itemCard, cursor: 'default' } : { ...row, borderTop: '1px solid #29333d', cursor: 'default' }}>
                 <span style={{ ...mark, background: '#293342' }}>P</span>
                 <span style={copy}>
                   <span style={title}>Partners</span>
                   <span style={sub}>On-ramps and tools we add with partners</span>
                 </span>
                 <span style={{ color: '#5c5f64', fontSize: 12, fontWeight: 600, flexShrink: 0 }}>Soon</span>
-              </div>
+              </div>}
             </ItemStack>
           </Section>
         ) : null}

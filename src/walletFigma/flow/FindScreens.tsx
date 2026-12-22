@@ -67,14 +67,14 @@ function Search({ go, leave }: { go: Go; leave: () => void }) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const rows = live?.app
-    ? live.search(query).map((row) => ({
+    ? live.search(query).filter(row => row.symbol !== 'ADDR').map((row) => ({
         name: row.name,
-        amount: row.amount,
-        value: row.value,
+        amount: live.hidden ? row.symbol : row.amount,
+        value: live.hidden ? '••••' : row.value,
         change: row.change,
         tone: row.tone === 'up' ? '#3ddc84' : row.tone === 'down' ? '#ff5c5c' : '#8b9097',
         icon: row.icon,
-        to: row.symbol === 'ADDR' ? 'send-token' : row.to,
+        to: row.to,
       }))
     : SUGGESTED.filter((row) => !q || row.name.toLowerCase().includes(q) || row.amount.toLowerCase().includes(q));
   return (
@@ -82,15 +82,15 @@ function Search({ go, leave }: { go: Go; leave: () => void }) {
       <button type="button" aria-label="Back" onClick={leave} style={{ ...backBtn, left: 18, top: 56 }}>
         <FigmaImg src={art('chev.svg')} width={20} height={20} />
       </button>
-      <label style={{ position: 'absolute', left: 66, top: 56, width: 306, height: 44, padding: '0 14px', ...(live?.app ? frostField : { boxSizing: 'border-box', background: '#1c2025', border: '1px solid #accafe', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10 }) }}>
+      <label style={{ position: 'absolute', left: 66, top: 56, width: 306, height: 44, padding: '0 14px', ...(live?.app ? frostField : { boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #accafe', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10 }) }}>
         <FigmaImg src={art('search.svg')} width={20} height={20} style={live?.app ? frostIcon : undefined} />
-        <input className={live?.app ? 'find-input frost-input' : 'find-input'} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tokens, addresses, dApps" aria-label="Search tokens, addresses, dApps" style={live?.app ? { ...frostInput, fontSize: 14 } : field} />
+        <input className={live?.app ? 'find-input frost-input' : 'find-input'} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by token name or symbol" aria-label="Search by token name or symbol" style={live?.app ? { ...frostInput, fontSize: 14 } : field} />
       </label>
-      <div style={{ position: 'absolute', left: 18, top: 124, width: 354 }}>
-        {rows.length > 0 && <p style={heading}>Suggested</p>}
+      <div style={{ position: 'absolute', left: 18, top: 124, width: 354, bottom: 40, overflowY: 'auto' }}>
+        {rows.length > 0 && <p style={heading}>{q ? 'Results' : 'Suggested'}</p>}
         {rows.length > 0 && <div style={{ height: 8 }} />}
-        {rows.map((row) => (
-          <button key={row.name} type="button" onClick={() => go(row.to)} style={tokenBtn}>
+        {rows.map((row, index) => (
+          <button key={row.name + index} type="button" onClick={() => go(row.to)} style={tokenBtn}>
             <TokenIcon kind={row.icon} />
             <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left' }}>
               <span style={{ fontSize: 16, fontWeight: 500 }}>{row.name}</span>
@@ -103,12 +103,8 @@ function Search({ go, leave }: { go: Go; leave: () => void }) {
           </button>
         ))}
         <div style={{ height: rows.length ? 16 : 0 }} />
-        <p style={heading}>Recent searches</p>
-        <p style={{ margin: '10px 0 0', fontSize: 14, color: '#8b9097' }}>Your recent searches will appear here.</p>
-        <div style={{ ...tip, marginTop: 22 }}>
-          <span style={infoBubble}><FigmaImg src={art('info.svg')} width={16} height={16} /></span>
-          <span style={{ width: 260, fontSize: 13, color: '#8b9097', lineHeight: 1.35 }}>Paste a wallet address or Arxon name to look it up.</span>
-        </div>
+        {!rows.length && <p role="status" style={heading}>No matching tokens</p>}
+        <button type="button" onClick={() => go('explore')} style={{ ...tokenBtn, color: '#accafe' }}>Browse dApps in Explore →</button>
       </div>
     </>
   );
@@ -140,7 +136,7 @@ function Manage({ go, leave }: { go: Go; leave: () => void }) {
   return (
     <>
       <Header title="Manage tokens" leave={leave} />
-      <label style={{ position: 'absolute', left: 18, top: 118, width: 354, height: 44, padding: '0 14px', ...(live?.app ? frostField : { boxSizing: 'border-box', background: '#1c2025', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10 }) }}>
+      <label style={{ position: 'absolute', left: 18, top: 118, width: 354, height: 44, padding: '0 14px', ...(live?.app ? frostField : { boxSizing: 'border-box', background: '#0b0b0c', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10 }) }}>
         <FigmaImg src={art('search.svg')} width={20} height={20} style={live?.app ? frostIcon : undefined} />
         <input className={live?.app ? 'find-input frost-input' : 'find-input'} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tokens" aria-label="Search tokens" style={live?.app ? { ...frostInput, fontSize: 14 } : field} />
       </label>
@@ -177,13 +173,26 @@ function ManageRow({ token, on, toggle }: { token: ManagedToken; on: boolean; to
   );
 }
 
+function validContract(raw: string) {
+  const address = raw.trim();
+  return /^0x[0-9a-fA-F]{40}$/.test(address) && !/^0x0{40}$/.test(address);
+}
+
 function AddToken({ go, leave }: { go: Go; leave: () => void }) {
   const live = useLiveFrame();
   const net = useWalletNetwork();
   const fieldRef = useRef<HTMLInputElement>(null);
-  const [address, setAddress] = useState('');
+  const [address, updateAddress] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const ready = address.trim().length > 0;
+  const pending = useRef(false);
+  const [saving, setSaving] = useState(false);
+  function setAddress(value: string) {
+    if (pending.current) return;
+    updateAddress(value);
+    setErr(null);
+  }
+  const valid = validContract(address);
+  const ready = !saving && valid;
   return (
     <>
       <Header title="Add custom token" leave={leave} />
@@ -208,6 +217,7 @@ function AddToken({ go, leave }: { go: Go; leave: () => void }) {
             </button>
           </div>
         </Field>
+        {address.trim() && !valid && <p role="alert" style={{color:'#ff8585', margin:0}}>Enter a nonzero contract address starting with 0x followed by 40 hexadecimal characters.</p>}
         {ready && !live?.app && (
           <div style={{ display: 'flex', gap: 12 }}>
             <div style={{ ...box, width: 171, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -220,7 +230,7 @@ function AddToken({ go, leave }: { go: Go; leave: () => void }) {
             </div>
           </div>
         )}
-        <div style={{ ...tip, background: '#0b0b0c', border: '1px solid #2a3447' }}>
+        <div style={{ ...tip, background: '#0b0b0c', border: '1px solid #26272a' }}>
           <span style={infoBubble}><FigmaImg src={art('info.svg')} width={16} height={16} /></span>
           <span style={{ width: 262, fontSize: 13, color: '#8b9097', lineHeight: 1.35 }}>Anyone can create a token with any name. Only add tokens from sources you trust.</span>
         </div>
@@ -228,8 +238,12 @@ function AddToken({ go, leave }: { go: Go; leave: () => void }) {
       {err ? <p style={{ position: 'absolute', left: 22, top: 670, width: 346, margin: 0, color: '#f25252', fontSize: 12 }}>{err}</p> : null}
       <button type="button" disabled={!ready} onClick={() => {
         if (!live?.app) { go('manage'); return; }
-        void live.addToken(address).then(() => go('manage')).catch((e: unknown) => setErr(e instanceof Error ? e.message : 'Could not add that token'));
-      }} style={{ ...primaryBtn, opacity: ready ? 1 : 0.45 }}>Add token</button>
+        if (!ready || pending.current) return;
+        pending.current = true;
+        setSaving(true);
+        setErr(null);
+        void live.addToken(address.trim()).then(() => go('manage')).catch((e: unknown) => setErr(e instanceof Error ? e.message : 'Could not add that token')).finally(() => { pending.current = false; setSaving(false); });
+      }} style={{ ...primaryBtn, opacity: ready ? 1 : 0.45 }}>{saving ? 'Adding…' : 'Add token'}</button>
     </>
   );
 }
@@ -253,16 +267,21 @@ function Notes({ leave, go }: { leave: () => void; go: Go }) {
     unread: row.status === 'processing',
     onOpen: () => go(row.resume, false),
   }));
-  const liveToday = live?.app
-    ? live.activity.flatMap((group) => group.items).slice(0, 3).map((row) => ({
+  const recent = live?.app
+    ? live.activity.flatMap(group => group.items.map(row => ({ row, day: group.day }))).slice(0, 20).map(({row, day}) => ({
         title: row.title,
         body: row.sub,
-        time: 'Today',
+        time: day,
+        onOpen: row.hash ? () => {
+          if (!row.hash) return;
+          void live.openTx(row.hash, { detail: 'full' });
+          go(row.to || 'tx');
+        } : undefined,
         icon: (row.kind === 'received' ? 'down' : row.kind === 'private' ? 'shield' : 'up') as NoteIcon,
         tab: 'activity' as NoteTab,
       }))
     : TODAY;
-  const today = [...txNotes, ...liveToday].filter((item) => tab === 'all' || item.tab === tab);
+  const today = [...txNotes, ...recent].filter((item) => tab === 'all' || item.tab === tab);
   const earlier = live?.app ? [] : EARLIER.filter((item) => tab === 'all' || item.tab === tab);
   return (
     <>
@@ -271,13 +290,16 @@ function Notes({ leave, go }: { leave: () => void; go: Go }) {
       </button>
       <p style={{ position: 'absolute', left: 70, top: 61.5, width: 250, margin: 0, textAlign: 'center', fontSize: 17, fontWeight: 600 }}>Notifications</p>
       <div style={{ position: 'absolute', left: 16, top: 108, display: 'flex', gap: 8 }}>
+        {live?.app ? <button type="button" onClick={() => go('activity')} style={{ ...iconBtn, width: 'auto', color: '#accafe' }}>View full history →</button> : <>
         <Tab label="All" width={56} active={tab === 'all'} onClick={() => setTab('all')} />
         <Tab label="Activity" width={84} active={tab === 'activity'} onClick={() => setTab('activity')} />
         <Tab label="Security" width={88} active={tab === 'security'} onClick={() => setTab('security')} />
+        </>}
       </div>
-      {today.length > 0 && <p style={groupLabel(168)}>TODAY</p>}
+      {live?.app && !today.length && <p role="status" style={groupLabel(168)}>No recent activity</p>}
+      {today.length > 0 && <p style={groupLabel(168)}>{live?.app ? 'RECENT' : 'TODAY'}</p>}
       {today.length > 0 && (
-        <div style={{ ...noteCard, top: 192 }}>
+        <div style={{ ...noteCard, top: 192, maxHeight: 610, overflowY: 'auto' }}>
           {today.map((item, index) => <NoteRow key={`${item.title}-${index}`} item={item} last={index === today.length - 1} />)}
         </div>
       )}
@@ -309,7 +331,7 @@ function NoteRow({ item, last }: { item: { title: string; body: string; time: st
         </span>
       </div>
       </button>
-      {!last && <div style={{ height: 1, background: '#2a3447', margin: '0 15px' }} />}
+      {!last && <div style={{ height: 1, background: '#26272a', margin: '0 15px' }} />}
     </>
   );
 }
@@ -335,7 +357,7 @@ function Header({ title, leave }: { title: string; leave: () => void }) {
 
 function Tab({ label, width, active, onClick }: { label: string; width: number; active: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} style={{ width, height: 34, border: 'none', borderRadius: 17, background: active ? '#accafe' : '#1c2025', color: active ? '#0c1018' : '#8b9097', fontFamily: font.sans, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+    <button type="button" onClick={onClick} style={{ width, height: 34, border: 'none', borderRadius: 17, background: active ? '#accafe' : '#0b0b0c', color: active ? '#0c1018' : '#8b9097', fontFamily: font.sans, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
       {label}
     </button>
   );
@@ -390,15 +412,15 @@ function TokenIcon({ kind }: { kind: 'arx' | 'btc' | 'eth' | 'usdc' | 'usdt' | '
   );
 }
 
-const backBtn: CSSProperties = { position: 'absolute', width: 40, height: 40, borderRadius: 20, border: 'none', background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 };
+const backBtn: CSSProperties = { position: 'absolute', width: 40, height: 40, borderRadius: 20, border: 'none', background: '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 };
 const field: CSSProperties = { flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 14, fontWeight: 400 };
 const heading: CSSProperties = { margin: 0, fontSize: 18, fontWeight: 700 };
 const tokenBtn: CSSProperties = { width: 354, height: 64, border: 'none', background: 'none', color: '#fff', display: 'flex', alignItems: 'center', gap: 12, padding: 0, cursor: 'pointer', fontFamily: font.sans };
-const tip: CSSProperties = { background: '#1c2025', borderRadius: 16, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', boxSizing: 'border-box' };
-const infoBubble: CSSProperties = { width: 36, height: 36, borderRadius: 18, background: '#2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
+const tip: CSSProperties = { background: '#0b0b0c', borderRadius: 16, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', boxSizing: 'border-box' };
+const infoBubble: CSSProperties = { width: 36, height: 36, borderRadius: 18, background: '#26272a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const iconBtn: CSSProperties = { width: 40, height: 40, minWidth: 40, minHeight: 40, border: 'none', background: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
-const box: CSSProperties = { background: '#1c2025', borderRadius: 14, boxSizing: 'border-box' };
-const secondaryBtn: CSSProperties = { position: 'absolute', left: 16, top: 744, width: 358, height: 52, borderRadius: 14, border: '1px solid #2a3447', background: '#0b0b0c', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
+const box: CSSProperties = { background: '#0b0b0c', borderRadius: 14, boxSizing: 'border-box' };
+const secondaryBtn: CSSProperties = { position: 'absolute', left: 16, top: 744, width: 358, height: 52, borderRadius: 14, border: '1px solid #26272a', background: '#0b0b0c', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
 const primaryBtn: CSSProperties = { position: 'absolute', left: 16, top: 744, width: 358, height: 52, borderRadius: 14, border: 'none', background: '#accafe', color: '#0c1018', fontFamily: font.sans, fontSize: 16, fontWeight: 600, cursor: 'pointer' };
-const noteCard: CSSProperties = { position: 'absolute', left: 16, width: 358, background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, boxSizing: 'border-box', overflow: 'hidden' };
+const noteCard: CSSProperties = { position: 'absolute', left: 16, width: 358, background: '#0b0b0c', border: '1px solid #26272a', borderRadius: 14, boxSizing: 'border-box', overflow: 'hidden' };
 const groupLabel = (top: number): CSSProperties => ({ position: 'absolute', left: 24, top, margin: 0, fontSize: 12, fontWeight: 600, color: '#8b9097' });
