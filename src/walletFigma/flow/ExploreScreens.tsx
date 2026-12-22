@@ -103,6 +103,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
       setNotice('Enter a site or search.');
       return;
     }
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     visitSite(query.trim(), url);
   };
 
@@ -245,6 +246,12 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
               className={app ? 'frost-input' : undefined}
               value={query}
               onChange={(e) => { setQuery(e.target.value); setNotice(null); }}
+              type="search" enterKeyHint="go" autoCapitalize="none" autoCorrect="off"
+              onKeyDown={event => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                event.preventDefault();
+                if (!event.repeat) event.currentTarget.form?.requestSubmit();
+              }}
               placeholder="Search or enter a site"
               aria-label="Search or enter a site"
               style={fieldStyle}
@@ -294,7 +301,13 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
           <input
             value={query}
             onChange={(e) => { setQuery(e.target.value); setNotice(null); }}
-            placeholder="Search or enter a site"
+            type="search" enterKeyHint="go" autoCapitalize="none" autoCorrect="off"
+              onKeyDown={event => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                event.preventDefault();
+                if (!event.repeat) event.currentTarget.form?.requestSubmit();
+              }}
+              placeholder="Search or enter a site"
             aria-label="Search or enter a site"
             style={searchInput}
           />
@@ -493,6 +506,6 @@ const sub: CSSProperties = { display: 'block', marginTop: 2, fontSize: 12, color
 const openMark: CSSProperties = { color: '#accafe', fontSize: 13, fontWeight: 600, flexShrink: 0 };
 const searchBox: CSSProperties = { height: 48, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 14px', width: '100%', maxWidth: '100%', minWidth: 0, margin: 0 };
 const searchInput: CSSProperties = { flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 15 };
-const goBtn: CSSProperties = { minHeight: 36, minWidth: 56, border: 'none', borderRadius: 10, background: '#2a3447', color: '#accafe', fontFamily: font.sans, fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0 };
+const goBtn: CSSProperties = { minHeight: 42, minWidth: 56, border: 'none', borderRadius: 10, background: '#2a3447', color: '#accafe', fontFamily: font.sans, fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0 };
 const seeAll: CSSProperties = { border: 'none', background: 'none', color: '#accafe', fontFamily: font.sans, fontSize: 12, fontWeight: 500, cursor: 'pointer', minHeight: 28, padding: '0 4px' };
 const chip: CSSProperties = { flexShrink: 0, height: 36, minHeight: 36, padding: '0 14px', border: 'none', borderRadius: 18, fontFamily: font.sans, fontSize: 13, fontWeight: 600, cursor: 'pointer' };

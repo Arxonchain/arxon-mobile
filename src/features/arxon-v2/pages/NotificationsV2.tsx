@@ -113,7 +113,7 @@ export default function NotificationsV2() {
                   trailing={
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                       {n.amount != null && n.amount !== 0 ? (
-                        <span style={{ fontSize: 12, fontWeight: 700, color: n.amount > 0 ? pc.good : pc.soft }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: n.amount > 0 ? pc.good : pc.danger }}>
                           {n.amount > 0 ? '+' : ''}{n.amount.toLocaleString()}
                         </span>
                       ) : null}

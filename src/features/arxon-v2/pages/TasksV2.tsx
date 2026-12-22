@@ -1,3 +1,4 @@
+import { openInAppBrowse, safeBrowseUrl } from '@/walletFigma/flow/inAppBrowse';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays, Check, Flame, ListChecks, Star, Users, Youtube,
@@ -170,7 +171,12 @@ export default function TasksV2() {
     }
     if (userTasks.get(task.id)?.status === 'completed') return;
     if (task.external_url) {
-      window.open(task.external_url, '_blank');
+      const url = safeBrowseUrl(task.external_url);
+      if (!url) {
+        toast({title: 'Task link unavailable', description: 'This task needs a valid web address.'});
+        return;
+      }
+      openInAppBrowse(url);
       setPendingConfirm(task.id);
     } else {
       void confirmComplete(task);

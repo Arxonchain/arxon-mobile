@@ -96,6 +96,12 @@ public class MainActivity extends BridgeActivity {
     }
   }
 
+  @Override
+  public void onDestroy() {
+    if (inAppBrowser != null) inAppBrowser.dispose();
+    super.onDestroy();
+  }
+
   public static final class BrowserBridge {
     private final MainActivity activity;
 

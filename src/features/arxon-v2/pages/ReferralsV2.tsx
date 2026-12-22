@@ -113,7 +113,7 @@ export default function ReferralsV2() {
               </button>
             </div>
             <div style={{ marginTop: 10 }}>
-              <Body ink>Share copies the full arxonchain.xyz link. Friends keep their own accounts.</Body>
+              <Body ink>Share your code and link. Friends can enter the code when joining.</Body>
             </div>
             </div>
           </FrostPanel>
@@ -121,9 +121,9 @@ export default function ReferralsV2() {
 
         <GlassSheet title="Your network">
           <MineLoad extra={pull.busy} kind="rows" rowCount={4} radius={0}>
-            <TokenRow icon={<Users size={14} />} title="Total referrals" trailing={<Stat>{stats.totalReferrals}</Stat>} />
-            <TokenRow icon={<Activity size={14} />} title="Active miners" trailing={<Stat good>{stats.activeMiners}</Stat>} />
-            <TokenRow icon={<UserX size={14} />} title="Inactive" trailing={<Stat muted>{stats.inactiveMiners}</Stat>} />
+            <TokenRow icon={<Users size={14} />} title="Total referrals" trailing={<Stat>{referrals.length}</Stat>} />
+            <TokenRow icon={<Activity size={14} />} title="Active miners" trailing={<Stat good>{activeReferrals.length}</Stat>} />
+            <TokenRow icon={<UserX size={14} />} title="Inactive" trailing={<Stat muted>{inactiveReferrals.length}</Stat>} />
             <TokenRow icon={<Gift size={14} />} title="ARX-P earned" trailing={<Stat>{stats.totalEarnings}</Stat>} />
           </MineLoad>
         </GlassSheet>

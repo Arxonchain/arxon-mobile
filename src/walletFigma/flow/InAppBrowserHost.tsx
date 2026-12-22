@@ -1,3 +1,4 @@
+import { toBrowseUrl } from './browseHistory';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { font } from '@/walletFigma/tokens';
@@ -30,7 +31,7 @@ export function InAppBrowserHost() {
     e?.preventDefault();
     const next = typed.trim();
     if (!next) return;
-    const withScheme = /^https?:\/\//i.test(next) ? next : `https://${next}`;
+    const withScheme = toBrowseUrl(next) || '';
     const href = safeBrowseUrl(withScheme);
     if (!href) {
       window.alert('Explore cannot open this address. Use Mining for Arxon sign-in.');
@@ -52,12 +53,13 @@ export function InAppBrowserHost() {
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             aria-label="Address"
-            inputMode="url"
+            inputMode="url" enterKeyHint="go"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
             style={urlField}
           />
+          <button type="submit" style={{...round, fontSize:13}}>Go</button>
         </form>
         <button
           type="button"
@@ -144,18 +146,18 @@ const bar: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   padding: '8px 10px',
-  background: '#11161f',
+  background: '#0b0b0c',
 };
 
-const urlForm: CSSProperties = { flex: 1, minWidth: 0, margin: 0 };
+const urlForm: CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, margin: 0 };
 
 const urlField: CSSProperties = {
-  width: '100%',
+  flex: 1, minWidth: 0,
   height: 36,
   boxSizing: 'border-box',
   border: 'none',
   borderRadius: 10,
-  background: '#1c2025',
+  background: '#161618',
   color: '#fff',
   fontFamily: font.sans,
   fontSize: 13,
@@ -163,7 +165,7 @@ const urlField: CSSProperties = {
   outline: 'none',
 };
 
-const progressTrack: CSSProperties = { height: 3, background: '#11161f', flexShrink: 0 };
+const progressTrack: CSSProperties = { height: 3, background: '#0b0b0c', flexShrink: 0 };
 const progressFill: CSSProperties = { height: 3, background: '#accafe', transition: 'width 0.3s ease, opacity 0.3s ease' };
 
 const round: CSSProperties = {
@@ -171,7 +173,7 @@ const round: CSSProperties = {
   height: 40,
   border: 'none',
   borderRadius: 20,
-  background: '#1c2025',
+  background: '#161618',
   color: '#accafe',
   fontSize: 16,
   cursor: 'pointer',
@@ -193,7 +195,7 @@ const dock: CSSProperties = {
   alignItems: 'center',
   gap: 10,
   padding: '10px 12px 12px',
-  background: '#11161f',
+  background: '#0b0b0c',
   borderTop: '1px solid #2a3447',
 };
 

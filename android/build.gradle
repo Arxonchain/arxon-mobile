@@ -35,3 +35,9 @@ project(':app') { appProject ->
         appProject.dependencies.add('debugImplementation', "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}")
     }
 }
+
+project(':app') {
+    plugins.withId('com.android.application') {
+        dependencies.add('implementation', 'androidx.webkit:webkit:1.12.1')
+    }
+}

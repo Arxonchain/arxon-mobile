@@ -30,7 +30,7 @@ export function mobileTopPaddingPage(): string {
 }
 
 /** Safe-area aware bottom padding for scrollable mobile pages (clears overlay nav). */
-export function mobileScrollPadding(extra = 8): string {
+export function mobileScrollPadding(extra = 20): string {
   return `calc(${MOBILE_NAV_CLEARANCE + extra}px + env(safe-area-inset-bottom, 0px))`;
 }
 
@@ -56,6 +56,7 @@ export function mobilePageScrollRoot(contained = false): CSSProperties {
       position: 'relative',
       overflowX: 'hidden',
       overflowY: 'auto',
+    scrollPaddingBottom: mobileScrollPadding(20),
       WebkitOverflowScrolling: 'touch',
       touchAction: 'pan-y',
       overscrollBehaviorY: 'contain',
@@ -68,6 +69,7 @@ export function mobilePageScrollRoot(contained = false): CSSProperties {
     position: 'relative',
     overflowX: 'hidden',
     overflowY: 'auto',
+    scrollPaddingBottom: mobileScrollPadding(20),
     WebkitOverflowScrolling: 'touch',
     touchAction: 'pan-y',
     overscrollBehaviorY: 'contain',

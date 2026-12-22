@@ -250,7 +250,7 @@ export default function ProfileV2() {
   const totalPts = Math.round(points?.total_points ?? 0);
   const avatarUrl = profile?.avatar_url;
   const code = referralCode || profile?.referral_code || '';
-  const referralLink = getReferralLink() || (code ? `https://arxonchain.xyz/?ref=${code}` : '');
+  const referralLink = getReferralLink() || (code ? `https://arxonchain.org/?ref=${encodeURIComponent(code)}` : '');
   const profileXHandle = (profile as { x_handle?: string | null })?.x_handle;
   const shortLink = referralLink ? displayReferralLink(referralLink) : '';
 
@@ -354,7 +354,7 @@ export default function ProfileV2() {
               <div style={{
                 position: 'absolute', inset: 0,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'linear-gradient(180deg, #1c2025 0%, #0a0c10 100%)',
+                background: 'linear-gradient(180deg, #1c2025 0%, #050505 100%)',
               }}>
                 <PersonMark size={88} />
               </div>

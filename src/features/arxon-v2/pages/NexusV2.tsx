@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Copy, Send } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePoints } from '@/hooks/usePoints';
@@ -51,6 +51,14 @@ function relativeTime(iso: string) {
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function nexusProblem(amount: string, receiver: string, self: string, balance: number) {
+  if (!/^(?:[1-9]|10)$/.test(amount)) return 'Enter a whole amount from 1 to 10 ARX-P.';
+  if (!Number.isFinite(balance) || Number(amount) > balance) return 'Insufficient ARX-P.';
+  if (!receiver.trim()) return 'Enter the receiver’s Nexus UID.';
+  if (receiver.trim().toLowerCase() === self.trim().toLowerCase()) return 'Choose a different UID.';
+  return '';
 }
 
 export default function NexusV2() {
@@ -122,20 +130,13 @@ export default function NexusV2() {
     await copyAddress(nexusAddr, 'Nexus UID copied');
   };
 
-  const setAmountSafe = (value: string) => {
-    const digits = value.replace(/\D/g, '');
-    if (!digits) {
-      setAmount('');
-      return;
-    }
-    const num = parseInt(digits, 10);
-    if (num >= 1 && num <= 10) setAmount(String(num));
-  };
-
-  const canSend = receiver.trim().length > 0;
+  const pending = useRef(false);
+  const [review, setReview] = useState(false);
+  const problem = nexusProblem(amount, receiver, nexusAddr, balance);
+  const canSend = Boolean(user && !sending && !problem);
 
   const handleSend = async () => {
-    if (!user) return;
+    if (!user || !canSend || !review || pending.current) return;
     if (!receiver.trim()) {
       toast({ title: 'Receiver needed', description: 'Enter a Nexus UID.', variant: 'destructive' });
       return;
@@ -149,6 +150,7 @@ export default function NexusV2() {
       toast({ title: 'Not enough ARX-P', description: 'Lower the amount or mine more first.', variant: 'destructive' });
       return;
     }
+    pending.current = true;
     setSending(true);
     try {
       const { data, error } = await supabase.rpc('send_nexus_transfer' as any, {
@@ -173,6 +175,8 @@ export default function NexusV2() {
     } catch (e: unknown) {
       toast(publicErrorToast(e, 'transfer'));
     } finally {
+      pending.current = false;
+      setReview(false);
       setSending(false);
     }
   };
@@ -274,31 +278,25 @@ export default function NexusV2() {
                   lineHeight: 1,
                 }}
               >
-                {amount || '0'}
+                {amount && /^(?:[1-9]|10)$/.test(amount) ? amount : '0'}
                 <span style={{ marginLeft: 6, fontSize: 14, fontWeight: 650, letterSpacing: 0 }}>ARX-P</span>
               </p>
               <Body ink>1–10 ARX-P per send. Max 5 sends a day.</Body>
             </FrostPanel>
 
-            <Field
-              value={amount}
-              onChange={setAmountSafe}
-              placeholder="Amount 1–10 ARX-P"
-              type="tel"
-            />
-            <Field
-              value={receiver}
-              onChange={setReceiver}
-              placeholder="Receiver Nexus UID"
-            />
-
-            {canSend ? (
-              <PrimaryBtn
-                label={sent ? 'Sent — boost on' : sending ? 'Sending…' : 'Send ARX-P'}
-                onClick={() => void handleSend()}
-                disabled={sending}
-              />
-            ) : null}
+            <form onSubmit={event => { event.preventDefault(); if (canSend) setReview(true); }}>
+              <Field value={amount} onChange={v => { setAmount(v.trim().slice(0,12)); setReview(false); setSent(false); }}
+                placeholder="Amount 1–10 ARX-P" type="tel" disabled={sending} />
+              <Field value={receiver} onChange={v => { setReceiver(v); setReview(false); setSent(false); }}
+                placeholder="Receiver Nexus UID" disabled={sending} />
+              {problem && !sent && <p role="status" style={{ color: pc.soft, fontSize: 13 }}>{problem}</p>}
+              {review && !problem && <p style={{overflowWrap:'anywhere'}}>Send {amount} ARX-P to {receiver.trim()}?</p>}
+              <PrimaryBtn label={sent ? 'Sent' : sending ? 'Sending…' : review ? 'Confirm and send' : 'Review transfer'}
+                onClick={() => { if (review) void handleSend(); else setReview(true); }}
+                disabled={!canSend} />
+              {review && !sending && <button type="button" onClick={() => setReview(false)} style={{color:'#accafe', width:'100%', padding:14}}>Cancel</button>}
+              <button type="submit" hidden disabled={!canSend}>Review</button>
+            </form>
 
             <GlassSheet title="Boost" style={{ marginTop: 12 }}>
               <div style={{ padding: '10px 2px 12px' }}>

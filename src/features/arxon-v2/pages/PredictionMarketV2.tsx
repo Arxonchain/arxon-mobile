@@ -620,7 +620,9 @@ function BattleDetail({
             ? `${winnerLabel} won`
             : isActive
               ? timer
-              : 'Awaiting results'}
+              : new Date(battle.starts_at).getTime() > Date.now()
+                ? 'Opens ' + new Date(battle.starts_at).toLocaleString()
+                : 'Awaiting results'}
         </p>
 
         <div style={{ padding: '8px 20px 0' }}>
@@ -1471,7 +1473,7 @@ export default function PredictionMarketV2() {
             ) : null}
             {battleFilter === 'live' &&
               (liveCt === 0 && !pageWait ? (
-                <SheetEmpty title="No live battles" />
+                <><SheetEmpty title="No live battles" />{upcomingCt > 0 && <button type="button" onClick={() => setBattleFilter('upcoming')} style={{padding:14,color:'#accafe'}}>View upcoming ({upcomingCt}) →</button>}</>
               ) : (
                 liveList.map((b) => (
                   <MineLoad key={b.id} waiting={false} extra={pull.busy} kind="card" radius={16}>

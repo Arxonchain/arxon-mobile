@@ -12,8 +12,8 @@ export const pc = {
   cream: '#accafe',
   danger: '#f25252',
   good: '#3ddc84',
-  glyph: '#1c2025',
-  page: '#0a0c10',
+  glyph: '#151517',
+  page: '#050505',
 } as const;
 
 export const glassSheet: CSSProperties = {
@@ -322,7 +322,7 @@ export function SegmentTabs<T extends string>({
         gap: 4,
         padding: 4,
         borderRadius: 18,
-        background: '#1c2025',
+        background: '#151517',
         marginBottom: 14,
       }}
     >
@@ -380,12 +380,14 @@ export function NeonToggle({ on, onToggle }: { on: boolean; onToggle: () => void
 
 export function Field({
   value,
+  disabled,
   onChange,
   placeholder,
   type = 'text',
   trailing,
 }: {
   value: string;
+  disabled?: boolean;
   onChange: (v: string) => void;
   placeholder?: string;
   type?: string;
@@ -406,6 +408,8 @@ export function Field({
       }}
     >
       <input
+        disabled={disabled}
+        aria-label={placeholder}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
