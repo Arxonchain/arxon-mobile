@@ -398,7 +398,7 @@ const bioChip: CSSProperties = {
   borderRadius: 16,
   border: '1px solid rgba(61,109,255,0.32)',
   ...frostWash,
-  color: '#0c1018',
+  color: '#f6f9ff',
   fontFamily: font.sans,
   fontWeight: 650,
   fontSize: 13,

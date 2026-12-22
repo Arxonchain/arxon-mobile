@@ -7,7 +7,7 @@ import { neon } from './neonTokens';
 
 export const pc = {
   ink: '#0c1018',
-  muted: '#5c6370',
+  muted: '#becde4',
   soft: '#8c8f99',
   cream: '#accafe',
   danger: '#f25252',
@@ -338,7 +338,7 @@ export function SegmentTabs<T extends string>({
               height: 32,
               border: 'none',
               borderRadius: 14,
-              background: on ? '#fff' : 'transparent',
+              background: on ? '#accafe' : 'transparent',
               color: on ? pc.ink : pc.soft,
               fontSize: 12,
               fontWeight: 650,

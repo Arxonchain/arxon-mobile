@@ -273,7 +273,7 @@ export default function TasksV2() {
       <div style={{ padding: '0 16px 12px' }}>
         <MineLoad waiting={loading} extra={pull.busy} frost kind="card" radius={22}>
           <FrostPanel>
-            <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: pc.muted, fontFamily: neon.font }}>
+            <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
               Earned from tasks
             </p>
             <p
@@ -282,7 +282,7 @@ export default function TasksV2() {
                 fontSize: 32,
                 fontWeight: 750,
                 letterSpacing: '-0.8px',
-                color: pc.ink,
+                color: '#f6f9ff',
                 fontFamily: neon.font,
                 lineHeight: 1,
               }}
@@ -300,7 +300,7 @@ export default function TasksV2() {
           <div data-tour="tasks-claim">
             <MineLoad extra={pull.busy} frost kind="card" radius={22}>
               <FrostPanel>
-                <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: pc.muted, fontFamily: neon.font }}>
+                <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
                   Daily check-in
                 </p>
                 <p
@@ -309,7 +309,7 @@ export default function TasksV2() {
                     fontSize: 22,
                     fontWeight: 750,
                     letterSpacing: '-0.4px',
-                    color: pc.ink,
+                    color: '#f6f9ff',
                     fontFamily: neon.font,
                     lineHeight: 1.15,
                   }}
@@ -329,7 +329,7 @@ export default function TasksV2() {
                         flex: 1,
                         height: 4,
                         borderRadius: 2,
-                        background: i < streakDots ? pc.ink : 'rgba(12,16,24,0.16)',
+                        background: i < streakDots ? '#accafe' : 'rgba(179,205,248,0.16)',
                       }}
                     />
                   ))}

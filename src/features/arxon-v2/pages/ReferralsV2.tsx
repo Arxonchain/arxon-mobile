@@ -58,7 +58,7 @@ export default function ReferralsV2() {
         <MineLoad extra={pull.busy} frost kind="card" radius={22}>
           <FrostPanel>
             <div data-tour="refer-code">
-            <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: pc.muted, fontFamily: neon.font }}>
+            <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
               Your code
             </p>
             <p style={{
@@ -66,7 +66,7 @@ export default function ReferralsV2() {
               fontSize: 28,
               fontWeight: 750,
               letterSpacing: '2px',
-              color: pc.ink,
+              color: '#f6f9ff',
               fontFamily: neon.font,
               lineHeight: 1,
             }}>
@@ -76,7 +76,7 @@ export default function ReferralsV2() {
               margin: '10px 0 0',
               fontSize: 12,
               fontWeight: 650,
-              color: pc.muted,
+              color: '#becde4',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -104,8 +104,8 @@ export default function ReferralsV2() {
                 disabled={!link}
                 style={{
                   width: 40, height: 40, borderRadius: 12,
-                  border: '1px solid rgba(12,16,24,0.12)',
-                  background: 'transparent', color: pc.ink, cursor: 'pointer',
+                  border: '1px solid rgba(179,205,248,0.12)',
+                  background: 'transparent', color: '#f6f9ff', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >

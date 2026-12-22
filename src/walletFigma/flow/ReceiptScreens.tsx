@@ -82,7 +82,7 @@ export function ReceiptScreens({ id, go, back }: { id: string; go: Go; back?: ()
   }
   return (
     <div style={{ position: 'relative', width: 390, height: 844, background: '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' }}>
-      <style>{`.receipt-note::placeholder{color:#5c6578}`}</style>
+      <style>{`.receipt-note::placeholder{color:#becde4}`}</style>
       <Status />
       <button type="button" aria-label="Back" onClick={leave} style={{ ...backBtn, top: live?.app ? 'max(12px, env(safe-area-inset-top, 0px))' : 56 }}>
         <FigmaImg src={art('back.svg')} width={20} height={20} />
@@ -140,8 +140,8 @@ function LiveReceipt({ onShare, sharing }: { onShare: () => void; sharing: boole
       {hash && priv ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} style={{ ...liveGhost, marginTop: 12 }}>{expanded ? 'Hide transaction hash' : 'Show transaction hash'}</button> : null}
       {hash && (!priv || expanded) ? (
         <button type="button" onClick={() => void copyAddress(hash, 'Copied')} style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', ...frostPanel, textAlign: 'left', padding: '12px 14px', cursor: 'pointer', border: 'none', fontFamily: font.sans }}>
-          <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#5c6578' }}>Transaction hash</span>
-          <span style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#0c1018', wordBreak: 'break-all', lineHeight: 1.35 }}>{hash}</span>
+          <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#becde4' }}>Transaction hash</span>
+          <span style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#f6f9ff', wordBreak: 'break-all', lineHeight: 1.35 }}>{hash}</span>
         </button>
       ) : null}
       <p style={{ margin: '14px 0 0', fontSize: 13, color: '#b4b6be', lineHeight: 1.45 }}>{priv ? 'Shared summary includes only network and status. It cannot verify an individual payment.' : 'Sharing includes full transaction details and available addresses.'}</p>
@@ -219,9 +219,9 @@ function Ready({ label, copied, onCopy, onShare, code, created }: { label: strin
       <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700 }}>Code ready</h1>
       <p style={{ margin: '10px 0 0', color: '#8b9097', fontSize: 15, lineHeight: 1.35 }}>Share it only with the person you chose. It works one time.</p>
       <div style={{ marginTop: 16, padding: '24px 16px', ...frostPanel, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-        <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#5c6578' }}>{label}</p>
-        <p style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: 1.2, color: '#0c1018' }}>{code}</p>
-        <span style={{ background: 'rgba(61,109,255,0.16)', borderRadius: 12, padding: '5px 10px', fontSize: 12, fontWeight: 600, color: '#3d6dff' }}>Single use · Not used yet</span>
+        <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#becde4' }}>{label}</p>
+        <p style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: 1.2, color: '#f6f9ff' }}>{code}</p>
+        <span style={{ background: 'rgba(61,109,255,0.16)', borderRadius: 12, padding: '5px 10px', fontSize: 12, fontWeight: 600, color: '#accafe' }}>Single use · Not used yet</span>
       </div>
       <div style={{ marginTop: 12, padding: '8px 14px', ...frostPanel }}>
         <FrostLine label="Created" value={created ? new Date(created).toLocaleString() : 'Oct 9, 2026 · 2:05 PM'} />
@@ -241,14 +241,14 @@ function Log({ go, codes }: { go: Go; codes: { code: string; who: string; note: 
       ? codes.slice(0, 3).map((row) => [
           `${row.who}${row.note ? ` · ${row.note}` : ''}`,
           row.used ? 'Used and burned' : 'Not used',
-          row.used ? '#5c6578' : '#3d6dff',
+          row.used ? '#becde4' : '#accafe',
           `${row.code.slice(0, 8)}…${row.code.slice(-4)} · ${new Date(row.at).toLocaleDateString()}`,
         ])
-      : [['No codes yet', 'Generate one', '#5c6578', 'Codes for this payment are saved on this device']])
+      : [['No codes yet', 'Generate one', '#becde4', 'Codes for this payment are saved on this device']])
     : [
-    ['Lawyer · Case 2291', 'Not used', '#3d6dff', 'ARX-7K2M…LX4P · Created Oct 9, 2026'],
-    ['Judge · Court order', 'Used and burned', '#5c6578', 'ARX-4D8N…Q2WZ · Used Oct 8, 10:41 AM'],
-    ['Regulator', 'Used and burned', '#5c6578', 'ARX-9H3F…T6BC · Used Oct 3, 9:15 AM'],
+    ['Lawyer · Case 2291', 'Not used', '#accafe', 'ARX-7K2M…LX4P · Created Oct 9, 2026'],
+    ['Judge · Court order', 'Used and burned', '#becde4', 'ARX-4D8N…Q2WZ · Used Oct 8, 10:41 AM'],
+    ['Regulator', 'Used and burned', '#becde4', 'ARX-9H3F…T6BC · Used Oct 3, 9:15 AM'],
   ];
   return (
     <Page>
@@ -258,10 +258,10 @@ function Log({ go, codes }: { go: Go; codes: { code: string; who: string; note: 
         {rows.map(([name, status, color, detail]) => (
           <div key={name} style={{ padding: '14px 16px', ...frostPanel }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: '#0c1018' }}>{name}</span>
+              <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: '#f6f9ff' }}>{name}</span>
               <span style={{ background: 'rgba(61,109,255,0.12)', borderRadius: 12, padding: '5px 10px', fontSize: 12, fontWeight: 600, color }}>{status}</span>
             </div>
-            <span style={{ display: 'block', marginTop: 6, fontSize: 13, color: '#5c6578' }}>{detail}</span>
+            <span style={{ display: 'block', marginTop: 6, fontSize: 13, color: '#becde4' }}>{detail}</span>
           </div>
         ))}
       </div>
@@ -292,4 +292,4 @@ const noteCopy: CSSProperties = { margin: '12px 0 0', fontSize: 13, color: '#8b9
 const backBtn: CSSProperties = { position: 'absolute', left: 18, top: 56, width: 40, height: 40, borderRadius: 20, border: 'none', background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 };
 const linkBtn: CSSProperties = { position: 'absolute', left: 107, top: 777, border: 'none', background: 'none', color: '#accafe', fontFamily: font.sans, fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px' };
 const chip: CSSProperties = { height: 38, boxSizing: 'border-box', borderRadius: 20, padding: '0 16px', fontFamily: font.sans, fontSize: 14, fontWeight: 600, cursor: 'pointer' };
-const field: CSSProperties = { width: '100%', height: 53, boxSizing: 'border-box', ...frostField, padding: '0 16px', color: '#0c1018', fontFamily: font.sans, fontSize: 15, outline: 'none' };
+const field: CSSProperties = { width: '100%', height: 53, boxSizing: 'border-box', ...frostField, padding: '0 16px', color: '#f6f9ff', fontFamily: font.sans, fontSize: 15, outline: 'none' };

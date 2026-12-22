@@ -66,6 +66,7 @@ final class InAppBrowserOverlay {
   private boolean suspended;
 
   void dispose() {
+    hideSheet();
     if (backCallback != null) backCallback.remove();
     open = false;
     for (WebView tab : new java.util.ArrayList<>(tabs)) destroyTab(tab);
@@ -73,6 +74,7 @@ final class InAppBrowserOverlay {
 
   void walletPrompt(boolean active) {
     if (root == null || !open || suspended == active) return;
+    if (active) hideSheet();
     suspended = active;
     root.setVisibility(active ? View.GONE : View.VISIBLE);
     if (backCallback != null) backCallback.setEnabled(!active);
@@ -115,6 +117,7 @@ final class InAppBrowserOverlay {
   }
 
   void close() {
+    hideSheet();
     boolean wasOpen = open;
     suspended = false;
     open = false;
@@ -169,12 +172,12 @@ final class InAppBrowserOverlay {
     column.setLayoutParams(new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-    int pad = dp(5);
+    int pad = dp(8);
     LinearLayout bar = new LinearLayout(activity);
     bar.setOrientation(LinearLayout.HORIZONTAL);
     bar.setGravity(Gravity.CENTER_VERTICAL);
     bar.setPadding(pad, statusPad() + dp(6), pad, dp(6));
-    bar.setBackgroundColor(BAR);
+    bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff07090d,0xff101c32}));
     bar.setLayoutParams(new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -195,9 +198,10 @@ final class InAppBrowserOverlay {
     if (Build.VERSION.SDK_INT >= 26) urlField.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
     urlField.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
     urlField.setPadding(dp(10), dp(8), dp(10), dp(8));
-    urlField.setBackground(roundRect(FIELD, dp(10)));
+    urlField.setBackground(midnight(false));
+    urlField.setMinHeight(dp(40));
     LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    urlLp.setMargins(dp(6), 0, dp(6), 0);
+    urlLp.setMargins(dp(3), 0, dp(3), 0);
     urlField.setLayoutParams(urlLp);
     urlField.setOnEditorActionListener((v, actionId, event) -> {
       if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && (event.getRepeatCount() > 0 || event.getAction() != KeyEvent.ACTION_DOWN)) return true;
@@ -209,24 +213,39 @@ final class InAppBrowserOverlay {
       }
       return false;
     });
+    TextView cancel = roundBtn("Dismiss", () -> {
+      urlField.clearFocus();
+      android.view.inputmethod.InputMethodManager ime = (android.view.inputmethod.InputMethodManager)
+          activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+      if (ime != null) ime.hideSoftInputFromWindow(urlField.getWindowToken(),0);
+    });
+    cancel.setContentDescription("Cancel editing");
+    cancel.setVisibility(View.GONE);
     urlField.setOnFocusChangeListener((field, focused) -> {
+      for (int i = 0; i < bar.getChildCount(); i++) {
+        View child = bar.getChildAt(i);
+        if (child == cancel) child.setVisibility(focused ? View.VISIBLE : View.GONE);
+        else if (child != urlField && child != home) child.setVisibility(focused ? View.GONE : View.VISIBLE);
+      }
       if (!focused && web != null && homePanel != null && homePanel.getVisibility() != View.VISIBLE) {
         urlField.setText(web.getUrl() == null ? "" : web.getUrl());
         urlField.setSelection(0);
       }
     });
     bar.addView(urlField);
-    bar.addView(roundBtn("+", () -> { if (newTab(false) != null) showHome(); }));
+    bar.addView(cancel);
+    bar.addView(roundBtn("+", () -> startTab(false)));
     tabButton = roundBtn("1", this::tabMenu);
-    tabButton.setTextSize(15);
+    tabButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP,12);
     bar.addView(tabButton);
     bar.addView(roundBtn("⋯", this::settingsMenu));
 
     progress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+    progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
     progress.setMax(100);
     progress.setProgress(0);
     LinearLayout.LayoutParams progressLp = new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(2));
     progress.setLayoutParams(progressLp);
 
     pages = new FrameLayout(activity);
@@ -473,9 +492,10 @@ final class InAppBrowserOverlay {
     urlField.setSelection(0);
     boolean isolated = privateNames.containsKey(tab);
     urlField.setHint(isolated ? "Incognito search or URL" : "Search or URL");
-    tabButton.setText((isolated ? "P " : "") + tabs.size());
+    tabButton.setText(String.valueOf(tabs.size()));
     tabButton.setContentDescription((isolated ? "Incognito · " : "") + tabs.size() + " tabs");
-    tabButton.setBackground(roundRect(isolated ? Color.parseColor("#493477") : FIELD, dp(18)));
+    tabButton.setTextColor(isolated ? 0xffd7baff : ACCENT);
+    urlField.setBackground(midnight(isolated));
     progress.setProgress(tab.getProgress());
     if (isolated) urlField.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
     else urlField.setImeOptions(EditorInfo.IME_ACTION_GO);
@@ -496,7 +516,7 @@ final class InAppBrowserOverlay {
         pages.postDelayed(this::cleanAbandonedProfiles, 1200);
       }
     }
-    if (web != null) tabButton.setText((privateNames.containsKey(web) ? "P " : "") + tabs.size());
+    if (web != null) tabButton.setText(String.valueOf(tabs.size()));
   }
 
   private void closeCurrent() {
@@ -508,29 +528,132 @@ final class InAppBrowserOverlay {
     if (web.getUrl() == null) showHome();
   }
 
-  private void tabMenu() {
-    java.util.ArrayList<WebView> snapshot = new java.util.ArrayList<>(tabs);
-    java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-    for (WebView tab : snapshot) {
-      String url = tab.getUrl();
-      String host = url == null ? null : Uri.parse(url).getHost();
-      labels.add((tab == web ? "✓  " : "") + (privateNames.containsKey(tab) ? "Incognito · " : "") +
-          (host == null ? "New tab" : host));
+  private android.app.Dialog sheet;
+
+  private void hideSheet() {
+    if (sheet != null) sheet.dismiss();
+    sheet = null;
+  }
+
+  private GradientDrawable midnight(boolean active) {
+    GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        active ? new int[]{0xff0a101d,0xff142947,0xff264778} : new int[]{0xff101725,0xff0b1019});
+    bg.setCornerRadius(dp(18));
+    bg.setStroke(dp(1), active ? 0xff86b2fa : 0xff25334a);
+    return bg;
+  }
+
+  private TextView label(String text, int size, int color) {
+    TextView v = new TextView(activity);
+    v.setText(text);
+    v.setTextSize(size);
+    v.setTextColor(color);
+    v.setGravity(Gravity.CENTER_VERTICAL);
+    v.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 0));
+    return v;
+  }
+
+  private LinearLayout line() {
+    LinearLayout view = new LinearLayout(activity);
+    view.setGravity(Gravity.CENTER_VERTICAL);
+    return view;
+  }
+
+  private LinearLayout panel(String title) {
+    hideSheet();
+    sheet = new android.app.Dialog(activity);
+    sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+    sheet.setCanceledOnTouchOutside(true);
+    android.view.Window window = sheet.getWindow();
+    window.setGravity(Gravity.BOTTOM);
+    window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+    window.setDimAmount(.57f);
+    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+    scroll.setVerticalScrollBarEnabled(false);
+    scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{0xff192c4c,0xff0e1624,0xff090d15}));
+    ((GradientDrawable)scroll.getBackground()).setCornerRadius(dp(26));
+    LinearLayout body = new LinearLayout(activity);
+    body.setOrientation(LinearLayout.VERTICAL);
+    body.setPadding(dp(16),dp(10),dp(16),Math.max(dp(22),navPad()));
+    scroll.addView(body);
+    LinearLayout header = line();
+    header.setPadding(dp(6),0,0,dp(6));
+    header.addView(label(title,21,Color.WHITE),new LinearLayout.LayoutParams(0,-2,1));
+    header.addView(roundBtn("Dismiss",this::hideSheet));
+    body.addView(header);
+    sheet.setContentView(scroll);
+    sheet.setOnDismissListener(dialog -> { if (sheet == dialog) sheet = null; });
+    sheet.show();
+    window.setLayout(Math.min(activity.getResources().getDisplayMetrics().widthPixels,dp(520)),-2);
+    if (Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+      scroll.setTranslationY(dp(28));
+      scroll.animate().translationY(0).setDuration(190).start();
     }
-    labels.add("+  New tab");
-    labels.add("+  New incognito tab");
-    labels.add("Close current tab");
-    labels.add("Close all and return to wallet");
-    new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
-        .setTitle("Tabs · " + snapshot.size())
-        .setItems(labels.toArray(new String[0]), (dialog, index) -> {
-          if (index < snapshot.size()) { selectTab(snapshot.get(index)); if (web.getUrl() == null) showHome(); }
-          else if (index == snapshot.size()) { if (newTab(false) != null) showHome(); }
-          else if (index == snapshot.size()+1) {
-            if (newTab(true) != null) { showHome(); message("Isolated tab. Close it to remove site data. Sites and networks can still see visits."); }
-          } else if (index == snapshot.size()+2) closeCurrent();
-          else close();
-        }).show();
+    return body;
+  }
+
+  private LinearLayout row(LinearLayout body, String icon, String title, String detail,
+                           boolean selected, Runnable action) {
+    LinearLayout row = line();
+    row.setBackground(midnight(selected));
+    row.setPadding(dp(4),dp(4),dp(4),dp(4));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
+    lp.topMargin = dp(8);
+    body.addView(row,lp);
+    TextView symbol = roundBtn(icon, null);
+    symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    row.addView(symbol);
+    LinearLayout words = new LinearLayout(activity);
+    words.setOrientation(LinearLayout.VERTICAL);
+    words.setPadding(dp(3),dp(6),dp(8),dp(6));
+    TextView name = label(title,15,Color.WHITE);
+    name.setMaxLines(2);
+    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    words.addView(name);
+    if (detail != null) words.addView(label(detail,12,0xffb4c8e8));
+    row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+    row.setSelected(selected);
+    row.setForeground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x337eb1ff),null,roundRect(Color.WHITE,dp(18))));
+    row.setOnClickListener(v -> {
+      v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+      hideSheet();
+      if (open && !suspended) action.run();
+    });
+    return row;
+  }
+
+  private void startTab(boolean isolated) {
+    if (newTab(isolated) == null) return;
+    showHome();
+    if (isolated) message("Incognito · This tab uses isolated site data until you close it.");
+  }
+
+  private void tabMenu() {
+    LinearLayout body = panel("All tabs");
+    row(body,"+","New tab",null,false,() -> startTab(false));
+    row(body,"Private","New incognito tab",null,false,() -> startTab(true));
+    for (WebView tab : new java.util.ArrayList<>(tabs)) {
+      boolean isolated = privateNames.containsKey(tab);
+      String host = tab.getUrl() == null ? null : Uri.parse(tab.getUrl()).getHost();
+      String detail = "Tab " + (tabs.indexOf(tab)+1) + (isolated ? "  ·  Incognito" : "  ·  Regular") + (tab == web ? "  ·  Current" : "");
+      LinearLayout tile = row(body,isolated ? "Private" : "Page",host == null ? "New tab" : host,
+          detail,tab == web,() -> {
+            if (!tabs.contains(tab)) { tabMenu(); return; }
+            selectTab(tab);
+            if (tab.getUrl() == null) showHome();
+          });
+      TextView remove = roundBtn("Dismiss",() -> {
+        hideSheet();
+        if (tab == web) closeCurrent();
+        else if (tabs.contains(tab)) destroyTab(tab);
+        if (open && web != null) tabMenu();
+      });
+      remove.setContentDescription("Close tab " + (host == null ? "New tab" : host));
+      tile.addView(remove);
+    }
   }
 
   private void homeItem(String title, Runnable action) {
@@ -540,7 +663,7 @@ final class InAppBrowserOverlay {
     item.setTextSize(16);
     item.setGravity(Gravity.CENTER_VERTICAL);
     item.setPadding(dp(18), 0, dp(12), 0);
-    item.setBackground(roundRect(FIELD, dp(16)));
+    item.setBackground(midnight(homePanel.getChildCount() == 0));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(54));
     lp.bottomMargin = dp(10);
     item.setOnClickListener(v -> action.run());
@@ -549,9 +672,14 @@ final class InAppBrowserOverlay {
 
   private void showHome() {
     if (web == null) return;
+    homePanel.setFocusableInTouchMode(true);
+    homePanel.setVisibility(View.VISIBLE);
+    homePanel.requestFocus();
+    android.view.inputmethod.InputMethodManager ime = (android.view.inputmethod.InputMethodManager)
+        activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+    if (ime != null) ime.hideSoftInputFromWindow(urlField.getWindowToken(),0);
     web.onPause();
     web.setVisibility(View.GONE);
-    homePanel.setVisibility(View.VISIBLE);
     homePanel.bringToFront();
     urlField.setText("");
     progress.setProgress(0);
@@ -565,39 +693,54 @@ final class InAppBrowserOverlay {
   }
 
   private void settingsMenu() {
-    int zoom = prefs().getInt("zoom", 100);
-    boolean third = prefs().getBoolean("thirdParty", false);
-    String[] items = {"Text size · " + zoom + "%", "Third-party cookies · " + (third ? "On" : "Off"),
-        "Clear Explore history", "New incognito tab", "Close current tab", "Back", "Forward", "Reload page", "All tabs", "Close browser"};
-    new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
-        .setTitle("Browser settings")
-        .setItems(items, (dialog, index) -> {
-          if (index == 0) {
-            int next = zoom == 100 ? 115 : zoom == 115 ? 130 : 100;
-            prefs().edit().putInt("zoom",next).apply();
-            for (WebView tab : tabs) tab.getSettings().setTextZoom(next);
-            message("Text size " + next + "%");
-          } else if (index == 1) {
-            prefs().edit().putBoolean("thirdParty",!third).apply();
-            for (WebView tab : tabs) if (!privateNames.containsKey(tab))
-              CookieManager.getInstance().setAcceptThirdPartyCookies(tab, !third);
-            message(third ? "Third-party cookies off" : "Third-party cookies on for regular tabs");
-          } else if (index == 2) {
-            new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
-                .setMessage("Remove recent sites and back history? Open pages and wallet data will stay.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Clear", (d,w) -> {
-                  for (WebView tab : tabs) tab.clearHistory();
-                  notifyJs("localStorage.removeItem('arxon.browse.history')");
-                }).show();
-          } else if (index == 3) {
-            if (newTab(true) != null) { showHome(); message("Incognito · Site data is isolated until this tab closes."); }
-          } else if (index == 4) closeCurrent();
-          else if (index == 5) goBack();
-          else if (index == 6) goForward();
-          else if (index == 7) reload();
-          else if (index == 8) tabMenu();
-          else close();
-        }).show();
+    LinearLayout body = panel("Explore");
+    boolean browsing = web != null && homePanel.getVisibility() != View.VISIBLE;
+    LinearLayout actions = line();
+    actions.setBackground(midnight(false));
+    body.addView(actions);
+    String[] names = {"Back","Forward","Reload","⌂"};
+    Runnable[] commands = {this::goBack,this::goForward,this::reload,this::showHome};
+    boolean[] enabled = {browsing && web.canGoBack(),browsing && web.canGoForward(),browsing,true};
+    for (int i=0;i<names.length;i++) {
+      Runnable command = commands[i];
+      TextView button = roundBtn(names[i],() -> { hideSheet(); command.run(); });
+      button.setEnabled(enabled[i]);
+      button.setAlpha(enabled[i] ? 1f : .32f);
+      actions.addView(button,new LinearLayout.LayoutParams(0,dp(54),1));
+    }
+    row(body,"Page","All tabs",tabs.size()+" open",false,this::tabMenu);
+    row(body,"Private","New incognito tab",null,false,() -> startTab(true));
+    row(body,"Settings","Browser settings","Text size, cookies and history",false,this::preferences);
+    row(body,"Dismiss","Close current tab",null,false,this::closeCurrent);
+    row(body,"Exit","Close browser","Close all tabs and return to Arxon",false,this::close);
+  }
+
+  private void preferences() {
+    LinearLayout body = panel("Browser settings");
+    int zoom = prefs().getInt("zoom",100);
+    boolean third = prefs().getBoolean("thirdParty",false);
+    row(body,"Text","Text size",zoom+"%  ·  Tap to change",false,() -> {
+      int next = zoom == 100 ? 115 : zoom == 115 ? 130 : 100;
+      prefs().edit().putInt("zoom",next).apply();
+      for (WebView tab : tabs) tab.getSettings().setTextZoom(next);
+      preferences();
+    });
+    row(body,"Private","Third-party cookies",(third ? "On" : "Off")+"  ·  Regular tabs only",third,() -> {
+      prefs().edit().putBoolean("thirdParty",!third).apply();
+      for (WebView tab : tabs) if (!privateNames.containsKey(tab))
+        CookieManager.getInstance().setAcceptThirdPartyCookies(tab,!third);
+      preferences();
+    });
+    row(body,"Reload","Clear Explore history","Recent sites and back history",false,() -> {
+      LinearLayout confirm = panel("Clear history?");
+      row(confirm,"Dismiss","Clear history","Open pages and wallet data will stay.",false,() -> {
+        for (WebView tab : tabs) tab.clearHistory();
+        notifyJs("localStorage.removeItem('arxon.browse.history')");
+        message("History cleared");
+      });
+      row(confirm,"Back","Cancel",null,false,this::preferences);
+    });
+    row(body,"Back","Back to menu",null,false,this::settingsMenu);
   }
 
   private void loadTyped() {
@@ -668,19 +811,52 @@ final class InAppBrowserOverlay {
         || "arxon-mobile.pages.dev".equals(name);
   }
 
+  private String vector(String name) {
+    switch (name) {
+      case "⌂": return "M3 10 L12 3 L21 10 V20 H15 V14 H9 V20 H3 Z";
+      case "+": return "M5 12 H19 M12 5 V19";
+      case "⋯": return "M4 12 h.3 M12 12 h.3 M20 12 h.3";
+      case "Dismiss": return "M6 6 L18 18 M18 6 L6 18";
+      case "Exit": return "M11 4 H4 V20 H11 M10 12 H21 M16 7 L21 12 L16 17";
+      case "Back": return "M15 5 L8 12 L15 19";
+      case "Forward": return "M9 5 L16 12 L9 19";
+      case "Reload": return "M20 10 A8 8 0 1 0 19 16 M20 4 V10 H14";
+      case "Private": return "M12 2 L20 5 V11 Q20 18 12 22 Q4 18 4 11 V5 Z M9 12 L11 14 L15 10";
+      case "Settings": return "M3 7 H8 M13 7 H21 M3 17 H12 M17 17 H21 M8 7 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 M12 17 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0";
+      case "Text": return "M3 18 L7 8 L11 18 M5 15 H9 M12 18 L17 4 L22 18 M14 14 H20";
+      case "Page": return "M4 4 H20 V20 H4 Z M4 9 H20";
+      default: return "M7 2 H17 Q22 2 22 7 V17 Q22 22 17 22 H7 Q2 22 2 17 V7 Q2 2 7 2 Z";
+    }
+  }
+
   private TextView roundBtn(String mark, Runnable action) {
-    TextView btn = new TextView(activity);
-    btn.setText(mark);
+    android.graphics.Path path = androidx.core.graphics.PathParser.createPathFromPathData(vector(mark));
+    android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    paint.setStyle(android.graphics.Paint.Style.STROKE);
+    paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+    paint.setStrokeWidth("⋯".equals(mark) ? 3.6f : 1.85f);
+    TextView btn = new TextView(activity) {
+      @Override protected void onDraw(android.graphics.Canvas canvas) {
+        int side = dp(24);
+        canvas.save();
+        canvas.translate((getWidth()-side)/2f,(getHeight()-side)/2f);
+        canvas.scale(side/24f,side/24f);
+        paint.setColor(getCurrentTextColor());
+        canvas.drawPath(path,paint);
+        canvas.restore();
+        super.onDraw(canvas);
+      }
+    };
     btn.setTextColor(ACCENT);
-    btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
     btn.setGravity(Gravity.CENTER);
-    int size = dp(42);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-    lp.setMargins(dp(2), 0, dp(2), 0);
-    btn.setLayoutParams(lp);
-    btn.setBackground(roundRect(FIELD, size / 2f));
-    btn.setContentDescription("‹".equals(mark) ? "Back" : "›".equals(mark) ? "Forward" :
-        "+".equals(mark) ? "New tab" : "⋯".equals(mark) ? "Browser settings" : "⌂".equals(mark) ? "Home" : mark);
+    btn.setIncludeFontPadding(false);
+    btn.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(48)));
+    btn.setContentDescription("+".equals(mark) ? "New tab" : "⋯".equals(mark) ? "Browser menu" :
+        "⌂".equals(mark) ? "Home" : mark);
+    if (action == null) return btn;
+    btn.setBackground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x337eb1ff),null,roundRect(Color.WHITE,dp(18))));
     if (Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
       android.animation.StateListAnimator press = new android.animation.StateListAnimator();
       for (int state : new int[] {android.R.attr.state_pressed, -android.R.attr.state_pressed}) {

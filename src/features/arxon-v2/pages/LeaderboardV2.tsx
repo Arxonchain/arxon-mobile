@@ -23,7 +23,6 @@ interface Entry {
 
 const ARENA = '#accafe';
 const INK = '#0c1018';
-const MUTED = '#5c6370';
 const SOFT = '#8c8f99';
 
 const frostCard: CSSProperties = {
@@ -46,7 +45,7 @@ function YouCard({ rank, points }: { rank: number | null; points: number }) {
       }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: MUTED, fontFamily: neon.font }}>
+        <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
           You
         </p>
         <p
@@ -54,7 +53,7 @@ function YouCard({ rank, points }: { rank: number | null; points: number }) {
             margin: '2px 0 0',
             fontSize: 12,
             fontWeight: 600,
-            color: MUTED,
+            color: '#becde4',
             fontVariantNumeric: 'tabular-nums',
             fontFamily: neon.font,
           }}
@@ -67,7 +66,7 @@ function YouCard({ rank, points }: { rank: number | null; points: number }) {
           margin: 0,
           fontSize: 22,
           fontWeight: 750,
-          color: INK,
+          color: '#f6f9ff',
           letterSpacing: '-0.6px',
           lineHeight: 1,
           fontVariantNumeric: 'tabular-nums',
@@ -128,7 +127,7 @@ function PodiumFirst({
           margin: '8px 0 0',
           fontSize: 14,
           fontWeight: 750,
-          color: INK,
+          color: '#f6f9ff',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
@@ -141,7 +140,7 @@ function PodiumFirst({
           margin: '3px 0 0',
           fontSize: 12,
           fontWeight: 650,
-          color: MUTED,
+          color: '#becde4',
           fontVariantNumeric: 'tabular-nums',
         }}
       >

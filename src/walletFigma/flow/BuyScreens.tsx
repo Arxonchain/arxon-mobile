@@ -240,11 +240,11 @@ function Review({
       >
         {live?.app ? <PullHint pull={pull.pull} busy={pull.busy} /> : null}
         <div style={{ ...(live?.app ? frostPanel : { background: '#1c2025', borderRadius: 16 }), padding: live?.app ? '12px 14px' : '18px 20px' }}>
-          <p style={{ ...kicker, color: live?.app ? '#5c6578' : undefined }}>You pay</p>
-          <p style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 700, color: live?.app ? '#0c1018' : '#fff' }}>${money(dollars)}</p>
+          <p style={{ ...kicker, color: live?.app ? '#becde4' : undefined }}>You pay</p>
+          <p style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 700, color: live?.app ? '#f6f9ff' : '#fff' }}>${money(dollars)}</p>
           <div style={{ height: 8 }} />
-          <p style={{ ...kicker, color: live?.app ? '#5c6578' : undefined }}>You receive</p>
-          <p style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 700, color: live?.app ? '#3d6dff' : '#accafe' }}>{qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} {asset.symbol}</p>
+          <p style={{ ...kicker, color: live?.app ? '#becde4' : undefined }}>You receive</p>
+          <p style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 700, color: live?.app ? '#accafe' : '#accafe' }}>{qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} {asset.symbol}</p>
         </div>
         <div style={{ ...(live?.app ? frostPanel : { background: '#1c2025', borderRadius: 16 }), padding: live?.app ? '8px 14px' : '8px 16px' }}>
           {live?.app ? (
@@ -269,8 +269,8 @@ function Review({
         {live?.app ? (
           <div style={{ ...frostPanel, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ flex: 1 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#0c1018' }}>Hide my balance</span>
-              <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#3a4254' }}>Keep your balance off public view</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#f6f9ff' }}>Hide my balance</span>
+              <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: '#cad8ed' }}>Keep your balance off public view</span>
             </span>
             <button type="button" aria-label="Hide my balance" aria-pressed={hide} onClick={() => setHide(!hide)} style={iconBtn}>
               <FigmaImg src={hide ? '/wallet-figma/send/toggle-on.svg' : '/wallet-figma/send/toggle-off.svg'} width={hide ? 46 : 48} height={28} />

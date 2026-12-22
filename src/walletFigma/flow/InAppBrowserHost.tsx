@@ -1,3 +1,5 @@
+import { Home, MoreHorizontal, Plus, X } from 'lucide-react';
+import { frostWash } from './LiveScroll';
 import { toBrowseUrl } from './browseHistory';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -64,7 +66,7 @@ export function InAppBrowserHost() {
   const ui = (
     <div style={live ? fixedShell : shell} role="dialog" aria-label="In-app browser">
       <div style={bar}>
-        <button type="button" aria-label="Home" onClick={() => {setPanel("home"); setTyped("");}} style={round}>⌂</button>
+        <button type="button" aria-label="Home" onClick={() => {setPanel("home"); setTyped("");}} style={round}><Home size={21} /></button>
         <form onSubmit={goTyped} style={urlForm}>
           <input
             value={typed}
@@ -78,10 +80,10 @@ export function InAppBrowserHost() {
           />
         </form>
         <button aria-label="New tab" style={round} disabled={tabs.length >= 12}
-          onClick={() => select([...tabs, ''], tabs.length)}>＋</button>
-        <button aria-label="Open tabs" style={{...round, borderRadius:10}}
+          onClick={() => select([...tabs, ''], tabs.length)}><Plus size={23} /></button>
+        <button aria-label="Open tabs" style={{...round, borderRadius:9, outline:'2px solid #accafe', outlineOffset:-10, fontSize:12}}
           onClick={() => setPanel('tabs')}>{tabs.length}</button>
-        <button aria-label="Browser menu" style={round} onClick={() => setPanel('menu')}>•••</button>
+        <button aria-label="Browser menu" style={round} onClick={() => setPanel('menu')}><MoreHorizontal size={23} /></button>
       </div>
       {panel && <div style={{padding:16, display:'grid', gap:10, overflowY:'auto', flex:1, alignContent:'start'}}>
         <strong>{panel === 'home' ? 'Explore' : panel === 'tabs' ? 'Open tabs' : 'Browser menu'}</strong>
@@ -91,8 +93,15 @@ export function InAppBrowserHost() {
             {site === 'scan' ? 'Arxon Explorer' : 'Testnet Faucet'}
           </button>)}
         {panel === 'tabs' && tabs.map((u,i) =>
-          <button key={i} style={{...row,color:i===active?'#accafe':'white'}}
-            onClick={() => select(tabs,i)}>{i + 1} · {u || 'New tab'}</button>)}
+          <div key={i} style={{...row, padding:0, display:'flex', alignItems:'center', borderColor:i===active?'#accafe':'#263d60'}}>
+            <button style={{flex:1,padding:16,textAlign:'left',minWidth:0}} aria-current={i===active}
+              onClick={() => select(tabs,i)}>{i + 1} · {u || 'New tab'}</button>
+            <button style={round} aria-label={'Close tab ' + (i+1)} onClick={() => {
+              const remaining = tabs.filter((_,n) => n!==i);
+              if (i === active) select(remaining,Math.max(0,i-1));
+              else { setTabs(remaining); if (i < active) setActive(active-1); }
+            }}><X size={18} /></button>
+          </div>)}
         {panel === 'menu' && <>
           <button style={row} onClick={() => setPanel('tabs')}>All tabs</button>
           {url && <button style={row} onClick={() => {
@@ -166,9 +175,9 @@ const bar: CSSProperties = {
   minHeight: 52,
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
-  padding: '8px 10px',
-  background: '#0b0b0c',
+  gap: 2,
+  padding: '6px 8px',
+  background: 'linear-gradient(#07090d,#101c32)',
 };
 
 const urlForm: CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, margin: 0 };
@@ -191,11 +200,10 @@ const progressTrack: CSSProperties = { height: 3, background: '#0b0b0c', flexShr
 const progressFill: CSSProperties = { height: 3, background: '#accafe', transition: 'width 0.3s ease, opacity 0.3s ease' };
 
 const round: CSSProperties = {
-  width: 40,
-  height: 40,
+  width: 44, height: 44, display:'grid', placeItems:'center',
   border: 'none',
   borderRadius: 20,
-  background: '#161618',
+  background: 'transparent',
   color: '#accafe',
   fontSize: 16,
   cursor: 'pointer',
@@ -211,4 +219,4 @@ const frame: CSSProperties = {
   background: '#fff',
 };
 
-const row: CSSProperties = { background:'#171c25', padding:16, textAlign:'left', borderRadius:14, overflowWrap:'anywhere' };
+const row: CSSProperties = { ...frostWash, border:'1px solid #263d60', padding:16, textAlign:'left', borderRadius:14, overflowWrap:'anywhere' };

@@ -21,7 +21,7 @@ import { openExternal } from './openExternal';
 import { AccountSheet, type AccountSheetMode } from './AccountSheet';
 import { TapAction } from './SwipeConfirm';
 import { isMainnetActivity, TestnetHistory } from './TestnetHistory';
-import { LiveHead, PullHint, sheetGlass } from './LiveScroll';
+import { LiveHead, PullHint, sheetGlass, frostWash } from './LiveScroll';
 import { copyAddress } from './copyFlash';
 import { CardLoad } from './useCardLoad';
 import { HeroSpark } from './LivePriceChart';
@@ -372,7 +372,7 @@ function LiveMainnetHome({
 
         <div style={{ marginTop: 12 }}>
         <CardLoad extra={pull.busy} kind="hero">
-        <div data-tour="wallet-balance" style={{ ...walletHero, background: 'radial-gradient(ellipse 90% 64% at 53% 116%, #3866ab 0%, #1a3052 43%, transparent 78%), linear-gradient(180deg, #07090d, #0a0f19 48%, #101c32 100%)', boxShadow: 'inset 0 0 0 1px rgba(156,185,240,.15), 0 10px 28px rgba(0,0,0,.18)', minHeight: 176, padding: '18px 18px 14px', display: 'flex', flexDirection: 'column' }}>
+        <div data-tour="wallet-balance" style={{ ...walletHero, boxShadow: 'inset 0 0 0 1px rgba(156,185,240,.15), 0 10px 28px rgba(0,0,0,.18)', minHeight: 176, padding: '18px 18px 14px', display: 'flex', flexDirection: 'column' }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: '#d4e2f9' }}>Total balance</span>
           <div style={{ marginTop: 14, display: 'flex', alignItems: 'baseline', gap: 2 }}>
             <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: -0.4, color: '#f9fbff', lineHeight: 1 }}>{shown.sign}</span>
@@ -1131,18 +1131,18 @@ function LiveWalletBook({
         <CardLoad extra={pull.busy} kind="hero" h={148}>
         <div style={walletHero}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#3a4254' }}>{kind === 'public' ? 'Public address' : 'Shielded receiving address'}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: '#cad8ed' }}>{kind === 'public' ? 'Public address' : 'Shielded receiving address'}</span>
             <button type="button" aria-label="Copy receiving address" disabled={!full} onClick={() => void copyFull()} style={walletHeroCopy}>
-              {copied ? 'Address copied' : <CopyMark />}
+              {copied ? 'Address copied' : <span style={{filter: 'brightness(0) invert(1)'}}><CopyMark /></span>}
             </button>
           </div>
-          <p style={{ margin: '6px 0 0', fontSize: 13, fontWeight: 700, color: '#0c1018', letterSpacing: -0.2, wordBreak: 'break-all' }}>{preview}</p>
+          <p style={{ margin: '6px 0 0', fontSize: 13, fontWeight: 700, color: '#f6f9ff', letterSpacing: -0.2, wordBreak: 'break-all' }}>{preview}</p>
           <div style={{ marginTop: 18, display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontSize: hidden ? 36 : 44, fontWeight: 700, letterSpacing: hidden ? 2 : -1.4, color: '#0c1018', lineHeight: 1 }}>
+            <span style={{ fontSize: hidden ? 36 : 44, fontWeight: 700, letterSpacing: hidden ? 2 : -1.4, color: '#f6f9ff', lineHeight: 1 }}>
               {hidden ? '••••' : amount}
             </span>
             {hidden ? null : (
-              <span style={{ fontSize: 14, fontWeight: 500, color: '#5c6578', lineHeight: 1, transform: 'translateY(2px)' }}>tARX</span>
+              <span style={{ fontSize: 14, fontWeight: 500, color: '#becde4', lineHeight: 1, transform: 'translateY(2px)' }}>tARX</span>
             )}
           </div>
         </div>
@@ -1640,7 +1640,7 @@ const walletHero: CSSProperties = {
   borderRadius: 24,
   padding: '16px 16px 18px',
   boxSizing: 'border-box',
-  background: 'radial-gradient(120% 90% at 88% 0%, rgba(172,202,254,0.95) 0%, rgba(232,240,255,0.7) 38%, #ffffff 72%), linear-gradient(180deg, #ffffff 0%, #eef3ff 100%)',
+  ...frostWash,
   boxShadow: '0 10px 28px rgba(0,0,0,0.18)',
 };
 const walletHeroCopy: CSSProperties = {
@@ -1650,7 +1650,7 @@ const walletHeroCopy: CSSProperties = {
   border: 'none',
   borderRadius: 8,
   background: 'transparent',
-  color: '#3a4254',
+  color: '#cad8ed',
   fontFamily: font.sans,
   fontSize: 11,
   fontWeight: 700,

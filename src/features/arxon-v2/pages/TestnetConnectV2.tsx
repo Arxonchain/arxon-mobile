@@ -49,7 +49,7 @@ const ghostBtn: CSSProperties = {
   border: 'none',
   borderRadius: 14,
   background: 'none',
-  color: '#5c6370',
+  color: '#becde4',
   fontFamily: neon.font,
   fontSize: 14,
   fontWeight: 650,
@@ -202,18 +202,18 @@ export default function TestnetConnectV2() {
                   margin: '0 0 16px',
                   padding: '12px 14px',
                   borderRadius: 14,
-                  background: '#fff',
+                  background: '#152846',
                   border: '1px solid rgba(12,16,24,0.10)',
                   fontSize: 14,
                   fontWeight: 650,
-                  color: '#0c1018',
+                  color: '#f6f9ff',
                   letterSpacing: '-0.2px',
                 }}
               >
                 {shortAddress(address)}
               </div>
               {error ? (
-                <p style={{ margin: '0 0 10px', fontSize: 12, color: '#c2410c' }}>
+                <p style={{ margin: '0 0 10px', fontSize: 12, color: '#ffbc91' }}>
                   {looksLikeInternalError(error) ? PUBLIC_ERROR_HINT : error}
                 </p>
               ) : null}
@@ -258,7 +258,7 @@ function Sheet({ title, icon, children }: { title: string; icon: ReactNode; chil
         >
           {icon}
         </span>
-        <p style={{ margin: 0, fontSize: 20, fontWeight: 750, color: '#0c1018', letterSpacing: '-0.5px' }}>
+        <p style={{ margin: 0, fontSize: 20, fontWeight: 750, color: '#f6f9ff', letterSpacing: '-0.5px' }}>
           {title}
         </p>
       </div>
@@ -271,5 +271,5 @@ const line: CSSProperties = {
   margin: '0 0 16px',
   fontSize: 14,
   lineHeight: 1.4,
-  color: '#5c6370',
+  color: '#becde4',
 };

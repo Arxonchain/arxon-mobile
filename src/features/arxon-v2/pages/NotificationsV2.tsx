@@ -47,7 +47,7 @@ export default function NotificationsV2() {
         <ProfileHead title="Notification" subtitle={formatDate(selected.created_at)} onBack={() => setSelected(null)} />
         <div style={{ padding: '0 16px 12px' }}>
           <FrostPanel>
-            <p style={{ margin: 0, fontSize: 18, fontWeight: 750, color: pc.ink, letterSpacing: '-0.3px', fontFamily: neon.font, lineHeight: 1.25 }}>
+            <p style={{ margin: 0, fontSize: 18, fontWeight: 750, color: '#f6f9ff', letterSpacing: '-0.3px', fontFamily: neon.font, lineHeight: 1.25 }}>
               {displayNotificationTitle(selected.title)}
             </p>
             {selected.amount != null && selected.amount !== 0 ? (
@@ -55,7 +55,7 @@ export default function NotificationsV2() {
                 margin: '10px 0 0',
                 fontSize: 15,
                 fontWeight: 750,
-                color: selected.amount > 0 ? '#1a7a45' : pc.danger,
+                color: selected.amount > 0 ? pc.good : pc.danger,
                 fontFamily: neon.font,
               }}>
                 {selected.amount > 0 ? '+' : ''}{selected.amount.toLocaleString()} ARX-P

@@ -33,11 +33,13 @@ export function AppGloss() {
 }
 
 export const frostWash: CSSProperties = {
-  background: 'radial-gradient(120% 90% at 88% 0%, rgba(172,202,254,0.95) 0%, rgba(232,240,255,0.7) 38%, #ffffff 72%), linear-gradient(180deg, #ffffff 0%, #eef3ff 100%)',
+  color: '#f6f9ff',
+  background: 'radial-gradient(ellipse 90% 64% at 53% 116%, #3866ab 0%, #1a3052 43%, transparent 78%), linear-gradient(180deg, #07090d, #0a0f19 48%, #101c32 100%)',
 };
 
 export const frostField: CSSProperties = {
   ...frostWash,
+  background: 'linear-gradient(165deg,#0a0f19,#152846)',
   boxSizing: 'border-box',
   border: '1px solid rgba(61,109,255,0.32)',
   borderRadius: 14,
@@ -53,15 +55,15 @@ export const frostInput: CSSProperties = {
   border: 'none',
   outline: 'none',
   background: 'transparent',
-  color: '#0c1018',
-  caretColor: '#0c1018',
+  color: '#f6f9ff',
+  caretColor: '#f6f9ff',
   fontFamily: font.sans,
   fontSize: 15,
 };
 
-export const frostIcon: CSSProperties = { filter: 'brightness(0)', opacity: 0.5, flexShrink: 0 };
+export const frostIcon: CSSProperties = { filter: 'brightness(0) invert(1)', opacity: 0.78, flexShrink: 0 };
 
-/** Compact white+blue instruction card — same wash as the Mainnet home hero. */
+/** Compact midnight blue instruction card — same wash as the Mainnet home hero. */
 export const hintCard: CSSProperties = {
   ...frostWash,
   border: '1px solid rgba(61,109,255,0.32)',
@@ -79,12 +81,12 @@ export const frostPanel: CSSProperties = {
   boxSizing: 'border-box',
 };
 
-/** Compact token-list row: label left, value right, black type on frost. */
+/** Compact token-list row: label left, value right, light type on navy. */
 export function FrostLine({ label, value, tone }: { label: string; value: string; tone?: 'bad' }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 32, padding: '3px 0' }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: '#5c6578', flexShrink: 0 }}>{label}</span>
-      <span style={{ fontSize: 13, fontWeight: 700, color: tone === 'bad' ? '#f25252' : '#0c1018', textAlign: 'right', minWidth: 0, wordBreak: 'break-all', lineHeight: 1.25 }}>{value}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: '#becde4', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: tone === 'bad' ? '#f25252' : '#f6f9ff', textAlign: 'right', minWidth: 0, wordBreak: 'break-all', lineHeight: 1.25 }}>{value}</span>
     </div>
   );
 }
@@ -92,12 +94,12 @@ export function FrostLine({ label, value, tone }: { label: string; value: string
 export function FrostNote({ title, body, icon }: { title: string; body: string; icon?: ReactNode }) {
   return (
     <div style={{ ...frostPanel, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-      <span style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(61,109,255,0.16)', color: '#3d6dff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      <span style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(61,109,255,0.16)', color: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         {icon ?? <BlueShield />}
       </span>
       <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-        <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#0c1018', lineHeight: 1.2 }}>{title}</span>
-        <span style={{ display: 'block', marginTop: 3, fontSize: 11, fontWeight: 500, color: '#3a4254', lineHeight: 1.35 }}>{body}</span>
+        <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#f6f9ff', lineHeight: 1.2 }}>{title}</span>
+        <span style={{ display: 'block', marginTop: 3, fontSize: 11, fontWeight: 500, color: '#cad8ed', lineHeight: 1.35 }}>{body}</span>
       </span>
     </div>
   );
@@ -106,7 +108,7 @@ export function FrostNote({ title, body, icon }: { title: string; body: string; 
 function BlueShield() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M12 3.2 5 6.4v5.3c0 4.4 2.9 7.5 7 9.1 4.1-1.6 7-4.7 7-9.1V6.4L12 3.2Z" fill="#3d6dff" />
+      <path d="M12 3.2 5 6.4v5.3c0 4.4 2.9 7.5 7 9.1 4.1-1.6 7-4.7 7-9.1V6.4L12 3.2Z" fill="#accafe" />
     </svg>
   );
 }
@@ -118,7 +120,7 @@ export const frostAvail: CSSProperties = {
   padding: '0 12px',
   borderRadius: 12,
   border: '1px solid rgba(61,109,255,0.32)',
-  color: '#0c1018',
+  color: '#f6f9ff',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -138,18 +140,18 @@ export function HintCard({ title, body, icon }: { title?: string; body: string; 
       {title ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {mark}
-          <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: '#0c1018', lineHeight: 1.2 }}>{title}</p>
+          <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: '#f6f9ff', lineHeight: 1.2 }}>{title}</p>
         </div>
       ) : null}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, marginTop: title ? 4 : 0 }}>
         {!title ? mark : null}
-        <p style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 11, fontWeight: 500, color: '#3a4254', lineHeight: 1.35 }}>{body}</p>
+        <p style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 11, fontWeight: 500, color: '#cad8ed', lineHeight: 1.35 }}>{body}</p>
       </div>
     </div>
   );
 }
 
-export const FROST_PLACEHOLDER_CSS = `.frost-input::placeholder{color:#7a8294}`;
+export const FROST_PLACEHOLDER_CSS = `.frost-input::placeholder{color:#a2b6d2}`;
 
 /** Sliding pill used by Wallet/Mining and Receive public/shielded. */
 export function IceToggle({
@@ -199,7 +201,7 @@ export function IceToggle({
           width: pillW,
           height: 34,
           borderRadius: 17,
-          ...frostWash,
+          background: 'linear-gradient(150deg,#dceaff,#99bfff)',
           boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
           transition: 'left 160ms ease',
         }}

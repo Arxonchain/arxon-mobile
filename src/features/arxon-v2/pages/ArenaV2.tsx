@@ -66,7 +66,7 @@ export default function ArenaV2() {
             margin: 0,
             fontSize: 26,
             fontWeight: 750,
-            color: '#0c1018',
+            color: '#f6f9ff',
             lineHeight: 1.1,
             letterSpacing: '-0.6px',
             fontFamily: neon.font,
@@ -77,7 +77,7 @@ export default function ArenaV2() {
             margin: '8px 0 0',
             fontSize: 14,
             fontWeight: 600,
-            color: '#5c6370',
+            color: '#becde4',
           }}>
             Predict · Stake · Earn
           </p>

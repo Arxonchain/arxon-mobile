@@ -360,7 +360,7 @@ function Amount({ id, token, to, amount, leave, onKey, go }: { id: string; token
         <p style={{ margin: '8px 0 0', color: '#8b9097', fontSize: 15 }}>{live?.app && token === 'ARX' ? 'Arxon Testnet' : `≈ ${money(fiat)}`}</p>
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 14 }}>
-        <span style={live?.app ? { ...frostAvail, color: over ? '#f25252' : '#0c1018' } : { ...pill, color: over ? '#f25252' : '#8b9097' }}>{spending ? 'Max per payment' : 'Available'} {spending ? limit : available} {liveTicker(token, !!live?.app)}</span>
+        <span style={live?.app ? { ...frostAvail, color: over ? '#f25252' : '#f6f9ff' } : { ...pill, color: over ? '#f25252' : '#8b9097' }}>{spending ? 'Max per payment' : 'Available'} {spending ? limit : available} {liveTicker(token, !!live?.app)}</span>
         <Max disabled={Number(max) <= 0} onClick={() => fill(onKey, amount, max)} />
       </div>
       {spending && available === 0 && <p role="status" style={{textAlign:'center', color:'#accafe', fontSize:13}}>Shield tARX first or refresh your shielded balance.</p>}
@@ -569,12 +569,12 @@ function PrivacyCard({ mask, setMask, keys }: { mask: PrivacyFlags; setMask: (v:
   const frost = !!live?.app;
   return (
     <div className="arxon-token-scroll" style={{ margin: '12px 18px 0', ...(frost ? { ...frostPanel, padding: '8px 14px' } : { background: '#1c2025', border: '1px solid #2a3447', borderRadius: 16, padding: 0 }), maxHeight: 196, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
-      <p style={{ margin: 0, padding: frost ? '4px 0 6px' : '12px 16px 0', fontSize: 12, fontWeight: 700, color: frost ? '#5c6578' : '#8b9097', textAlign: 'left', letterSpacing: 0.4 }}>SHOW OR HIDE</p>
+      <p style={{ margin: 0, padding: frost ? '4px 0 6px' : '12px 16px 0', fontSize: 12, fontWeight: 700, color: frost ? '#becde4' : '#8b9097', textAlign: 'left', letterSpacing: 0.4 }}>SHOW OR HIDE</p>
       {rows.map((row, index) => (
-        <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: frost ? '8px 0' : '12px 16px', borderTop: index ? (frost ? '1px solid rgba(12,16,24,0.08)' : '1px solid #2a3447') : 'none' }}>
+        <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: frost ? '8px 0' : '12px 16px', borderTop: index ? (frost ? '1px solid rgba(179,205,248,0.08)' : '1px solid #2a3447') : 'none' }}>
           <span style={{ flex: 1, textAlign: 'left' }}>
-            <span style={{ display: 'block', fontSize: frost ? 13 : 15, fontWeight: 700, color: frost ? '#0c1018' : '#fff' }}>{row.title}</span>
-            <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: frost ? '#3a4254' : '#8b9097' }}>{row.body}</span>
+            <span style={{ display: 'block', fontSize: frost ? 13 : 15, fontWeight: 700, color: frost ? '#f6f9ff' : '#fff' }}>{row.title}</span>
+            <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: frost ? '#cad8ed' : '#8b9097' }}>{row.body}</span>
           </span>
           <button type="button" aria-label={row.title} onClick={() => setMask({ ...mask, [row.key]: !mask[row.key] })} style={{ ...iconBtn, width: 52 }}>
             <FigmaImg src={mask[row.key] ? '/wallet-figma/send/toggle-on-lg.svg' : '/wallet-figma/send/toggle-off.svg'} width={48} height={28} />

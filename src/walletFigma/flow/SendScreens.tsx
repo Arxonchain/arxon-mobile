@@ -441,8 +441,8 @@ function Amount({ token, who, amount, available, vaulted, flags, onFlag, onKey, 
           <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', padding: '0 18px 8px', boxSizing: 'border-box' }}>
             <PullHint pull={pull.pull} busy={pull.busy} />
             <div style={{ ...frostField, height: 52, padding: '0 8px 0 14px' }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: '#5c6578' }}>To</span>
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: who ? '#0c1018' : '#7a8294', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? briefAddr(who) : 'Address or Arxon name'}</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#becde4' }}>To</span>
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: who ? '#f6f9ff' : '#a2b6d2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? briefAddr(who) : 'Address or Arxon name'}</span>
               <button type="button" aria-label="Paste" onPointerDown={onPasteTap((text) => onPaste(text.trim()))} style={iconBtn}><FigmaImg src={art('paste.svg')} width={20} height={20} style={frostIcon} /></button>
               <button type="button" aria-label="Scan" onClick={() => go('send-qr')} style={iconBtn}><FigmaImg src={art('scan-sm.svg')} width={20} height={20} style={frostIcon} /></button>
             </div>
@@ -455,7 +455,7 @@ function Amount({ token, who, amount, available, vaulted, flags, onFlag, onKey, 
               {priceLabel ? <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 14, color: '#8b9097' }}>≈ {priceLabel}</p> : null}
               {over ? <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 13, color: '#f25252' }}>Not enough {token.symbol}</p> : null}
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 12 }}>
-                <span style={{ ...frostAvail, color: over ? '#f25252' : '#0c1018' }}>Available {showAvail(available)} {token.symbol}</span>
+                <span style={{ ...frostAvail, color: over ? '#f25252' : '#f6f9ff' }}>Available {showAvail(available)} {token.symbol}</span>
                 <button type="button" onClick={onMax} style={{ ...chip, height: 36, minHeight: 36, padding: '0 14px', background: '#3d6dff', color: '#fff', fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: font.sans, borderRadius: 12 }}>Max</button>
               </div>
             </div>

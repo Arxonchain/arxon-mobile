@@ -208,7 +208,7 @@ function MineRing({ mining }: { mining: boolean }) {
           key={i}
           d={p.d}
           fill="none"
-          stroke={!mining && i === 0 ? '#0c1018' : '#cfd6e4'}
+          stroke={!mining && i === 0 ? '#accafe' : '#354969'}
           strokeWidth={STROKE}
           strokeLinecap="butt"
         />
@@ -289,7 +289,7 @@ function MineNetToggle({
           width: pillW,
           height: 34,
           borderRadius: 17,
-          background: '#ffffff',
+          background: '#accafe',
           boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
           transition: 'left 160ms ease',
         }}
@@ -435,15 +435,15 @@ export function MiningHistoryCard({
             }}
           >
             <div>
-              <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#5c6370' }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#becde4' }}>
                 Hourly rate
               </p>
-              <p style={{ margin: '2px 0 0', fontSize: 14, fontWeight: 650, color: '#0c1018', lineHeight: 1.2 }}>
+              <p style={{ margin: '2px 0 0', fontSize: 14, fontWeight: 650, color: '#f6f9ff', lineHeight: 1.2 }}>
                 {rateValue} ARX-P
               </p>
             </div>
             <div>
-              <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#5c6370' }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#becde4' }}>
                 Session earnings
               </p>
               <p
@@ -451,7 +451,7 @@ export function MiningHistoryCard({
                   margin: '2px 0 0',
                   fontSize: 20,
                   fontWeight: 650,
-                  color: '#0c1018',
+                  color: '#f6f9ff',
                   letterSpacing: '-0.4px',
                   lineHeight: 1.15,
                   fontVariantNumeric: 'tabular-nums',
@@ -461,13 +461,13 @@ export function MiningHistoryCard({
                 }}
               >
                 {earnedPoints.toFixed(2)}
-                <span style={{ marginLeft: 4, fontSize: 11, fontWeight: 500, color: '#5c6370' }}>
+                <span style={{ marginLeft: 4, fontSize: 11, fontWeight: 500, color: '#becde4' }}>
                   ARX-P
                 </span>
               </p>
             </div>
             <div>
-              <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#5c6370' }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 500, color: '#becde4' }}>
                 Time remaining
               </p>
               <p
@@ -475,7 +475,7 @@ export function MiningHistoryCard({
                   margin: '2px 0 0',
                   fontSize: 15,
                   fontWeight: 650,
-                  color: '#0c1018',
+                  color: '#f6f9ff',
                   fontVariantNumeric: 'tabular-nums',
                   letterSpacing: '-0.2px',
                   lineHeight: 1.2,

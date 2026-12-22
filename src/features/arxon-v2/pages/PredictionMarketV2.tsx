@@ -43,7 +43,6 @@ type BattleFilter = 'live' | 'upcoming' | 'ended';
 
 const ARENA = '#accafe';
 const INK = '#0c1018';
-const MUTED = '#5c6370';
 const SOFT = '#8c8f99';
 
 const frostCard: CSSProperties = {
@@ -134,20 +133,20 @@ function MarketHeader({ title, onBack }: { title: string; onBack: () => void }) 
 function FrostEarnCard({ amount }: { amount: number }) {
   return (
     <div style={{ ...frostCard, padding: '18px 16px', textAlign: 'center' }}>
-      <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: MUTED }}>Arena earned</p>
+      <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#becde4' }}>Arena earned</p>
       <p
         style={{
           margin: '6px 0 0',
           fontSize: 28,
           fontWeight: 750,
-          color: INK,
+          color: '#f6f9ff',
           letterSpacing: '-0.8px',
           fontVariantNumeric: 'tabular-nums',
           fontFamily: neon.font,
         }}
       >
         {amount.toLocaleString()}
-        <span style={{ marginLeft: 6, fontSize: 13, fontWeight: 600, color: MUTED }}>ARX-P</span>
+        <span style={{ marginLeft: 6, fontSize: 13, fontWeight: 600, color: '#becde4' }}>ARX-P</span>
       </p>
     </div>
   );
@@ -169,7 +168,7 @@ function SegmentTabs<T extends string>({
         gap: 4,
         padding: 4,
         borderRadius: 18,
-        background: '#eef0f4',
+        background: '#080f1c',
       }}
     >
       {tabs.map((tab) => {
@@ -184,7 +183,7 @@ function SegmentTabs<T extends string>({
               height: 30,
               border: 'none',
               borderRadius: 15,
-              background: on ? '#fff' : 'transparent',
+              background: on ? '#accafe' : 'transparent',
               color: on ? INK : SOFT,
               fontSize: 11,
               fontWeight: 650,
@@ -224,7 +223,7 @@ function DarkPills<T extends string>({
               padding: '0 12px',
               border: 'none',
               borderRadius: 14,
-              background: on ? '#fff' : 'rgba(255,255,255,0.06)',
+              background: on ? '#accafe' : 'rgba(255,255,255,0.06)',
               color: on ? INK : SOFT,
               fontSize: 11,
               fontWeight: 650,
@@ -446,7 +445,7 @@ function BattleDetailSide({
         cursor: pressable ? 'pointer' : 'default',
         touchAction: 'manipulation',
         ...frostWash,
-        border: selected ? '1.5px solid #0c1018' : '1px solid rgba(61,109,255,0.32)',
+        border: selected ? '1.5px solid #accafe' : '1px solid rgba(61,109,255,0.32)',
         boxShadow: selected
           ? '0 10px 24px rgba(0,0,0,0.22)'
           : '0 8px 18px rgba(0,0,0,0.12)',
@@ -464,13 +463,13 @@ function BattleDetailSide({
             fontWeight: 800,
             letterSpacing: '0.08em',
             textTransform: 'uppercase',
-            color: MUTED,
+            color: '#becde4',
           }}
         >
           Tap
         </div>
       )}
-      <p style={{ fontSize: 12, fontWeight: 700, color: INK, textAlign: 'center', margin: 0, lineHeight: 1.25 }}>
+      <p style={{ fontSize: 12, fontWeight: 700, color: '#f6f9ff', textAlign: 'center', margin: 0, lineHeight: 1.25 }}>
         {name}
       </p>
       <div
@@ -478,12 +477,12 @@ function BattleDetailSide({
           fontSize: 26,
           fontWeight: 750,
           letterSpacing: '-0.02em',
-          color: won ? '#3d6dff' : INK,
+          color: won ? '#accafe' : '#f6f9ff',
         }}
       >
         {pct}%
       </div>
-      <p style={{ fontSize: 11, color: MUTED, textAlign: 'center', margin: 0 }}>
+      <p style={{ fontSize: 11, color: '#becde4', textAlign: 'center', margin: 0 }}>
         {power.toLocaleString()} ARX-P
       </p>
       {won && (
@@ -1337,7 +1336,7 @@ export default function PredictionMarketV2() {
       <V2Page>
         <MarketHeader title="Prediction Market" onBack={goArena} />
         <div style={{ ...frostCard, margin: '0 16px', padding: '22px 18px', textAlign: 'center' }}>
-          <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: MUTED }}>Predict · Stake · Earn</p>
+          <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#becde4' }}>Predict · Stake · Earn</p>
           <button
             type="button"
             onClick={() => setShowAuth(true)}

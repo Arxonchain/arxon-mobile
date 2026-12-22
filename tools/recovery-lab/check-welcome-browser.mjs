@@ -24,3 +24,16 @@ assert.equal(confirms,1);
 for(const [file,variant] of [['walletFigma/flow/WelcomeScreens','wallet'],['features/arxon-v2/pages/AuthLandingV2','mining']])
   assert.ok(read('src/'+file+'.tsx').includes('<CoinWelcome variant="'+variant+'"'));
 console.log('PASS toolbar, trusted paste click, input update and both welcome routes');
+
+const menu=native.slice(native.indexOf('private void tabMenu()'),native.indexOf('private void loadTyped()'));
+assert.doesNotMatch(menu,/AlertDialog|\.setItems\(/);
+for (const symbol of ['panel("All tabs")','panel("Explore")','panel("Browser settings")','closeCurrent()', 'destroyTab(tab)', 'web.canGoForward()', 'web.canGoBack()'])
+  assert.ok(menu.includes(symbol),symbol);
+const flow='src/walletFigma/flow/';
+const shared=read(flow+'LiveScroll.tsx');
+assert.match(shared,/radial-gradient\(ellipse 90% 64% at 53% 116%, #3866ab/);
+assert.match(read(flow+'HomeScreens.tsx'),/const walletHero:[^}]+\.\.\.frostWash/);
+assert.match(read(flow+'ReceiveScreens.tsx'),/width: 264, height: 264[^\n]+background: '#fff'/);
+for(const name of ['components/HomeHeroLayout','design/ProfileChrome','pages/LeaderboardV2','pages/ProfileV2','pages/PredictionMarketV2'])
+  assert.ok(read('src/features/arxon-v2/'+name+'.tsx').includes('...frostWash'));
+console.log('PASS custom sheets, tab actions, shared midnight cards and light QR surface');

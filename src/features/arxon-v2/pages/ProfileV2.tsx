@@ -29,7 +29,6 @@ import { neon } from '../design/neonTokens';
 import { SegmentTabs } from '../design/ProfileChrome';
 
 const INK = '#0c1018';
-const MUTED = '#5c6370';
 const SOFT = '#8c8f99';
 
 const frostCard: CSSProperties = {
@@ -445,28 +444,28 @@ export default function ProfileV2() {
                   margin: 0,
                   fontSize: 20,
                   fontWeight: 750,
-                  color: INK,
+                  color: '#f6f9ff',
                   letterSpacing: '-0.4px',
                   fontFamily: neon.font,
                 }}
               >
                 {username}
               </p>
-              <p style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 500, color: MUTED, fontFamily: neon.font }}>
+              <p style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 500, color: '#becde4', fontFamily: neon.font }}>
                 {user?.email ?? 'Account'}
               </p>
               <div
                 style={{
                   marginTop: 12,
                   paddingTop: 12,
-                  borderTop: '1px solid rgba(12,16,24,0.08)',
+                  borderTop: '1px solid rgba(179,205,248,0.08)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
                 }}
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: MUTED, fontFamily: neon.font }}>
+                  <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
                     Referral link
                   </p>
                   <p
@@ -474,7 +473,7 @@ export default function ProfileV2() {
                       margin: '3px 0 0',
                       fontSize: 12,
                       fontWeight: 650,
-                      color: INK,
+                      color: '#f6f9ff',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -504,8 +503,8 @@ export default function ProfileV2() {
                   onClick={() => void shareLink()}
                   disabled={!referralLink}
                   style={{
-                    width: 34, height: 34, borderRadius: 12, border: '1px solid rgba(12,16,24,0.12)',
-                    background: 'transparent', color: INK, cursor: 'pointer',
+                    width: 34, height: 34, borderRadius: 12, border: '1px solid rgba(179,205,248,0.12)',
+                    background: 'transparent', color: '#f6f9ff', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                   }}
                 >

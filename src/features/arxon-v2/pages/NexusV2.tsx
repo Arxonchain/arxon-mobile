@@ -190,7 +190,7 @@ export default function NexusV2() {
       <div style={{ padding: '0 16px 12px' }}>
         <MineLoad waiting={profileLoading} extra={pull.busy} frost kind="card" radius={22}>
           <FrostPanel>
-            <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: pc.muted, fontFamily: neon.font }}>
+            <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
               Available
             </p>
             <p
@@ -199,7 +199,7 @@ export default function NexusV2() {
                 fontSize: 32,
                 fontWeight: 750,
                 letterSpacing: '-0.8px',
-                color: pc.ink,
+                color: '#f6f9ff',
                 fontFamily: neon.font,
                 lineHeight: 1,
               }}
@@ -207,7 +207,7 @@ export default function NexusV2() {
               {Math.floor(balance).toLocaleString()}
               <span style={{ marginLeft: 6, fontSize: 13, fontWeight: 650, letterSpacing: 0 }}>ARX-P</span>
             </p>
-            <p style={{ margin: '14px 0 0', fontSize: 11, fontWeight: 650, color: pc.muted, fontFamily: neon.font }}>
+            <p style={{ margin: '14px 0 0', fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
               Your UID
             </p>
             <p
@@ -215,7 +215,7 @@ export default function NexusV2() {
                 margin: '6px 0 0',
                 fontSize: 13,
                 fontWeight: 650,
-                color: pc.ink,
+                color: '#f6f9ff',
                 fontFamily: neon.font,
                 wordBreak: 'break-all',
               }}
@@ -264,7 +264,7 @@ export default function NexusV2() {
         {tab === 'send' && (
           <div data-tour="nexus-send">
             <FrostPanel>
-              <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: pc.muted, fontFamily: neon.font }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 650, color: '#becde4', fontFamily: neon.font }}>
                 Amount
               </p>
               <p
@@ -273,7 +273,7 @@ export default function NexusV2() {
                   fontSize: 36,
                   fontWeight: 750,
                   letterSpacing: '-1px',
-                  color: pc.ink,
+                  color: '#f6f9ff',
                   fontFamily: neon.font,
                   lineHeight: 1,
                 }}
