@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom';
+import { AccountSheet, type AccountSheetMode } from './AccountSheet';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
@@ -6,7 +8,7 @@ import { pickWalletTab, useWalletNetwork, WALLET_TAB_CLEAR, WalletTabs } from '.
 import { useLiveFrame } from './liveFrame';
 import { useAppHidesFigmaChrome } from './appChrome';
 import { selectedNetwork } from './homeNetworks';
-import { appVersion, HELP_URL, openExternal, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL, WEB_VERSION } from './openExternal';
+import { appVersion, openExternal, SUPPORT_EMAIL, WEB_VERSION } from './openExternal';
 import { DISPLAY_CURRENCIES, readDisplayCurrency, writeDisplayCurrency, type DisplayCode } from './displayCurrency';
 import { ProfileAvatar } from './ProfileAvatar';
 import { useProfilePhoto } from './profilePhoto';
@@ -31,8 +33,8 @@ export function AccountScreens({ id, go, back }: { id: string; go: Go; back?: ()
   const [copied, setCopied] = useState(false);
   const [kind, setKind] = useState('Bug');
   const [note, setNote] = useState('');
-  const [diagnostics, setDiagnostics] = useState(true);
-  const [sent, setSent] = useState(false);
+  const [diagnostics, setDiagnostics] = useState(false);
+  const [feedback, setFeedback] = useState('');
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState('');
   const live = useLiveFrame();
@@ -82,7 +84,7 @@ export function AccountScreens({ id, go, back }: { id: string; go: Go; back?: ()
           leave('account');
         }} onBack={() => leave('account')} />
       )}
-      {id === 'help' && <Help sent={sent} go={go} onBack={() => leave('account')} />}
+      {id === 'help' && <Help go={go} onBack={() => leave('account')} />}
       {id === 'report' && (
         <Report
           kind={kind}
@@ -91,17 +93,17 @@ export function AccountScreens({ id, go, back }: { id: string; go: Go; back?: ()
           setNote={setNote}
           diagnostics={diagnostics}
           setDiagnostics={setDiagnostics}
+          feedback={feedback}
           onBack={() => leave('help')}
-          onSend={() => {
-            live?.report(kind, note);
-            void appVersion().then((version) => {
-              const lines = [`Category: ${kind}`, '', note.trim()];
-              if (diagnostics) lines.push('', `App version: ${version}`, `Device: ${navigator.userAgent}`);
-              void openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Arxon wallet report · ${kind}`)}&body=${encodeURIComponent(lines.join('\n'))}`);
-            });
-            setSent(true);
-            setNote('');
-            go('help', false);
+          onSend={async () => {
+            setFeedback('Opening email…');
+            try {
+              const body = reportBody(kind, note, diagnostics ? { version: await appVersion(), device: navigator.userAgent } : undefined);
+              await openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Arxon wallet report · ' + kind)}&body=${encodeURIComponent(body)}`);
+              setFeedback('Review and send in your email app. If it did not open, email ' + SUPPORT_EMAIL + '.');
+            } catch {
+              setFeedback('Could not open email. Contact ' + SUPPORT_EMAIL + '.');
+            }
           }}
         />
       )}
@@ -126,6 +128,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
 }) {
   const net = useWalletNetwork();
   const live = useLiveFrame();
+  const [mode, setMode] = useState<AccountSheetMode>(null);
   const photo = useProfilePhoto(live?.accountIndex ?? 0);
   const pull = usePullRefresh(() => live?.refresh?.());
   return (
@@ -157,7 +160,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
             {onBack ? <BackChip onBack={onBack} /> : null}
             <p style={{ margin: 0, flex: 1, fontSize: live?.app ? 24 : 26, fontWeight: 700, lineHeight: 1.2 }}>Account</p>
           </div>
-          <div style={{ marginTop: live?.app ? 14 : 18, minHeight: 84, boxSizing: 'border-box', background: live?.app ? undefined : '#1c2025', borderRadius: live?.app ? 22 : 16, display: 'flex', alignItems: 'center', gap: 14, padding: 16, ...(live?.app ? sheetGlass : {}) }}>
+          <div style={{ marginTop: live?.app ? 14 : 18, minHeight: 84, boxSizing: 'border-box', background: live?.app ? undefined : '#0b0b0c', borderRadius: live?.app ? 22 : 16, display: 'flex', alignItems: 'center', gap: 14, padding: 16, ...(live?.app ? sheetGlass : {}) }}>
             <ProfileAvatar size={52} photo={photo} accountIndex={live?.accountIndex ?? 0} />
             <span style={{ flex: 1, minWidth: 0 }}>
               {editing ? (
@@ -186,9 +189,10 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
           </div>
           <p style={live?.app ? liveKicker : accountKicker}>SECURITY & PRIVACY</p>
           <div style={live?.app ? liveAccountCard : accountCard}>
+            {live?.app && <Row icon={art('key.svg')} label="Manage accounts" onClick={() => setMode('list')} />}
             <Row icon={art('key.svg')} label="Recovery phrase" onClick={() => go('view-verify')} />
             <Row icon={art('face.svg')} label={live?.app ? 'Fingerprint, Face ID & password' : 'Face ID & password'} onClick={() => go('face-settings')} />
-            {net === 'testnet' && <Row icon={art('shield.svg')} label="Private mode" value="On" onClick={() => go('privacy')} />}
+            {net === 'testnet' && <Row icon={art('shield.svg')} label="Privacy settings" onClick={() => go('privacy')} />}
           </div>
           {live?.app ? null : (
             <>
@@ -213,6 +217,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
         </div>
       </div>
       <Tabs go={go} />
+      {live?.app && <AccountSheet mode={mode} setMode={setMode} go={go} />}
     </>
   );
 }
@@ -221,7 +226,7 @@ function Section({ label, top, cardTop, children }: { label: string; top: number
   return (
     <>
       <p style={{ position: 'absolute', left: 22, top, margin: 0, fontSize: 12, fontWeight: 600, color: '#5c5f64' }}>{label}</p>
-      <div style={{ position: 'absolute', left: 18, top: cardTop, width: 354, background: '#1c2025', borderRadius: 16, overflow: 'hidden' }}>{children}</div>
+      <div style={{ position: 'absolute', left: 18, top: cardTop, width: 354, background: '#0b0b0c', borderRadius: 16, overflow: 'hidden' }}>{children}</div>
     </>
   );
 }
@@ -245,10 +250,10 @@ function Currency({ code, onPick, onBack }: { code: string; onPick: (code: Displ
       <NoteStatus />
       <Back onClick={onBack} />
       <p style={{ position: 'absolute', left: 24, top: 106, margin: 0, fontSize: 30, fontWeight: 700 }}>Currency</p>
-      <p style={{ position: 'absolute', left: 24, top: 152, width: 336, margin: 0, fontSize: 15, color: '#8b9097' }}>Choose how values are shown in Arxon.</p>
+      <p style={{ position: 'absolute', left: 24, top: 152, width: 336, margin: 0, fontSize: 15, color: '#8b9097' }}>Converted prices use estimated rates.</p>
       <div style={listCard}>
         {DISPLAY_CURRENCIES.map(([id, name], index) => (
-          <button key={id} type="button" onClick={() => onPick(id)} style={{ ...listRow, borderTop: index ? '1px solid #2a3447' : 'none' }}>
+          <button key={id} type="button" aria-pressed={code === id} onClick={() => onPick(id)} style={{ ...listRow, borderTop: index ? '1px solid #25272b' : 'none' }}>
             <span>
               <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{id}</span>
               <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: '#8b9097' }}>{name}</span>
@@ -262,34 +267,49 @@ function Currency({ code, onPick, onBack }: { code: string; onPick: (code: Displ
   );
 }
 
-function Help({ sent, go, onBack }: { sent: boolean; go: Go; onBack: () => void }) {
+function Help({ go, onBack }: { go: Go; onBack: () => void }) {
+  const navigate = useNavigate();
+  const [guides, setGuides] = useState(false);
   const support: [string, string, string?][] = [
     ['Help center', 'Guides and FAQs'],
-    ['Contact support', 'We usually reply within a day'],
+    ['Contact support', `Email ${SUPPORT_EMAIL}`],
     ['Report a problem', 'Tell us what went wrong', 'report'],
   ];
   const about: [string, string][] = [
-    ['Terms of Service', TERMS_URL],
-    ['Privacy Policy', PRIVACY_URL],
+    ['Terms of Service', '/terms'],
+    ['Privacy Policy', '/privacy'],
   ];
   const [version, setVersion] = useState(WEB_VERSION);
   useEffect(() => {
     void appVersion().then(setVersion);
   }, []);
+  if (guides) return (
+    <div style={{ padding: '58px 20px', lineHeight: 1.5 }}>
+      <button type="button" style={{ ...rowBtn, color: '#accafe' }} onClick={() => setGuides(false)}>‹ Help &amp; support</button>
+      <h2>Wallet guides</h2>
+      <h3>How do I add an account?</h3>
+      <p>Open Manage accounts and choose Add account. New addresses share your existing recovery phrase.</p>
+      <h3>Where is my transfer?</h3>
+      <p>Check the selected network and account. Open History, refresh and select the transaction to see its status.</p>
+      <h3>How do I disconnect an app?</h3>
+      <p>Go to Account → Connected apps and choose the session to disconnect.</p>
+      <p style={{color:'#accafe'}}>Never give support your recovery phrase, password or private key.</p>
+    </div>
+  );
   return (
     <>
       <NoteStatus />
       <Back onClick={onBack} />
       <p style={{ position: 'absolute', left: 24, top: 106, margin: 0, fontSize: 30, fontWeight: 700 }}>Help & support</p>
-      <p style={{ position: 'absolute', left: 24, top: 152, width: 336, margin: 0, fontSize: 15, color: '#8b9097' }}>{sent ? 'Report sent.' : 'Get answers or reach the Arxon team.'}</p>
+      <p style={{ position: 'absolute', left: 24, top: 152, width: 336, margin: 0, fontSize: 15, color: '#8b9097' }}>Get answers or reach the Arxon team.</p>
       <p style={kicker(196)}>SUPPORT</p>
       <div style={{ ...listCard, top: 222 }}>
         {support.map(([title, sub, target], index) => (
           <button key={title} type="button" onClick={() => {
             if (target) go(target);
-            else if (title === 'Help center') void openExternal(HELP_URL);
+            else if (title === 'Help center') setGuides(true);
             else if (title === 'Contact support') void openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Arxon wallet ${version}`)}`);
-          }} style={{ ...listRow, borderTop: index ? '1px solid #2a3447' : 'none', cursor: 'pointer' }}>
+          }} style={{ ...listRow, borderTop: index ? '1px solid #25272b' : 'none', cursor: 'pointer' }}>
             <span>
               <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{title}</span>
               <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: '#8b9097' }}>{sub}</span>
@@ -301,12 +321,12 @@ function Help({ sent, go, onBack }: { sent: boolean; go: Go; onBack: () => void 
       <p style={kicker(436)}>ABOUT</p>
       <div style={{ ...listCard, top: 462 }}>
         {about.map(([title, url], index) => (
-          <button key={title} type="button" onClick={() => void openExternal(url)} style={{ ...listRow, borderTop: index ? '1px solid #2a3447' : 'none', cursor: 'pointer', width: '100%', background: 'none', color: '#fff', fontFamily: font.sans }}>
+          <button key={title} type="button" onClick={() => navigate(url)} style={{ ...listRow, borderTop: index ? '1px solid #25272b' : 'none', cursor: 'pointer', width: '100%', background: 'none', color: '#fff', fontFamily: font.sans }}>
             <span style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
             <FigmaImg src={art('chev-sm.svg')} width={16} height={16} />
           </button>
         ))}
-        <div style={{ ...listRow, borderTop: '1px solid #2a3447' }}>
+        <div style={{ ...listRow, borderTop: '1px solid #25272b' }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>Version</span>
           <span style={{ fontSize: 14, fontWeight: 500, color: '#8b9097' }}>{version}</span>
         </div>
@@ -316,7 +336,14 @@ function Help({ sent, go, onBack }: { sent: boolean; go: Go; onBack: () => void 
   );
 }
 
-function Report({ kind, setKind, note, setNote, diagnostics, setDiagnostics, onBack, onSend }: {
+function reportBody(kind: string, note: string, diagnostics?: { version: string; device: string }) {
+  const lines = ['Category: ' + kind, '', note.trim()];
+  if (diagnostics) lines.push('', 'App version: ' + diagnostics.version, 'Device: ' + diagnostics.device);
+  return lines.join('\n');
+}
+
+function Report({ feedback, kind, setKind, note, setNote, diagnostics, setDiagnostics, onBack, onSend }: {
+  feedback: string;
   kind: string;
   setKind: (v: string) => void;
   note: string;
@@ -326,7 +353,7 @@ function Report({ kind, setKind, note, setNote, diagnostics, setDiagnostics, onB
   onBack: () => void;
   onSend: () => void;
 }) {
-  const ready = note.trim().length > 0;
+  const ready = note.trim().length > 0 && feedback !== 'Opening email…';
   return (
     <>
       <PhoneStatus />
@@ -340,25 +367,27 @@ function Report({ kind, setKind, note, setNote, diagnostics, setDiagnostics, onB
           {KINDS.map((item) => {
             const on = item === kind;
             return (
-              <button key={item} type="button" onClick={() => setKind(item)} style={{ height: 32, padding: '0 14px', border: 'none', borderRadius: 16, background: on ? '#2a3447' : '#1c2025', color: on ? '#accafe' : '#8b9097', fontFamily: font.sans, fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>{item}</button>
+              <button key={item} type="button" onClick={() => setKind(item)} style={{ height: 32, padding: '0 14px', border: 'none', borderRadius: 16, background: on ? '#25272b' : '#0b0b0c', color: on ? '#accafe' : '#8b9097', fontFamily: font.sans, fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>{item}</button>
             );
           })}
         </div>
         <p style={{ ...label, marginTop: 16 }}>Describe the problem</p>
-        <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Tell us what went wrong…" style={area} />
-        <div style={{ marginTop: 16, height: 72, boxSizing: 'border-box', background: '#1c2025', borderRadius: 16, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 16px' }}>
+        <textarea aria-label="Describe the problem" maxLength={1500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Tell us what went wrong…" style={area} />
+        <div style={{ marginTop: 16, height: 72, boxSizing: 'border-box', background: '#0b0b0c', borderRadius: 16, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 16px' }}>
           <span style={{ flex: 1 }}>
             <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>Include diagnostics</span>
-            <span style={{ display: 'block', marginTop: 2, width: 230, fontSize: 12, color: '#8b9097' }}>App version and device. Never keys or balances.</span>
+            <span style={{ display: 'block', marginTop: 2, width: 230, fontSize: 12, color: '#8b9097' }}>App version and device browser details.</span>
           </span>
-          <button type="button" aria-label="Include diagnostics" onClick={() => setDiagnostics(!diagnostics)} style={iconBtn}>
+          <button type="button" role="switch" aria-checked={diagnostics} aria-label="Include diagnostics" onClick={() => setDiagnostics(!diagnostics)} style={iconBtn}>
             {diagnostics
               ? <FigmaImg src={art('toggle-on.svg')} width={46} height={28} />
               : <FigmaImg src="/wallet-figma/send/toggle-off.svg" width={48} height={28} />}
           </button>
         </div>
       </div>
-      <button type="button" disabled={!ready} onClick={onSend} style={{ ...sendBtn, background: ready ? '#accafe' : '#1c2025', color: ready ? '#0c1018' : '#5c5f64', cursor: ready ? 'pointer' : 'default' }}>Send report</button>
+      <p style={{ ...label, position: 'absolute', left: 20, width: 350, top: 496 }}>Never include a password, recovery phrase or private key. Review your draft before sending.</p>
+      <p role="status" style={{ ...label, position: 'absolute', left: 20, width: 350, top: 560, color: '#accafe' }}>{feedback}</p>
+      <button type="button" disabled={!ready} onClick={onSend} style={{ ...sendBtn, background: ready ? '#accafe' : '#0b0b0c', color: ready ? '#0c1018' : '#5c5f64', cursor: ready ? 'pointer' : 'default' }}>Open email draft</button>
       <HomeBar />
     </>
   );
@@ -428,15 +457,15 @@ function EditMark() {
     </svg>
   );
 }
-const iconBg: CSSProperties = { width: 36, height: 36, borderRadius: 18, background: '#2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
+const iconBg: CSSProperties = { width: 36, height: 36, borderRadius: 18, background: '#25272b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const accountKicker: CSSProperties = { margin: '22px 4px 8px', fontSize: 12, fontWeight: 600, color: '#5c5f64' };
-const accountCard: CSSProperties = { background: '#1c2025', borderRadius: 16, overflow: 'hidden' };
+const accountCard: CSSProperties = { background: '#0b0b0c', borderRadius: 16, overflow: 'hidden' };
 const liveAccountCard: CSSProperties = { ...sheetGlass, borderRadius: 22, overflow: 'hidden' };
 const rowBtn: CSSProperties = { width: '100%', minHeight: 64, border: 'none', background: 'none', color: '#fff', fontFamily: font.sans, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', cursor: 'pointer', boxSizing: 'border-box' };
-const backBtn: CSSProperties = { position: 'absolute', left: 18, top: 56, width: 40, height: 40, borderRadius: 20, border: 'none', background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 };
-const listCard: CSSProperties = { position: 'absolute', left: 18, top: 192, width: 354, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, overflow: 'hidden' };
+const backBtn: CSSProperties = { position: 'absolute', left: 18, top: 56, width: 40, height: 40, borderRadius: 20, border: 'none', background: '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 };
+const listCard: CSSProperties = { position: 'absolute', left: 18, top: 192, width: 354, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #25272b', borderRadius: 14, overflow: 'hidden' };
 const listRow: CSSProperties = { width: '100%', height: 64, boxSizing: 'border-box', borderLeft: 'none', borderRight: 'none', borderBottom: 'none', background: 'none', color: '#fff', fontFamily: font.sans, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', textAlign: 'left' };
 const label: CSSProperties = { margin: 0, fontSize: 13, fontWeight: 500, color: '#8b9097' };
-const area: CSSProperties = { marginTop: 8, width: '100%', height: 150, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #accafe', borderRadius: 14, padding: '14px 16px', color: '#fff', fontFamily: font.sans, fontSize: 15, resize: 'none', outline: 'none' };
+const area: CSSProperties = { marginTop: 8, width: '100%', height: 150, boxSizing: 'border-box', background: '#0b0b0c', border: '1px solid #accafe', borderRadius: 14, padding: '14px 16px', color: '#fff', fontFamily: font.sans, fontSize: 15, resize: 'none', outline: 'none' };
 const sendBtn: CSSProperties = { position: 'absolute', left: 16, top: 744, width: 358, height: 52, border: 'none', borderRadius: 14, fontFamily: font.sans, fontSize: 16, fontWeight: 600 };
 const kicker = (top: number): CSSProperties => ({ position: 'absolute', left: 24, top, margin: 0, fontSize: 12, fontWeight: 600, color: '#8b9097', letterSpacing: 0.96 });

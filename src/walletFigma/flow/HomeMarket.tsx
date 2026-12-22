@@ -1,6 +1,7 @@
+import { useDisplayCurrency } from './displayCurrency';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
-import { formatPct, formatUsd, quoteFor, type PricedSymbol } from '@/chainWallet/prices';
+import { formatPct, quoteFor, type PricedSymbol } from '@/chainWallet/prices';
 import { useTokenPrices } from '@/hooks/useTokenPrices';
 import { useMarketChart } from '@/hooks/useMarketChart';
 import { font } from '@/walletFigma/tokens';
@@ -33,6 +34,7 @@ export function MarketScreen({ go, back }: { go: Go; back?: () => void }) {
   const top = live?.app ? 'max(72px, env(safe-area-inset-top, 0px))' : hideChrome ? 16 : 58;
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState<MarketChip>('All');
+  const { format } = useDisplayCurrency();
   const { prices, refresh: refreshPrices } = useTokenPrices();
   const { favs, has: isFav } = useMarketFavs();
   const pull = usePullRefresh(async () => {
@@ -122,7 +124,7 @@ export function MarketScreen({ go, back }: { go: Go; back?: () => void }) {
           {coins.length === 0 ? (
             <p style={{ margin: 0, fontSize: 13, color: '#8b9097' }}>{query.trim() ? 'No matching coins in this filter.' : chip === 'Favourite' ? 'No favourite coins yet. Star a coin on its page.' : 'No coins in this filter.'}</p>
           ) : coins.map((coin) => (
-            <MarketRow key={coin.symbol} coin={coin} go={go} prices={prices} />
+            <MarketRow key={coin.symbol} coin={coin} go={go} prices={prices} format={format} />
           ))}
         </div>
       </div>
@@ -142,13 +144,14 @@ export function MarketScreen({ go, back }: { go: Go; back?: () => void }) {
 }
 
 export function HomeMarket({ go, showTitle = true }: { go: Go; showTitle?: boolean }) {
+  const { format } = useDisplayCurrency();
   const { prices } = useTokenPrices();
   return (
     <section style={{ marginTop: showTitle ? 8 : 0, width: '100%' }}>
       {showTitle ? <p style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700 }}>Market</p> : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {MARKET.map((coin) => (
-          <MarketRow key={coin.symbol} coin={coin} go={go} prices={prices} />
+          <MarketRow key={coin.symbol} coin={coin} go={go} prices={prices} format={format} />
         ))}
       </div>
     </section>
@@ -167,7 +170,9 @@ function MarketRow({
   coin,
   go,
   prices,
+  format,
 }: {
+  format: (usd: number) => string;
   coin: (typeof MARKET)[number];
   go: Go;
   prices: ReturnType<typeof useTokenPrices>['prices'];
@@ -192,8 +197,8 @@ function MarketRow({
         <span style={sub}>{coin.symbol}</span>
       </span>
       <MarketSpark points={chart.points} />
-      <span style={{ textAlign: 'right', flexShrink: 0, minWidth: 76 }}>
-        <span style={name}>{formatUsd(q.usd) || '—'}</span>
+      <span style={{ textAlign: 'right', flexShrink: 0, minWidth: 76, maxWidth: 146 }}>
+        <span style={name}>{q.usd == null ? '—' : format(q.usd)}</span>
         <span style={{ ...sub, color: up ? '#3ddc84' : down ? '#f25252' : '#8c8f99' }}>{change || '—'}</span>
       </span>
     </button>

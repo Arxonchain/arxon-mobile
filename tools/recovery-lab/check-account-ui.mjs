@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+const read = name => readFileSync(new URL('../../src/walletFigma/flow/' + name, import.meta.url), 'utf8').replace(/\r/g,'');
+function slice(s, start, end) {
+  const i = s.indexOf(start), j = s.indexOf(end, i + start.length);
+  assert.ok(i >= 0 && j > i, start);
+  return stripTypeScriptTypes(s.slice(i, j));
+}
+const account = read('AccountScreens.tsx');
+const body = Function(slice(account,'function reportBody','function Report(')+'return reportBody')();
+assert.equal(body('Bug',' sample '),'Category: Bug\n\nsample');
+assert.match(body('Bug','sample',{version:'test',device:'example'}),/App version: test\nDevice: example/);
+assert.doesNotMatch(read('liveFrame.tsx'),/saveSupportReport/);
+assert.doesNotMatch(account,/Report sent|HELP_URL|TERMS_URL|PRIVACY_URL/);
+assert.match(account,/setDiagnostics\] = useState\(false\)/);
+const sheet = read('AccountSheet.tsx');
+let error, mode, busy, calls = 0;
+const run = Function('creating','setError','setMode','setBusy','setName',slice(sheet,'async function run(','function create()')+'return run')({current:false},v=>error=v,v=>mode=v,v=>busy=v,()=>{});
+await Promise.all([run(async()=>{calls++}),run(async()=>{calls++})]);
+assert.equal(calls,1);
+await run(async()=>{ throw Error('ACCOUNT_SWITCH_AFTER_CREATE'); });
+assert.equal(mode,'list');
+assert.match(error,/Account added/);
+assert.equal(busy,false);
+await run(async()=>{throw Error('private internal error')});
+assert.match(error,/Check your accounts/);
+assert.equal(busy,false);
+assert.match(read('HomeMarket.tsx'),/format\(q.usd\)/);
+assert.match(read('TokenScreens.tsx'),/format\(spot.usd\)/);
+console.log('PASS report consent, account action isolation, partial creation and display currency wiring');

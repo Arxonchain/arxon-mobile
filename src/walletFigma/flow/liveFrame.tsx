@@ -38,7 +38,6 @@ import {
   touchSession,
 } from '@/chainWallet/session';
 import { createDisclosureCode, listDisclosureCodes } from '@/chainWallet/disclosure';
-import { saveSupportReport } from '@/chainWallet/reports';
 import { dappLabel, requestLabel } from '@/chainWallet/wc';
 import { useWc } from '@/chainWallet/wcProvider';
 import { activePhrase } from './phraseWords';
@@ -206,7 +205,6 @@ type LiveFrame = {
   search: (query: string) => LiveTok[];
   saveDefaults: (flags: PrivacyFlags) => void;
   defaults: PrivacyFlags;
-  report: (kind: string, note: string) => void;
   makeCode: (who: string, note: string) => string;
   codes: { code: string; who: string; note: string; at: number; used: boolean }[];
   logout: () => Promise<void>;
@@ -1047,8 +1045,13 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     setAccountIndex: wallet.setAccountIndex,
     addAccount: async (label?: string) => {
       const row = addHdAccount(label);
-      await wallet.setAccountIndex(row.index);
-      setLabelRev((n) => n + 1);
+      try {
+        await wallet.setAccountIndex(row.index);
+      } catch {
+        throw new Error('ACCOUNT_SWITCH_AFTER_CREATE');
+      } finally {
+        setLabelRev((n) => n + 1);
+      }
       return row;
     },
     total: format(totalN),
@@ -1269,9 +1272,6 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       if (flags.hideBalance !== hide.hidden && flags.hideBalance) hide.toggle();
     },
     defaults,
-    report: (kind, note) => {
-      saveSupportReport({ kind, note, diagnostics: true });
-    },
     makeCode: (who, note) => {
       const row = createDisclosureCode(who, note);
       setCodes(listDisclosureCodes());

@@ -10,7 +10,7 @@ import { useDisplayCurrency } from './displayCurrency';
 import { CHART_RANGES, RANGE_SUFFIX, pricedChartSymbol, type ChartRange } from '@/chainWallet/marketChart';
 import { useMarketChart } from '@/hooks/useMarketChart';
 import { useTokenPrices } from '@/hooks/useTokenPrices';
-import { formatPct, formatUsd, quoteFor } from '@/chainWallet/prices';
+import { formatPct, quoteFor } from '@/chainWallet/prices';
 import { CoinLogo } from './HomeMarket';
 import { PullHint, sheetGlass } from './LiveScroll';
 import { usePullRefresh } from './pullRefresh';
@@ -176,7 +176,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
         changeFlat={chartMove == null || changeFlat}
         vaultLabel={vaultLabel}
         marketSym={marketSym}
-        spotUsd={formatUsd(spot?.usd) || '—'}
+        spotUsd={spot?.usd == null ? '—' : format(spot.usd)}
         range={range}
         setRange={setRange}
         chart={chart}
@@ -237,7 +237,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
       <div style={{ position: 'absolute', left: 18, top: 372, width: 354, height: 36, display: 'flex', alignItems: 'center', gap: 8 }}>
         {live?.app && marketSym ? (
           <span style={{ flex: '0 0 auto', minWidth: 72 }}>
-            <span style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.1 }}>{formatUsd(spot?.usd) || '—'}</span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.1 }}>{spot?.usd == null ? '—' : format(spot.usd)}</span>
             <span style={{ display: 'block', marginTop: 2, fontSize: 11, fontWeight: 600, color: spotUp ? '#3ddc84' : spotDown ? '#f25252' : '#8c8f99' }}>{formatPct(spot?.change24h) || '—'}</span>
           </span>
         ) : null}
@@ -412,7 +412,7 @@ function LiveToken({
           )}
           <div style={{ minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{symbol} ({title})</p>
-            <p style={{ margin: '4px 0 0', fontSize: 22, fontWeight: 700 }}>{spotUsd}</p>
+            <p style={{ margin: '4px 0 0', fontSize: spotUsd.length > 13 ? 16 : 22, fontWeight: 700, overflowWrap: 'anywhere' }}>{spotUsd}</p>
           </div>
           <span style={{ marginLeft: 'auto', flexShrink: 0, minHeight: 28, padding: '0 10px', borderRadius: 14, display: 'inline-flex', alignItems: 'center', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: changeFlat ? 'rgba(140,143,153,0.16)' : changeUp ? 'rgba(61,220,132,0.16)' : 'rgba(242,82,82,0.16)', color: changeFlat ? '#8c8f99' : changeUp ? '#3ddc84' : '#f25252' }}>
             {changeUp && !changeFlat ? '↑ ' : !changeUp && !changeFlat ? '↓ ' : ''}{changeShort}
