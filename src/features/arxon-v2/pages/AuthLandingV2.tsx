@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { publicErrorToast } from '@/lib/publicError';
 import { Eye, EyeOff, Mail, Lock, ArrowLeft, Users } from 'lucide-react';
-import arxonLogo from '@/assets/arxon-icon.svg';
+import { CoinWelcome } from '@/walletFigma/flow/CoinWelcome';
 import { applyPendingReferralCode } from '@/lib/referral/applyPendingReferral';
 import { TurnstileWidget, isTurnstileConfigured } from '@/components/auth/TurnstileWidget';
 import LegalLinks from '@/components/legal/LegalLinks';
@@ -273,10 +273,10 @@ export default function AuthLandingV2() {
       className="arxon-auth-v2"
       style={{
         position: 'relative',
-        minHeight: '100%',
+        height: '100dvh',
         overflow: 'auto',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'center',
         boxSizing: 'border-box',
         padding: '16px 16px 24px',
@@ -288,23 +288,24 @@ export default function AuthLandingV2() {
     >
       <style>{PRESS_CSS}</style>
 
-      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 360 }}>
+      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 390, marginBlock: "auto" }}>
+        {mode !== "forgot" && <CoinWelcome variant="mining" />}
         <div
           style={{
             ...sheetGlass,
             borderRadius: 22,
-            padding: '16px 14px 14px',
+            padding: '12px 16px 18px',
             boxSizing: 'border-box',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
-            <img
-              src={arxonLogo}
-              alt="Arxon"
-              style={{ width: 40, height: 40, borderRadius: 12 }}
-            />
-          </div>
-
+          {mode !== 'forgot' && (
+            <div className="arx-account-switch">
+              {(['signin', 'signup'] as const).map(option =>
+                <button key={option} type="button" disabled={loading} aria-pressed={mode === option}
+                  onClick={() => setMode(option)}>{option === 'signin' ? 'Sign in' : 'Sign up'}</button>
+              )}
+            </div>
+          )}
           <h1
             style={{
               margin: 0,
@@ -316,8 +317,8 @@ export default function AuthLandingV2() {
               fontFamily: font.sans,
             }}
           >
-            {mode === 'signin' && 'Welcome Back'}
-            {mode === 'signup' && 'Create Account'}
+            {mode === 'signin' && 'Welcome back'}
+            {mode === 'signup' && 'Create your mining account'}
             {mode === 'forgot' && 'Reset Password'}
           </h1>
           <p
@@ -332,7 +333,7 @@ export default function AuthLandingV2() {
             {mode === 'signin' && (document.documentElement.hasAttribute('data-arxon-wallet-v2')
               ? 'Use your existing mining email and password. No wallet or recovery phrase is needed.'
               : 'Log in with your existing mining account')}
-            {mode === 'signup' && 'Join Arxon and start earning'}
+            {mode === 'signup' && 'Use your email to track sessions and ARX-P rewards.'}
             {mode === 'forgot' && 'Enter your email to reset password'}
           </p>
 

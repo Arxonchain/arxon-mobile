@@ -372,30 +372,30 @@ function LiveMainnetHome({
 
         <div style={{ marginTop: 12 }}>
         <CardLoad extra={pull.busy} kind="hero">
-        <div data-tour="wallet-balance" style={{ ...walletHero, minHeight: 176, padding: '18px 18px 14px', display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#3a4254' }}>Total balance</span>
+        <div data-tour="wallet-balance" style={{ ...walletHero, background: 'radial-gradient(ellipse 90% 64% at 53% 116%, #3866ab 0%, #1a3052 43%, transparent 78%), linear-gradient(180deg, #07090d, #0a0f19 48%, #101c32 100%)', boxShadow: 'inset 0 0 0 1px rgba(156,185,240,.15), 0 10px 28px rgba(0,0,0,.18)', minHeight: 176, padding: '18px 18px 14px', display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#d4e2f9' }}>Total balance</span>
           <div style={{ marginTop: 14, display: 'flex', alignItems: 'baseline', gap: 2 }}>
-            <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: -0.4, color: '#0c1018', lineHeight: 1 }}>{shown.sign}</span>
-            <span style={{ fontSize: hidden ? 32 : 36, fontWeight: 700, letterSpacing: hidden ? 2 : -1.2, color: '#0c1018', lineHeight: 1 }}>
+            <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: -0.4, color: '#f9fbff', lineHeight: 1 }}>{shown.sign}</span>
+            <span style={{ fontSize: hidden ? 32 : 36, fontWeight: 700, letterSpacing: hidden ? 2 : -1.2, color: '#f9fbff', lineHeight: 1 }}>
               {hidden ? '••••' : shown.amount}
             </span>
           </div>
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
-            <p style={{ margin: 0, flexShrink: 0, fontSize: 12, fontWeight: 500, lineHeight: 1.25, color: today.color, whiteSpace: 'nowrap' }}>
+            <p style={{ margin: 0, flexShrink: 0, fontSize: 12, fontWeight: 500, lineHeight: 1.25, color: (hidden || today.color === '#8c8f99' ? '#bbcbed' : today.color), whiteSpace: 'nowrap' }}>
               {today.pct}
             </p>
-            <HeroSpark points={spark.points} color={today.color} />
-            <button type="button" aria-label={hidden ? 'Show balance' : 'Hide balance'} onClick={eye} style={{ ...iconBtn, width: 26, height: 26, margin: 0, filter: 'brightness(0)', flexShrink: 0 }}>
+            <HeroSpark points={spark.points} color={(hidden || today.color === '#8c8f99' ? '#bbcbed' : today.color)} />
+            <button type="button" aria-label={hidden ? 'Show balance' : 'Hide balance'} onClick={eye} style={{ ...iconBtn, width: 26, height: 26, margin: 0, filter: 'brightness(0) invert(1)', flexShrink: 0 }}>
               <FigmaImg src={art(hidden ? 'eye-off.svg' : 'eye.svg')} width={15} height={15} />
             </button>
           </div>
           {addr ? (
-            <div style={{ marginTop: 'auto', paddingTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTop: '1px solid rgba(12,16,24,0.08)' }}>
-              <p style={{ margin: 0, minWidth: 0, fontSize: 12, fontWeight: 500, color: '#5c6578', letterSpacing: 0.2 }}>{heroAddr(addr)}</p>
+            <div style={{ marginTop: 'auto', paddingTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTop: '1px solid rgba(206,226,255,0.14)' }}>
+              <p style={{ margin: 0, minWidth: 0, fontSize: 12, fontWeight: 500, color: '#c4d6f3', letterSpacing: 0.2 }}>{heroAddr(addr)}</p>
               <button type="button" aria-label="Copy" onClick={() => void copyAddr()} style={{ ...walletHeroCopy, position: 'relative', width: 28, minWidth: 28, padding: 0, flexShrink: 0 }}>
-                <span style={{ display: 'flex', opacity: copied ? 0 : 1 }}><CopyMark /></span>
+                <span style={{ display: 'flex', filter: 'brightness(0) invert(1)', opacity: copied ? 0 : 1 }}><CopyMark /></span>
                 {copied ? (
-                  <span aria-hidden style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: '#3a4254', whiteSpace: 'nowrap', pointerEvents: 'none' }}>Address copied</span>
+                  <span aria-hidden style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: '#d4e2f9', whiteSpace: 'nowrap', pointerEvents: 'none' }}>Address copied</span>
                 ) : null}
               </button>
             </div>

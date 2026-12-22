@@ -2,27 +2,42 @@ import { toBrowseUrl } from './browseHistory';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { font } from '@/walletFigma/tokens';
-import { closeInAppBrowse, hostOfBrowse, safeBrowseUrl, subscribeInAppBrowse, usingNativeInAppBrowse } from './inAppBrowse';
+import { closeInAppBrowse, safeBrowseUrl, subscribeInAppBrowse, usingNativeInAppBrowse } from './inAppBrowse';
 
 /**
  * Fallback in-app browser chrome (USB live / web). Native Android uses
  * InAppBrowserOverlay — the same WebView pattern MetaMask and Phantom use.
- * This overlay is portaled to document.body so cover-scale cannot crop Done.
+ * This overlay is portaled to document.body so cover-scale cannot crop its controls.
  */
 export function InAppBrowserHost() {
   const [url, setUrl] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [loading, setLoading] = useState(false);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const [tabs, setTabs] = useState<string[]>([]);
+  const [active, setActive] = useState(0);
+  const [panel, setPanel] = useState<'home' | 'tabs' | 'menu' | null>(null);
   const live = typeof document !== 'undefined' && !!document.querySelector('.arxon-app-frame');
 
   useEffect(() => subscribeInAppBrowse((next) => {
+    setTabs(next ? [next] : []);
+    setActive(0);
+    setPanel(null);
     setUrl(next);
     setTyped(next || '');
     setLoading(!!next);
   }), []);
 
-  if (!url) return null;
+  if (url === null) return null;
+  const select = (list: string[], i: number) => {
+    if (!list.length) return closeInAppBrowse();
+    setTabs(list);
+    setActive(i);
+    setUrl(list[i]);
+    setTyped(list[i]);
+    setLoading(!!list[i]);
+    setPanel(list[i] ? null : 'home');
+  };
   // Native WebView (MetaMask/Phantom style) draws its own chrome on top of the app.
   // Do not also mount an iframe — that is what stretched Explore cards after a visit.
   if (usingNativeInAppBrowse()) return null;
@@ -37,6 +52,8 @@ export function InAppBrowserHost() {
       window.alert('Explore cannot open this address. Use Mining for Arxon sign-in.');
       return;
     }
+    setPanel(null);
+    setTabs(tabs.map((u, i) => i === active ? href : u));
     setUrl(href);
     setTyped(href);
     setLoading(true);
@@ -47,46 +64,57 @@ export function InAppBrowserHost() {
   const ui = (
     <div style={live ? fixedShell : shell} role="dialog" aria-label="In-app browser">
       <div style={bar}>
-        <button type="button" aria-label="Close" onClick={closeInAppBrowse} style={round}>✕</button>
+        <button type="button" aria-label="Home" onClick={() => {setPanel("home"); setTyped("");}} style={round}>⌂</button>
         <form onSubmit={goTyped} style={urlForm}>
           <input
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            aria-label="Address"
+            aria-label="Address" placeholder="Search or URL"
             inputMode="url" enterKeyHint="go"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
             style={urlField}
           />
-          <button type="submit" style={{...round, fontSize:13}}>Go</button>
         </form>
-        <button
-          type="button"
-          aria-label="Reload"
-          onClick={() => {
-            const frame = frameRef.current;
-            if (frame && url) {
-              setLoading(true);
-              frame.src = url;
-            }
-          }}
-          style={round}
-        >
-          ↻
-        </button>
+        <button aria-label="New tab" style={round} disabled={tabs.length >= 12}
+          onClick={() => select([...tabs, ''], tabs.length)}>＋</button>
+        <button aria-label="Open tabs" style={{...round, borderRadius:10}}
+          onClick={() => setPanel('tabs')}>{tabs.length}</button>
+        <button aria-label="Browser menu" style={round} onClick={() => setPanel('menu')}>•••</button>
       </div>
+      {panel && <div style={{padding:16, display:'grid', gap:10, overflowY:'auto', flex:1, alignContent:'start'}}>
+        <strong>{panel === 'home' ? 'Explore' : panel === 'tabs' ? 'Open tabs' : 'Browser menu'}</strong>
+        {panel === 'home' && ['scan','faucet'].map(site =>
+          <button key={site} style={row} onClick={() => select(tabs.map((u,i) =>
+            i === active ? 'https://' + site + '.arxonchain.org/' : u),active)}>
+            {site === 'scan' ? 'Arxon Explorer' : 'Testnet Faucet'}
+          </button>)}
+        {panel === 'tabs' && tabs.map((u,i) =>
+          <button key={i} style={{...row,color:i===active?'#accafe':'white'}}
+            onClick={() => select(tabs,i)}>{i + 1} · {u || 'New tab'}</button>)}
+        {panel === 'menu' && <>
+          <button style={row} onClick={() => setPanel('tabs')}>All tabs</button>
+          {url && <button style={row} onClick={() => {
+            if (frameRef.current) frameRef.current.src = url;
+            setLoading(true); setPanel(null);
+          }}>Reload page</button>}
+          <button style={row} onClick={() => select(tabs.filter((_,i) => active !== i), Math.max(0,active-1))}>Close tab</button>
+        </>}
+        {url && <button style={row} onClick={() => {setPanel(null);setTyped(url);}}>Return to page</button>}
+        <button style={row} onClick={closeInAppBrowse}>Close browser</button>
+      </div>}
       <div style={progressTrack}>
         <div style={{ ...progressFill, width: loading ? '70%' : '100%', opacity: loading ? 1 : 0 }} />
       </div>
-      <iframe
+      {url && <iframe
         ref={frameRef}
         id="arxon-in-app-frame"
         title="Arxon browser"
         src={url}
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
         referrerPolicy="no-referrer"
-        style={frame}
+        style={{...frame, display: panel ? 'none' : 'block'}}
         onLoad={() => {
           setLoading(false);
           const frame = frameRef.current;
@@ -101,13 +129,7 @@ export function InAppBrowserHost() {
             /* A cross-origin site cannot read wallet storage. */
           }
         }}
-      />
-      <div style={dock}>
-        <p style={hint}>{hostOfBrowse(url)}</p>
-        <button type="button" aria-label="Done" onClick={closeInAppBrowse} style={done}>
-          Done
-        </button>
-      </div>
+      />}
     </div>
   );
 
@@ -189,37 +211,4 @@ const frame: CSSProperties = {
   background: '#fff',
 };
 
-const dock: CSSProperties = {
-  flexShrink: 0,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '10px 12px 12px',
-  background: '#0b0b0c',
-  borderTop: '1px solid #2a3447',
-};
-
-const hint: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  margin: 0,
-  fontSize: 12,
-  color: '#8c8f99',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const done: CSSProperties = {
-  minWidth: 96,
-  height: 44,
-  border: 'none',
-  borderRadius: 12,
-  background: '#accafe',
-  color: '#0c1018',
-  fontFamily: font.sans,
-  fontSize: 15,
-  fontWeight: 700,
-  cursor: 'pointer',
-  flexShrink: 0,
-};
+const row: CSSProperties = { background:'#171c25', padding:16, textAlign:'left', borderRadius:14, overflowWrap:'anywhere' };

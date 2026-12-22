@@ -37,7 +37,7 @@ import com.getcapacitor.Bridge;
 
 /**
  * In-app WebView — same pattern MetaMask and Phantom use (not Chrome Custom Tabs).
- * Top: back, forward, address, reload. Bottom: Done returns to Explore.
+ * Home, address, new tab, tab count and overflow menu above the page.
  */
 final class InAppBrowserOverlay {
 
@@ -56,7 +56,7 @@ final class InAppBrowserOverlay {
   private final java.util.ArrayList<WebView> tabs = new java.util.ArrayList<>();
   private final java.util.Map<WebView,String> privateNames = new java.util.HashMap<>();
   private TextView tabButton;
-  private TextView goButton;
+  private LinearLayout homePanel;
   private static final String PREFIX = "arxon-private-";
   private static final int LIMIT = 8;
   private EditText urlField;
@@ -100,6 +100,7 @@ final class InAppBrowserOverlay {
     }
     urlField.setText(href);
     urlField.setSelection(0);
+    homePanel.setVisibility(View.GONE);
     web.loadUrl(href);
     root.setVisibility(View.VISIBLE);
     root.bringToFront();
@@ -126,13 +127,17 @@ final class InAppBrowserOverlay {
     if (root != null) {
       root.setVisibility(View.GONE);
     }
-    if (pages != null) pages.removeAllViews();
+    if (homePanel != null) homePanel.setVisibility(View.GONE);
     if (wasOpen) {
       notifyJs("window.__arxonBrowseClosed&&window.__arxonBrowseClosed()");
     }
   }
 
   void goBack() {
+    if (homePanel != null && homePanel.getVisibility() == View.VISIBLE && web != null && web.getUrl() != null) {
+      selectTab(web);
+      return;
+    }
     if (web != null && web.canGoBack()) {
       web.goBack();
       return;
@@ -164,7 +169,7 @@ final class InAppBrowserOverlay {
     column.setLayoutParams(new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-    int pad = dp(10);
+    int pad = dp(5);
     LinearLayout bar = new LinearLayout(activity);
     bar.setOrientation(LinearLayout.HORIZONTAL);
     bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -176,10 +181,13 @@ final class InAppBrowserOverlay {
 
 
 
+    TextView home = roundBtn("⌂", this::showHome);
+    home.setContentDescription("Browser home");
+    bar.addView(home);
     urlField = new EditText(activity);
     urlField.setTextColor(Color.WHITE);
     urlField.setHintTextColor(MUTED);
-    urlField.setHint("Search or enter a site");
+    urlField.setHint("Search or URL");
     urlField.setSingleLine(true);
     urlField.setImeOptions(EditorInfo.IME_ACTION_GO);
     urlField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -202,16 +210,17 @@ final class InAppBrowserOverlay {
       return false;
     });
     urlField.setOnFocusChangeListener((field, focused) -> {
-      if (!focused && web != null) {
+      if (!focused && web != null && homePanel != null && homePanel.getVisibility() != View.VISIBLE) {
         urlField.setText(web.getUrl() == null ? "" : web.getUrl());
         urlField.setSelection(0);
       }
     });
     bar.addView(urlField);
-    goButton = roundBtn("Go", this::loadTyped);
-    goButton.setTextSize(15);
-    bar.addView(goButton);
-    bar.addView(roundBtn("↻", this::reload));
+    bar.addView(roundBtn("+", () -> { if (newTab(false) != null) showHome(); }));
+    tabButton = roundBtn("1", this::tabMenu);
+    tabButton.setTextSize(15);
+    bar.addView(tabButton);
+    bar.addView(roundBtn("⋯", this::settingsMenu));
 
     progress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
     progress.setMax(100);
@@ -224,43 +233,28 @@ final class InAppBrowserOverlay {
     pages.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1f));
     cleanAbandonedProfiles();
 
-    LinearLayout dock = new LinearLayout(activity);
-    dock.setOrientation(LinearLayout.HORIZONTAL);
-    dock.setGravity(Gravity.CENTER_VERTICAL);
-    dock.setBackgroundColor(BAR);
-    dock.setPadding(dp(12), dp(10), dp(12), dp(10) + navPad());
-    dock.setLayoutParams(new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-    TextView done = new TextView(activity);
-    done.setText("Done");
-    done.setContentDescription("Close all tabs and return to wallet");
-    done.setTextColor(INK);
-    done.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-    done.setGravity(Gravity.CENTER);
-    done.setTypeface(done.getTypeface(), android.graphics.Typeface.BOLD);
-    LinearLayout.LayoutParams doneLp = new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-    done.setLayoutParams(doneLp);
-    done.setBackground(roundRect(ACCENT, dp(12)));
-    done.setOnClickListener((v) -> close());
-    dock.addView(roundBtn("‹", this::goBack));
-    dock.addView(roundBtn("›", this::goForward));
-    dock.addView(roundBtn("+", () -> newTab(false)));
-    tabButton = roundBtn("1", this::tabMenu);
-    tabButton.setTextSize(15);
-    dock.addView(tabButton);
-    dock.addView(roundBtn("⋯", this::settingsMenu));
-    doneLp.width = 0;
-    doneLp.weight = 1;
-    doneLp.leftMargin = dp(6);
-    done.setTextSize(14);
-    dock.addView(done);
+    homePanel = new LinearLayout(activity);
+    homePanel.setOrientation(LinearLayout.VERTICAL);
+    homePanel.setBackgroundColor(BG);
+    homePanel.setPadding(dp(20), dp(28), dp(20), dp(12));
+    homePanel.setVisibility(View.GONE);
+    pages.addView(homePanel, new FrameLayout.LayoutParams(-1, -1));
+    homeItem("Search or enter a site", () -> {
+      urlField.requestFocus();
+      android.view.inputmethod.InputMethodManager ime = (android.view.inputmethod.InputMethodManager)
+          activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+      if (ime != null) ime.showSoftInput(urlField, 0);
+    });
+    homeItem("Arxon Explorer", () -> visit("https://scan.arxonchain.org/"));
+    homeItem("Testnet Faucet", () -> visit("https://faucet.arxonchain.org/"));
+    homeItem("View open tabs", this::tabMenu);
+    homeItem("Close browser and return to Arxon", this::close);
+    column.setPadding(0, 0, 0, navPad());
 
     column.addView(bar);
     column.addView(progress);
     column.addView(pages);
-    column.addView(dock);
+
     root.addView(column);
     content.addView(root, new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -376,7 +370,7 @@ final class InAppBrowserOverlay {
 
       @Override
       public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-        if (view != web) return;
+        if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
         if (!urlField.hasFocus()) { urlField.setText(url == null ? "" : url); urlField.setSelection(0); }
         progress.setProgress(8);
         if (!incognito) notifyJs("window.__arxonBrowseUrl&&window.__arxonBrowseUrl(" + jsString(url) + ")");
@@ -384,12 +378,53 @@ final class InAppBrowserOverlay {
 
       @Override
       public void onPageFinished(WebView view, String url) {
-        if (view != web) return;
+        if (tabs.contains(view) && pasteSite(url) != null && url.equals(view.getUrl())) {
+          view.evaluateJavascript("(function(){ if(window.__arxonPasteReady)return; window.__arxonPasteReady=true; function ensure(){ const form=document.querySelector('form#search'); if(!form||form.querySelector('[data-arxon-paste]'))return; const btn=document.createElement('button'); btn.type='button';btn.textContent='Paste';btn.dataset.arxonPaste='1'; btn.style.cssText='flex:none;color:#accafe;background:#15171d;border-radius:10px;padding:8px'; form.insertBefore(btn,form.querySelector('button[type=submit],button.primary')); } ensure(); new MutationObserver(ensure).observe(document.body,{childList:true,subtree:true}); document.addEventListener('click',function(e){ if(!e.isTrusted||!e.target.closest?.('#claim #paste, #search [data-arxon-paste]'))return; const input=document.querySelector('#claim #addr, #search input'); if(!input)return; e.preventDefault();e.stopImmediatePropagation(); const value=window.prompt('arxon.public.paste.v1',''); if(value&&input.isConnected){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();} },true); })();", null);
+        }
+        if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
         if (!urlField.hasFocus()) urlField.setText(url == null ? "" : url);
         progress.setProgress(100);
       }
     });
     tab.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public boolean onJsPrompt(WebView view, String url, String prompt, String initial, android.webkit.JsPromptResult answer) {
+        if (!"arxon.public.paste.v1".equals(prompt)) return false;
+        String site = pasteSite(url);
+        if (site == null || view != web || !open || suspended || !site.equals(pasteSite(view.getUrl()))
+            || homePanel.getVisibility() == View.VISIBLE) {
+          answer.cancel();
+          return true;
+        }
+        new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Paste into " + site + "?")
+            .setMessage("Only paste public information. Never paste a private key or recovery phrase.")
+            .setNegativeButton("Cancel", (d,w) -> answer.cancel())
+            .setOnCancelListener(d -> answer.cancel())
+            .setPositiveButton("Paste", (d,w) -> {
+              if (view != web || !open || suspended || !site.equals(pasteSite(view.getUrl()))) {
+                answer.cancel();
+                return;
+              }
+              String text = "";
+              try {
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                    activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                android.content.ClipData data = clipboard == null ? null : clipboard.getPrimaryClip();
+                CharSequence raw = data == null || data.getItemCount() == 0 ? null : data.getItemAt(0).getText();
+                if (raw != null && raw.length() <= 128) text = raw.toString().trim();
+              } catch (RuntimeException unavailable) { /* no clipboard permission */ }
+              boolean address = text.matches("0x[a-fA-F0-9]{40}");
+              boolean lookup = site.equals("scan.arxonchain.org") && text.matches("[0-9]{1,20}|0x[a-fA-F0-9]{64}");
+              if (address || lookup) answer.confirm(text);
+              else {
+                answer.cancel();
+                message( site.startsWith("scan.") ? "Copy an address, transaction hash or block number first." : "Copy a public 0x address first.");
+              }
+            }).show();
+        return true;
+      }
+
       @Override
       public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
         if (!isUserGesture || view != web || !open || suspended ||
@@ -420,6 +455,7 @@ final class InAppBrowserOverlay {
 
   private void selectTab(WebView tab) {
     if (!tabs.contains(tab)) return;
+    homePanel.setVisibility(View.GONE);
     web = tab;
     for (WebView item : tabs) {
       item.setVisibility(item == tab ? View.VISIBLE : View.GONE);
@@ -436,7 +472,7 @@ final class InAppBrowserOverlay {
     urlField.setText(tab.getUrl() == null ? "" : tab.getUrl());
     urlField.setSelection(0);
     boolean isolated = privateNames.containsKey(tab);
-    urlField.setHint(isolated ? "Incognito search or URL" : "Search or enter a site");
+    urlField.setHint(isolated ? "Incognito search or URL" : "Search or URL");
     tabButton.setText((isolated ? "P " : "") + tabs.size());
     tabButton.setContentDescription((isolated ? "Incognito · " : "") + tabs.size() + " tabs");
     tabButton.setBackground(roundRect(isolated ? Color.parseColor("#493477") : FIELD, dp(18)));
@@ -469,6 +505,7 @@ final class InAppBrowserOverlay {
     if (index < 0) return;
     destroyTab(web);
     selectTab(tabs.get(Math.min(index, tabs.size() - 1)));
+    if (web.getUrl() == null) showHome();
   }
 
   private void tabMenu() {
@@ -487,20 +524,51 @@ final class InAppBrowserOverlay {
     new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
         .setTitle("Tabs · " + snapshot.size())
         .setItems(labels.toArray(new String[0]), (dialog, index) -> {
-          if (index < snapshot.size()) selectTab(snapshot.get(index));
-          else if (index == snapshot.size()) newTab(false);
+          if (index < snapshot.size()) { selectTab(snapshot.get(index)); if (web.getUrl() == null) showHome(); }
+          else if (index == snapshot.size()) { if (newTab(false) != null) showHome(); }
           else if (index == snapshot.size()+1) {
-            if (newTab(true) != null) message("Isolated tab. Close it to remove site data. Sites and networks can still see visits.");
+            if (newTab(true) != null) { showHome(); message("Isolated tab. Close it to remove site data. Sites and networks can still see visits."); }
           } else if (index == snapshot.size()+2) closeCurrent();
           else close();
         }).show();
+  }
+
+  private void homeItem(String title, Runnable action) {
+    TextView item = new TextView(activity);
+    item.setText(title);
+    item.setTextColor(ACCENT);
+    item.setTextSize(16);
+    item.setGravity(Gravity.CENTER_VERTICAL);
+    item.setPadding(dp(18), 0, dp(12), 0);
+    item.setBackground(roundRect(FIELD, dp(16)));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(54));
+    lp.bottomMargin = dp(10);
+    item.setOnClickListener(v -> action.run());
+    homePanel.addView(item, lp);
+  }
+
+  private void showHome() {
+    if (web == null) return;
+    web.onPause();
+    web.setVisibility(View.GONE);
+    homePanel.setVisibility(View.VISIBLE);
+    homePanel.bringToFront();
+    urlField.setText("");
+    progress.setProgress(0);
+  }
+
+  private void visit(String url) {
+    if (web == null || !allowedBrowseUrl(url)) return;
+    selectTab(web);
+    urlField.setText(url);
+    web.loadUrl(url);
   }
 
   private void settingsMenu() {
     int zoom = prefs().getInt("zoom", 100);
     boolean third = prefs().getBoolean("thirdParty", false);
     String[] items = {"Text size · " + zoom + "%", "Third-party cookies · " + (third ? "On" : "Off"),
-        "Clear Explore history", "New incognito tab", "Close current tab"};
+        "Clear Explore history", "New incognito tab", "Close current tab", "Back", "Forward", "Reload page", "All tabs", "Close browser"};
     new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
         .setTitle("Browser settings")
         .setItems(items, (dialog, index) -> {
@@ -522,8 +590,13 @@ final class InAppBrowserOverlay {
                   notifyJs("localStorage.removeItem('arxon.browse.history')");
                 }).show();
           } else if (index == 3) {
-            if (newTab(true) != null) message("Incognito · Site data is isolated until this tab closes.");
-          } else closeCurrent();
+            if (newTab(true) != null) { showHome(); message("Incognito · Site data is isolated until this tab closes."); }
+          } else if (index == 4) closeCurrent();
+          else if (index == 5) goBack();
+          else if (index == 6) goForward();
+          else if (index == 7) reload();
+          else if (index == 8) tabMenu();
+          else close();
         }).show();
   }
 
@@ -549,7 +622,15 @@ final class InAppBrowserOverlay {
     android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager)
         activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
     if (keyboard != null) keyboard.hideSoftInputFromWindow(urlField.getWindowToken(), 0);
-    web.loadUrl(next);
+    visit(next);
+  }
+
+  private String pasteSite(String url) {
+    if (url == null) return null;
+    Uri uri = Uri.parse(url);
+    String site = uri.getEncodedAuthority();
+    if (!"https".equals(uri.getScheme())) return null;
+    return "scan.arxonchain.org".equals(site) || "faucet.arxonchain.org".equals(site) ? site : null;
   }
 
   private boolean allowedBrowseUrl(String raw) {
@@ -593,13 +674,13 @@ final class InAppBrowserOverlay {
     btn.setTextColor(ACCENT);
     btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
     btn.setGravity(Gravity.CENTER);
-    int size = dp(40);
+    int size = dp(42);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
     lp.setMargins(dp(2), 0, dp(2), 0);
     btn.setLayoutParams(lp);
     btn.setBackground(roundRect(FIELD, size / 2f));
     btn.setContentDescription("‹".equals(mark) ? "Back" : "›".equals(mark) ? "Forward" :
-        "+".equals(mark) ? "New tab" : "⋯".equals(mark) ? "Browser settings" : "↻".equals(mark) ? "Reload" : mark);
+        "+".equals(mark) ? "New tab" : "⋯".equals(mark) ? "Browser settings" : "⌂".equals(mark) ? "Home" : mark);
     if (Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
       android.animation.StateListAnimator press = new android.animation.StateListAnimator();
       for (int state : new int[] {android.R.attr.state_pressed, -android.R.attr.state_pressed}) {
