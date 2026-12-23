@@ -152,9 +152,33 @@
     status.style.cssText = 'font-size:13px;line-height:1.5;color:#bdd5ff;overflow-wrap:anywhere';
     const key = 'lab-transfer:' + connected.address.toLowerCase();
     const current = () => card.isConnected && account === connected;
-    async function track(hash) {
+    const lookup = document.createElement('details');
+    lookup.style.cssText = 'margin-top:16px;color:#bdd5ff;font-size:14px';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Check an existing self transfer';
+    const input = document.createElement('input');
+    input.placeholder = 'Paste transaction hash';
+    input.setAttribute('aria-label','Testnet transaction hash');
+    input.autocomplete = 'off';
+    input.style.cssText = 'box-sizing:border-box;width:100%;margin:12px 0;padding:12px;background:#080a10;color:white;border:1px solid #323848;border-radius:12px';
+    const check = document.createElement('button');
+    check.type = 'button';
+    check.style.cssText = button.style.cssText;
+    check.textContent = 'Check receipt';
+    lookup.append(summary,input,check);
+    check.onclick = e => {
+      if (!e.isTrusted || !current() || pending || button.disabled || lookup.hidden) return;
+      const hash = input.value.trim();
+      if (!/^0x[0-9a-f]{64}$/i.test(hash)) {
+        status.textContent = 'Paste the full transaction hash from Explorer.';
+        return;
+      }
+      void track(hash, true);
+    };
+    async function track(hash, existing = false) {
+      lookup.hidden = true;
       button.disabled = true;
-      button.textContent = 'Submitted';
+      button.textContent = existing ? 'Checking receipt…' : 'Submitted';
       status.style.marginTop = '12px';
       const link = document.createElement('a');
       link.href = 'https://scan.arxonchain.org/#/tx/' + hash;
@@ -166,7 +190,7 @@
       };
       display('Waiting for confirmation.');
       let received = false;
-      for (let i=0; i<12 && current(); i++) {
+      for (let i=0; i<(existing ? 1 : 12) && current(); i++) {
         if (i) await new Promise(resolve => setTimeout(resolve,5000));
         if (!current()) return;
         const controller = new AbortController();
@@ -196,6 +220,13 @@
         finally { clearTimeout(timeout); }
       }
       if (!current()) return;
+      if (existing) {
+        lookup.hidden = false;
+        button.textContent = 'Review test transfer';
+        button.disabled = false;
+        display(received ? 'Receipt pending or unknown. Do not resend.' : 'Could not verify this self transfer. Check the account and hash.');
+        return;
+      }
       display(received ? 'Still pending. Do not resend.' : 'Status unavailable. Do not resend.');
       button.textContent = 'Check status';
       button.onclick = e => { if (e.isTrusted && current() && !button.disabled) void track(hash); };
@@ -224,7 +255,7 @@
         status.textContent = err.code === 4001 ? 'Review cancelled.' : err.message;
       }
     };
-    card.append(title,info,button,status);
+    card.append(title,info,button,status,lookup);
     sign.after(card);
     let previous;
     try { previous = sessionStorage.getItem(key); } catch {}

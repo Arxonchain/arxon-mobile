@@ -73,8 +73,10 @@ export function AccountScreens({ id, go, back }: { id: string; go: Go; back?: ()
           go={go}
           onBack={live?.app ? () => leave('home') : undefined}
           onLogout={async () => {
-          if (live?.logout) await live.logout();
-          go('slide16', false);
+            if (live?.app) {
+              await live.logout();
+              go('unlock', false);
+            } else go('slide16', false);
         }} />
       )}
       {id === 'currency' && (
@@ -216,7 +218,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
           </div>
           <div style={{ ...(live?.app ? liveAccountCard : accountCard), marginTop: 22 }}>
             <button type="button" onClick={() => void onLogout()} style={rowBtn}>
-              <span style={{ flex: 1, minWidth: 0, textAlign: 'left', fontSize: 15, fontWeight: 500, lineHeight: 1.3, color: '#f25252' }}>Log out</span>
+              <span style={{ flex: 1, minWidth: 0, textAlign: 'left', fontSize: 15, fontWeight: 500, lineHeight: 1.3, color: '#f25252' }}>Lock wallet</span>
             </button>
           </div>
         </div>

@@ -394,7 +394,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       .then(async (added) => {
         setNotesStatus(null);
         if (added > 0) {
-          setNotes(notesOnChain(await loadNotes(), await loadLeaves()));
+          const refreshed = notesOnChain(await loadNotes(), await loadLeaves());
+          if (ticket === syncOwner.current) setNotes(refreshed);
         }
       })
       .catch(() => {
@@ -719,8 +720,16 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     setAccountIndexState(index);
   }, []);
 
+  const sessionEpoch = useRef(0);
   const unlockSession = useCallback(async (password: string) => {
+    const epoch = sessionEpoch.current;
+    const stale = () => {
+      if (epoch === sessionEpoch.current) return false;
+      if (currentPassword() === password) rememberPassword(null);
+      return true;
+    };
     const secret = await unlockWithPassword(password);
+    if (stale()) return false;
     if (!secret) return false;
     // Start public proving-key setup during restoration, only after password validation.
     if (nativeBridge()) void warmProver();
@@ -733,6 +742,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         await migratePlainSecrets(password, secret);
       }
       const restored = await loadNotes();
+      if (stale()) return false;
       setNotes(restored);
     } catch (error) {
       if (currentPassword() === password) rememberPassword(null);
@@ -750,15 +760,23 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     }, 'post-fix');
     // #endregion
     if (sessionStore.hasPassword()) {
+      sessionEpoch.current++;
+      historyGen.current++;
+      syncOwner.current = null;
       rememberPassword(null);
-      await dropPlainSecretsIfEncrypted();
       setMnemonic(null);
       setNotes([]);
       setLocked(true);
+      try {
+        await dropPlainSecretsIfEncrypted();
+      } catch {
+        console.warn('Wallet locked. Local cleanup incomplete.');
+      }
     }
   }, []);
 
   const logout = useCallback(async () => {
+    sessionEpoch.current++;
     historyGen.current++;
     dropPreview();
     await storage.clearMnemonic();

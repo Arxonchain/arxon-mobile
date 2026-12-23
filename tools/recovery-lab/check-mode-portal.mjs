@@ -250,3 +250,24 @@ for (const [result,label] of [['0x0','Failed on chain'],['unknown','Check status
   window.ethereum.disconnect();
 }
 console.log('PASS mock receipt success, failure and unavailable status after remount without resending');
+
+receiptStatus='0x1';
+ctx.sessionStorage={getItem:()=>null};
+const readOnly=rpc('eth_requestAccounts');
+const lookupId=sent.split(':')[1];
+window.ArxonAccount.onmessage({data:lookupId+':'+JSON.stringify({address:owner,grant:'lab',labTransfer:true})});
+await readOnly;
+await flush();
+const [, ,review,report,lookup]=card.children;
+const [,field,checkReceipt]=lookup.children;
+field.value='bad';
+checkReceipt.onclick({isTrusted:true});
+assert.match(report.textContent,/full transaction hash/);
+field.value=hash;
+checkReceipt.onclick({isTrusted:true});
+await flush();
+assert.equal(review.textContent,'Confirmed');
+assert.match(report.textContent,/Block 42/);
+assert.equal(sent,'view:'+lookupId);
+window.ethereum.disconnect();
+console.log('PASS existing receipt lookup without a signing request');

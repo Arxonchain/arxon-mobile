@@ -65,7 +65,7 @@ public class MainActivity extends BridgeActivity {
     }
     registerPlugin(ArxonBiometricPlugin.class);
     setTheme(R.style.AppTheme_NoActionBar);
-    WebView.setWebContentsDebuggingEnabled(true);
+    WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
     super.onCreate(savedInstanceState);
     getWindow().getDecorView().setBackgroundColor(WEBVIEW_BG);
     inAppBrowser = new InAppBrowserOverlay(this);

@@ -27,13 +27,12 @@ import { briefAddr } from './briefAddr';
 import { useTokenPrices } from '@/hooks/useTokenPrices';
 import { hiddenCount, privacyPill as pillText, readDefaultPrivacy, writeDefaultPrivacy } from '@/walletFigma/privacyPrefs';
 import { verifyBiometrics } from '@/chainWallet/biometrics';
-import { debugWalletLog, storageLeakFlags } from '@/chainWallet/debugWalletIngest';
+import { debugWalletLog } from '@/chainWallet/debugWalletIngest';
 import {
   addHdAccount,
   autoLockDue,
   checkUnlockPassword,
   currentPassword,
-  rememberPassword,
   sessionStore,
   setUnlockPassword,
   touchSession,
@@ -476,45 +475,35 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   }, [wallet.address, wallet.balance, wallet.shieldedBalance, wallet.notes.length, wallet.network, wallet.rpcUrl]);
 
   useEffect(() => {
+    let disposed = false;
+    const expire = (inactive = false) => {
+      if (wallet.locked || !currentPassword() || !sessionStore.hasPassword()) return false;
+      if (!autoLockDue() && !(inactive && sessionStore.autoLock() === 'Immediately')) return false;
+      void wallet.lockSession();
+      return true;
+    };
     const onVis = () => {
-      // #region agent log
-      debugWalletLog('A', 'liveFrame.tsx:visibility', 'visibility change', {
-        visibility: document.visibilityState,
-        autoLockDue: autoLockDue(),
-        hasSessionPassword: !!currentPassword(),
-        mnemonicInMemory: !!wallet.mnemonic,
-        walletLocked: wallet.locked,
-        hiddenTouchesSession: false,
-        ...storageLeakFlags(),
-      });
-      // #endregion
-      if (document.visibilityState === 'hidden' && autoLockDue()) {
-        void wallet.lockSession();
-      }
-      if (document.visibilityState === 'visible') {
-        void wallet.refreshBalance();
-        void refreshPrices();
-        setBalTick((n) => n + 1);
-        void loadActivity().then((items) => setActivity(items));
-      }
+      if (disposed || expire(document.hidden) || wallet.locked || document.hidden) return;
+      void wallet.refreshBalance();
+      void refreshPrices();
+      setBalTick((n) => n + 1);
+      void loadActivity().then((items) => { if (!disposed) setActivity(items); });
       setTick((n) => n + 1);
     };
-    const onMove = () => touchSession();
+    const onMove = (event: Event) => {
+      if (!event.isTrusted || wallet.locked || document.hidden) return;
+      if (expire()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (currentPassword()) touchSession();
+    };
     document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('pointerdown', onMove);
+    const inputs = ['pointerdown', 'keydown', 'click'];
+    inputs.forEach(type => window.addEventListener(type, onMove, true));
     const t = window.setInterval(() => {
-      // #region agent log
-      debugWalletLog('A', 'liveFrame.tsx:autolockTick', 'autolock tick', {
-        autoLockDue: autoLockDue(),
-        hasSessionPassword: !!currentPassword(),
-        mnemonicInMemory: !!wallet.mnemonic,
-        walletLocked: wallet.locked,
-        needsUnlockWouldFire: wallet.locked || (sessionStore.hasPassword() && !currentPassword() && autoLockDue()),
-        autoLockSetting: sessionStore.autoLock(),
-        sessionPasswordOnLiveFrame: !!currentPassword(),
-      });
-      // #endregion
-      if (autoLockDue()) void wallet.lockSession();
+      expire();
       setTick((n) => n + 1);
     }, 15_000);
     const mainnetT = window.setInterval(() => {
@@ -524,24 +513,24 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     if (Capacitor.isNativePlatform()) {
       void import('@capacitor/app').then(({ App }) =>
         App.addListener('appStateChange', ({ isActive }) => {
-          if (!isActive) return;
-          void wallet.refreshBalance();
-          void refreshPrices();
-          setBalTick((n) => n + 1);
-          void loadActivity().then((items) => setActivity(items));
+          if (disposed) return;
+          if (isActive) onVis();
+          else expire(true);
         }).then((handle) => {
+          if (disposed) return void handle.remove();
           appHandle = handle;
         }),
       );
     }
     return () => {
       document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('pointerdown', onMove);
+      disposed = true;
+      inputs.forEach(type => window.removeEventListener(type, onMove, true));
       window.clearInterval(t);
       window.clearInterval(mainnetT);
       void appHandle?.remove();
     };
-  }, [wallet.refreshBalance, refreshPrices, wallet.mnemonic, wallet.locked]);
+  }, [wallet.refreshBalance, refreshPrices, wallet.mnemonic, wallet.locked, wallet.lockSession]);
 
   useEffect(() => {
     let cancel = false;
@@ -1209,19 +1198,14 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       void openArxonFaucet();
     },
     send,
-    unlock: async (password: string) => {
-      const ok = await wallet.unlockSession(password);
-      if (ok) rememberPassword(password);
-      return ok;
-    },
+    unlock: wallet.unlockSession,
     unlockBiometric: async () => {
       try {
         const result = await verifyBiometrics();
         if (!result.ok) return false;
         const pass = result.password || currentPassword();
         if (pass) {
-          rememberPassword(pass);
-          return wallet.unlockSession(pass);
+          return await wallet.unlockSession(pass);
         }
         return sessionStore.hasPassword() ? false : true;
       } catch {
@@ -1281,7 +1265,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       return row.code;
     },
     codes,
-    logout: wallet.logout,
+    logout: wallet.lockSession,
     beforeGo: (from, to, password) =>
       beforeGo({
         from,

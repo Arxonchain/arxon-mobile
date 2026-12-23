@@ -69,7 +69,7 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2'), o
       part.includes('android.intent.action.MAIN') ? part : '')
   })
   edit(join(base,'java/xyz/arxonchain/app/MainActivity.java'), src =>
-    once(src,'WebView.setWebContentsDebuggingEnabled(true);','WebView.setWebContentsDebuggingEnabled(false);'))
+    once(src,'WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);','WebView.setWebContentsDebuggingEnabled(false);'))
   writeFileSync(join(app,'src/debug/AndroidManifest.xml'),
     '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="false"/></manifest>\n')
   edit(join(assets,'capacitor.config.json'), src => {
@@ -273,7 +273,7 @@ export function stageWallet(dir,libDir) {
   writeFileSync(join(app,'src/debug/AndroidManifest.xml'),
     '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="false"/></manifest>')
   const activity = join(main,'java/xyz/arxonchain/app/MainActivity.java')
-  writeFileSync(activity,once(read(activity),'WebView.setWebContentsDebuggingEnabled(true);','WebView.setWebContentsDebuggingEnabled(false);'))
+  writeFileSync(activity,once(read(activity),'WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);','WebView.setWebContentsDebuggingEnabled(false);'))
   stageReleaseBridge(app,false)
   // Preserve the staged binary byte for byte so that the APK can be checked against the build hash.
   writeFileSync(gradle,once(read(gradle),'jniLibs {','jniLibs {\n            keepDebugSymbols += ["**/libarxon_prover.so"]'))
