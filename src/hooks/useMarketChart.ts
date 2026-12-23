@@ -1,42 +1,36 @@
 import { useEffect, useState } from 'react';
-import {
-  changeFromPoints,
-  loadMarketChart,
-  type ChartPoint,
-  type ChartRange,
-} from '@/chainWallet/marketChart';
+import { changeFromPoints, loadMarketChart, type ChartPoint, type ChartRange } from '@/chainWallet/marketChart';
 import type { PricedSymbol } from '@/chainWallet/prices';
 
-export function useMarketChart(symbol: PricedSymbol | null, range: ChartRange) {
-  const [points, setPoints] = useState<ChartPoint[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+type Series = { key: string; points: ChartPoint[]; error: string | null };
 
+export function useMarketChart(symbol: PricedSymbol | null, range: ChartRange) {
+  const key = symbol + ':' + range;
+  const [series, setSeries] = useState<Series | null>(null);
   useEffect(() => {
-    if (!symbol) {
-      setPoints([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
+    if (!symbol) return;
     let alive = true;
-    setLoading(true);
-    setError(null);
-    void loadMarketChart(symbol, range)
-      .then((next) => {
-        if (!alive) return;
-        setPoints(next);
-        setLoading(false);
-      })
-      .catch((e) => {
-        if (!alive) return;
-        setError(e instanceof Error ? e.message : 'Could not load chart.');
-        setLoading(false);
-      });
+    let pending = false;
+    const refresh = async () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const points = await loadMarketChart(symbol, range);
+        if (alive) setSeries({ key, points, error: null });
+      } catch {
+        if (alive) setSeries({ key, points: [], error: 'Price history unavailable' });
+      } finally { pending = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange',refresh);
     return () => {
       alive = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange',refresh);
     };
-  }, [symbol, range]);
-
-  return { points, loading, error, change: changeFromPoints(points) };
+  }, [key, symbol, range]);
+  const current = series?.key === key ? series : null;
+  const points = current?.points ?? [];
+  return { points, loading: !!symbol && !current, error: current?.error ?? null, change: changeFromPoints(points) };
 }

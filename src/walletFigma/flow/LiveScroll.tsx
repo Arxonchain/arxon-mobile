@@ -39,7 +39,7 @@ export const frostWash: CSSProperties = {
 
 export const frostField: CSSProperties = {
   ...frostWash,
-  background: 'linear-gradient(165deg,#0a0f19,#152846)',
+  background: 'linear-gradient(160deg,#1d2330,#111620)',
   boxSizing: 'border-box',
   border: '1px solid rgba(61,109,255,0.32)',
   borderRadius: 14,
@@ -134,9 +134,9 @@ export const frostAvail: CSSProperties = {
 };
 
 export function HintCard({ title, body, icon }: { title?: string; body: string; icon?: ReactNode }) {
-  const mark = icon ? <span style={{ display: 'flex', flexShrink: 0, filter: 'brightness(0)', opacity: 0.72 }}>{icon}</span> : null;
+  const mark = icon ? <span style={{ display: 'flex', flexShrink: 0, filter: 'brightness(0) invert(1)', opacity: 0.8 }}>{icon}</span> : null;
   return (
-    <div style={hintCard}>
+    <div style={{ padding: '4px 2px', textAlign: 'left' }}>
       {title ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {mark}

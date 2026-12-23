@@ -254,7 +254,7 @@ function MainnetHome({ id, go, back, behind }: { id: string; go: Go; back?: () =
 
       <div style={{ position: 'absolute', left: 18, top: y.tok, width: 354, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontSize: compact ? 16 : 18, fontWeight: 700 }}>Tokens</span>
-        <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: compact ? 13 : 14, fontWeight: 500, minHeight: 40, padding: '8px 4px' }}>Manage</button>
+        <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: compact ? 13 : 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
       </div>
 
       <div className="arxon-token-scroll" style={{ position: 'absolute', left: 18, top: y.list, width: 354, bottom: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', boxSizing: 'border-box', paddingBottom: compact ? 'calc(72px + env(safe-area-inset-bottom, 0px))' : 80 }} onTouchStart={pull.onTouchStart} onTouchMove={pull.onTouchMove} onTouchEnd={pull.onTouchEnd}>
@@ -424,7 +424,7 @@ function LiveMainnetHome({
         <div data-tour="wallet-tokens" style={{ borderRadius: 22, padding: '2px 12px 8px', ...sheetGlass }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
             <span style={{ fontSize: 16, fontWeight: 700 }}>Tokens</span>
-            <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 40, padding: '8px 4px' }}>Manage</button>
+            <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <CardLoad extra={pull.busy} kind="rows" n={5}>
@@ -627,7 +627,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
             <button type="button" onClick={openFaucet} style={ghostBtn}>Faucet · tARX</button>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 18, fontWeight: 700 }}>Tokens</span>
-              <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 40, padding: '8px 4px' }}>Manage</button>
+              <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {tokens.map((token) => (
@@ -646,7 +646,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 18, fontWeight: 700 }}>History</span>
-              <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 40, padding: '8px 4px' }}>See all</button>
+              <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
             </div>
             <TestnetHistory go={go} limit={3} />
           </div>
@@ -863,7 +863,7 @@ function LiveTestnetHome({
             <div data-tour="testnet-history" style={{ borderRadius: 22, padding: '2px 12px 10px', ...sheetGlass }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
                 <span style={{ fontSize: 16, fontWeight: 700 }}>History</span>
-                <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 40, padding: '8px 4px' }}>See all</button>
+                <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
               </div>
               <TestnetHistory go={go} limit={3} />
             </div>
@@ -940,7 +940,7 @@ function HomePayments({ go, tone }: { go: Go; tone?: 'sheet' }) {
     <section style={{ marginTop: sheet ? 0 : 8, width: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: sheet ? 44 : undefined }}>
         <span style={{ fontSize: 16, fontWeight: 700 }}>History</span>
-        <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: sheet ? 13 : 14, fontWeight: 500, minHeight: 40, padding: '8px 4px' }}>See all</button>
+        <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: sheet ? 13 : 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
       </div>
       {rows.length === 0 ? (
         <CardLoad kind="rows" n={3}>

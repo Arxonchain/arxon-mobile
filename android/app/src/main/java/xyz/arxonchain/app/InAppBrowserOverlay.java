@@ -84,6 +84,30 @@ final class InAppBrowserOverlay {
     this.activity = activity;
   }
 
+  private boolean minimized;
+
+  private void minimizeTabs() {
+    if (!open || suspended || web == null) return;
+    hideSheet();
+    minimized = true;
+    open = false;
+    web.onPause();
+    urlField.clearFocus();
+    root.setVisibility(View.GONE);
+    backCallback.setEnabled(false);
+    notifyJs("window.__arxonBrowseMinimized&&window.__arxonBrowseMinimized()");
+  }
+
+  void resumeTabs() {
+    if (!minimized || web == null || suspended) return;
+    minimized = false;
+    open = true;
+    root.setVisibility(View.VISIBLE);
+    root.bringToFront();
+    backCallback.setEnabled(true);
+    if (homePanel.getVisibility() != View.VISIBLE) selectTab(web);
+  }
+
   void open(String url) {
     if (url == null || url.trim().isEmpty()) {
       return;
@@ -91,6 +115,10 @@ final class InAppBrowserOverlay {
     String href = url.trim();
     if (!allowedBrowseUrl(href)) {
       return;
+    }
+    if (minimized) {
+      resumeTabs();
+      if (newTab(false) == null) { tabMenu(); return; }
     }
     if (root == null) {
       build();
@@ -118,7 +146,8 @@ final class InAppBrowserOverlay {
 
   void close() {
     hideSheet();
-    boolean wasOpen = open;
+    boolean wasOpen = open || minimized;
+    minimized = false;
     suspended = false;
     open = false;
     if (backCallback != null) {
@@ -184,8 +213,8 @@ final class InAppBrowserOverlay {
 
 
 
-    TextView home = roundBtn("⌂", this::showHome);
-    home.setContentDescription("Browser home");
+    TextView home = roundBtn("Minimize", this::minimizeTabs);
+    home.setContentDescription("Minimize browser and return to wallet");
     bar.addView(home);
     urlField = new EditText(activity);
     urlField.setTextColor(Color.WHITE);
@@ -392,6 +421,7 @@ final class InAppBrowserOverlay {
         if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
         if (!urlField.hasFocus()) { urlField.setText(url == null ? "" : url); urlField.setSelection(0); }
         progress.setProgress(8);
+        if (!open) return;
         if (!incognito) notifyJs("window.__arxonBrowseUrl&&window.__arxonBrowseUrl(" + jsString(url) + ")");
       }
 
@@ -399,6 +429,11 @@ final class InAppBrowserOverlay {
       public void onPageFinished(WebView view, String url) {
         if (tabs.contains(view) && pasteSite(url) != null && url.equals(view.getUrl())) {
           view.evaluateJavascript("(function(){ if(window.__arxonPasteReady)return; window.__arxonPasteReady=true; function ensure(){ const form=document.querySelector('form#search'); if(!form||form.querySelector('[data-arxon-paste]'))return; const btn=document.createElement('button'); btn.type='button';btn.textContent='Paste';btn.dataset.arxonPaste='1'; btn.style.cssText='flex:none;color:#accafe;background:#15171d;border-radius:10px;padding:8px'; form.insertBefore(btn,form.querySelector('button[type=submit],button.primary')); } ensure(); new MutationObserver(ensure).observe(document.body,{childList:true,subtree:true}); document.addEventListener('click',function(e){ if(!e.isTrusted||!e.target.closest?.('#claim #paste, #search [data-arxon-paste]'))return; const input=document.querySelector('#claim #addr, #search input'); if(!input)return; e.preventDefault();e.stopImmediatePropagation(); const value=window.prompt('arxon.public.paste.v1',''); if(value&&input.isConnected){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();} },true); })();", null);
+        }
+        if (!incognito && url != null && url.equals(view.getUrl()) && tabs.contains(view)
+            && "https".equals(Uri.parse(url).getScheme())
+            && "app.arxonchain.org".equals(Uri.parse(url).getEncodedAuthority())) {
+          view.evaluateJavascript("(() => {\n  if (window.__arxonPortalReady) return;\n  window.__arxonPortalReady=true;\n  const add=()=>{\n    const field=document.getElementById('pid'),go=document.getElementById('go');\n    if(field && go && go.disabled && !field.value && !field.dataset.arxonDefault) {\n      field.dataset.arxonDefault='1';\n      field.value='ad97f37c7b1d18d86464a0f3d65c5db2';\n      go.disabled=false;\n      go.addEventListener('click',e=>{\n        if(!e.isTrusted)return;\n        try{localStorage.setItem('arxon-dapp-wc-id',field.value.trim());}catch{}\n      },{capture:true,once:true});\n    }\n    const uri=document.querySelector('#uri')?.textContent?.trim();\n    if(!uri||!/^wc:[a-f0-9]{64}@2[?]/i.test(uri)||document.getElementById('arxonPair'))return;\n    const a=document.createElement('a');\n    a.id='arxonPair';a.textContent='Connect on this phone';a.href=uri;\n    a.style.cssText='display:block;margin:12px 0;padding:14px;border-radius:16px;text-align:center;color:#070b14;background:#accafe;font-weight:600';\n    document.querySelector('#uri').before(a);\n  };\n  add();new MutationObserver(add).observe(document.body,{subtree:true,childList:true});\n})();", null);
         }
         if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
         if (!urlField.hasFocus()) urlField.setText(url == null ? "" : url);
@@ -712,6 +747,7 @@ final class InAppBrowserOverlay {
     row(body,"Private","New incognito tab",null,false,() -> startTab(true));
     row(body,"Settings","Browser settings","Text size, cookies and history",false,this::preferences);
     row(body,"Dismiss","Close current tab",null,false,this::closeCurrent);
+    row(body,"Minimize","Return to wallet","Keep tabs open",false,this::minimizeTabs);
     row(body,"Exit","Close browser","Close all tabs and return to Arxon",false,this::close);
   }
 
@@ -813,6 +849,7 @@ final class InAppBrowserOverlay {
 
   private String vector(String name) {
     switch (name) {
+      case "Minimize": return "M5 9 L12 16 L19 9";
       case "⌂": return "M3 10 L12 3 L21 10 V20 H15 V14 H9 V20 H3 Z";
       case "+": return "M5 12 H19 M12 5 V19";
       case "⋯": return "M4 12 h.3 M12 12 h.3 M20 12 h.3";

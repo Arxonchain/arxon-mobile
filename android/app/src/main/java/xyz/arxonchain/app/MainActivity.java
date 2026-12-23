@@ -119,6 +119,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public void resumeTabs() {
+      activity.runOnUiThread(() -> {
+        if (activity.inAppBrowser != null) activity.inAppBrowser.resumeTabs();
+      });
+    }
+
+    @JavascriptInterface
     public void close() {
       activity.runOnUiThread(() -> {
         if (activity.inAppBrowser != null) {

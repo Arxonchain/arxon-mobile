@@ -229,7 +229,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
 
       <div style={{ position: 'absolute', left: 18, top: vaultLabel ? 232 : 206, width: 354, height: vaultLabel ? 124 : 150, overflow: 'hidden' }}>
         {live?.app ? (
-          <LivePriceChart symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={vaultLabel ? 124 : 150} formatUsd={format} />
+          <LivePriceChart key={range} symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={vaultLabel ? 124 : 150} formatUsd={format} />
         ) : (
           <img src={art(frame.up ? 'chart-up.svg' : 'chart-down.svg')} alt="" width={354} height={150} />
         )}
@@ -420,7 +420,7 @@ function LiveToken({
           </span>
         </div>
         <div style={{ margin: '8px -6px 4px', height: 196, overflow: 'hidden' }}>
-          <LivePriceChart symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={196} formatUsd={format} endDot />
+          <LivePriceChart key={range} symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={196} formatUsd={format} endDot />
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, margin: '12px 0 16px' }}>
           {CHART_RANGES.map((label) => {

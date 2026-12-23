@@ -3,11 +3,11 @@ import { LEGAL_CONTACT_EMAIL } from '@/lib/legal/stakeCompliance';
 
 export default function PrivacyPolicy() {
   return (
-    <LegalPageLayout title="Privacy Policy" lastUpdated="August 21, 2025">
+    <LegalPageLayout title="Mining privacy policy" lastUpdated="December 23, 2026">
       <p>
         This Privacy Policy explains how Arxon (&quot;we,&quot; &quot;us&quot;) collects, uses, and
-        protects information when you use the Arxon mobile app, web experience, mining platform,
-        Arena, Dice, and related services (the &quot;Service&quot;).
+        protects information when you use Arxon Mining, including tasks, referrals, Nexus,
+        Arena and related mining services (the &quot;Service&quot;).
       </p>
 
       <h2>1. Information We Collect</h2>
@@ -26,7 +26,7 @@ export default function PrivacyPolicy() {
           leaderboard participation
         </li>
         <li>
-          <strong>Game activity:</strong> Dice match history, Word Forge progress, and in-game scores
+          <strong>Nexus activity:</strong> sender and recipient UIDs, points and transfer times shown in the public feed
         </li>
         <li>
           <strong>Device &amp; push:</strong> device tokens for notifications, app version, and
@@ -41,7 +41,7 @@ export default function PrivacyPolicy() {
       <h2>2. How We Use Information</h2>
       <p>We use collected data to:</p>
       <ul className="list-disc pl-5 space-y-1">
-        <li>Provide accounts, mining, Arena, Dice, and reward features</li>
+        <li>Provide accounts, mining, Arena, Nexus, and reward features</li>
         <li>Process stakes, resolve battles, and calculate payouts</li>
         <li>Send optional push notifications you enable in Settings</li>
         <li>Prevent fraud, enforce limits, and protect the platform</li>

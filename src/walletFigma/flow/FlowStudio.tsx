@@ -157,7 +157,7 @@ function initialLiveScreen(app: boolean): string {
       // A reload drops the in-memory draft. Never resume a phrase or password screen.
       if (document.documentElement.hasAttribute('data-arxon-wallet-v2')) {
         if (!sessionStore.hasPassword()) return 'gateway';
-        if (saved && isOnboardingScreen(saved)) return 'unlock';
+        if (saved && (isOnboardingScreen(saved) || saved.startsWith('view-'))) return 'unlock';
       }
       if (saved && saved !== 'splash' && SCREEN_MAP[saved]) return saved;
     } catch {
@@ -180,7 +180,11 @@ function initialLiveScreen(app: boolean): string {
 export default function FlowStudio({ app = false }: { app?: boolean }) {
   const live = useLiveFrame();
   const { setShowToggle } = useModeChrome();
-  const [requestedId, setId] = useState(() => initialLiveScreen(app));
+  const [requestedId, setId] = useState(() => {
+    const initial = initialLiveScreen(app);
+    return initial === 'unlock' && live?.app && live.ready && !live.locked &&
+      live.sessionPassword && live.address && live.startId === 'home' ? 'home' : initial;
+  });
   const bundled = app && typeof document !== 'undefined' && document.documentElement.hasAttribute('data-arxon-wallet-v2');
   const id = walletEntryScreen(requestedId, bundled);
   const [appScale, setAppScale] = useState(() => {
@@ -224,7 +228,7 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
   }, [app, id]);
 
   useEffect(() => {
-    if (!app || !id || id === 'splash') return;
+    if (!app || !id || id === 'splash' || id.startsWith('view-')) return;
     markSplashPlayed();
     try {
       sessionStorage.setItem(LIVE_SCREEN_KEY, id);
@@ -280,11 +284,14 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
     return () => window.clearTimeout(t);
   }, [app, note]);
 
+  const requestOrigin = useRef<string | null>(null);
   useEffect(() => {
-    if (!app || !live?.app || !live.wcKind) return;
-    if (live.wcKind === 'proposal' && id !== 'dapp') setId('dapp');
-    if (live.wcKind === 'request' && id !== 'dapp-tx') setId('dapp-tx');
-  }, [app, live?.app, live?.wcKind]);
+    if (!app || !live?.app || live.locked || !live.wcKind || isOnboardingScreen(id)) return;
+    if (id !== 'dapp' && id !== 'dapp-tx') {
+      requestOrigin.current = id.startsWith('view-') ? 'privacy' : id;
+      setId(live.wcKind === 'proposal' ? 'dapp' : 'dapp-tx');
+    }
+  }, [app, live?.app, live?.locked, live?.wcKind, id]);
 
   useEffect(() => {
     if (id !== 'splash') return;
@@ -342,7 +349,9 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
   useEffect(() => {
     if (!app || !live?.app || !live.flight) return;
     if (live.flight.stage || live.flight.phase === 'processing' || live.flight.detail) return;
-    if (id === live.flight.done) live.clearFlight();
+    if (live.flight.done === 'send-success') {
+      if (id !== 'send-success' && id !== 'send-review') live.clearFlight();
+    } else if (id === live.flight.done) live.clearFlight();
   }, [app, id, live]);
 
   useEffect(() => {
@@ -451,6 +460,11 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
 
   const startingSetup = useRef(false);
   function go(next: string, remember = true) {
+    if ((id === 'dapp' || id === 'dapp-tx') && next === 'home' && requestOrigin.current) {
+      setId(requestOrigin.current);
+      requestOrigin.current = null;
+      return;
+    }
     const entering = live?.app && id === 'slide16' && (next === 'caution1' || next === 'import');
     if (entering) {
       if (startingSetup.current) return;
@@ -498,9 +512,10 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
           void live.setNetwork('ethereum');
         }
       }
+      if (dest === id) return;
       if (dest === 'testnet') {
         setNet('testnet');
-        if (remember) setStack((prev) => [...prev, id]);
+        setStack([]);
         setId('testnet');
         return;
       }
@@ -531,20 +546,34 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
         if (!live?.app) setNote(null);
         return;
       }
-      if (remember) setStack((prev) => [...prev, id]);
+      setStack(prev => {
+          if (isHomeRoot(dest) && dest !== 'more') return [];
+          if (prev[prev.length - 1] === dest) return prev.slice(0,-1);
+          if (!remember || id.startsWith('view-') || id === 'unlock' || id === 'unlock-wrong') return prev;
+          return [...prev, id];
+        });
       setId(dest);
       if (!live?.app) setNote(null);
     })();
   }
 
   function back() {
+    if (live?.app && (id === 'dapp' || id === 'dapp-tx') && live.wcKind) {
+      void live.rejectWc().then(() => go('home',false)).catch(() => setNote('Could not dismiss request.'));
+      return;
+    }
     if (isBrowseOpen()) {
       closeInAppBrowse();
       return;
     }
+    if (id === 'view-shown') { setId('view-hidden'); return; }
+    if (id === 'send-success' && live?.flight?.phase === 'processing') {
+      setNote('Payment in progress');
+      return;
+    }
     const walleted = Boolean(live?.app && (live.address || live.startId === 'home' || live.startId === 'unlock'));
     const tabHome = net === 'testnet' || id === 'testnet' || id === 'public-wallet' || id === 'shielded-wallet' || id.startsWith('vault') || id.startsWith('priv-') || id.startsWith('unshield-') || id.startsWith('shield-') ? 'testnet' : 'home-funded';
-    if (walleted && isHomeRoot(id)) {
+    if (walleted && isHomeRoot(id) && id !== 'more') {
       if (Capacitor.isNativePlatform()) void App.minimizeApp();
       return;
     }
@@ -552,9 +581,12 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
     while (rest.length) {
       const prev = rest[rest.length - 1];
       rest = rest.slice(0, -1);
+      if (prev === id || prev.startsWith('view-') || prev === 'send-success' || prev === 'send-failed') continue;
       if (walleted && (isWelcomeScreen(prev) || (isOnboardingScreen(prev) && !isOnboardingScreen(id)))) {
         continue;
       }
+      if (prev === 'testnet' || prev === 'public-wallet' || prev === 'shielded-wallet') setNet('testnet');
+      else if (prev.startsWith('home')) setNet('mainnet');
       setStack(rest);
       setId(prev);
       return;

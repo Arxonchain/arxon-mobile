@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { WalletDocument } from './WalletDocument';
 import { AccountSheet, type AccountSheetMode } from './AccountSheet';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
@@ -22,7 +22,7 @@ const SHORT = 'arx1q8x4…t7c2n4p';
 type Go = (id: string, remember?: boolean) => void;
 
 const KINDS = ['Bug', 'Transaction', 'Suggestion', 'Other'];
-const SCREENS = new Set(['account', 'currency', 'help', 'report']);
+const SCREENS = new Set(['account', 'currency', 'help', 'report', 'wallet-terms', 'wallet-policy', 'wallet-guides']);
 
 export function isAccountScreen(id: string) {
   return SCREENS.has(id);
@@ -84,6 +84,9 @@ export function AccountScreens({ id, go, back }: { id: string; go: Go; back?: ()
           leave('account');
         }} onBack={() => leave('account')} />
       )}
+      {(id === 'wallet-policy' || id === 'wallet-terms') &&
+        <WalletDocument privacy={id === 'wallet-policy'} back={() => leave('help')} />}
+      {id === 'wallet-guides' && <Help guides go={go} onBack={() => leave('help')} />}
       {id === 'help' && <Help go={go} onBack={() => leave('account')} />}
       {id === 'report' && (
         <Report
@@ -267,25 +270,23 @@ function Currency({ code, onPick, onBack }: { code: string; onPick: (code: Displ
   );
 }
 
-function Help({ go, onBack }: { go: Go; onBack: () => void }) {
-  const navigate = useNavigate();
-  const [guides, setGuides] = useState(false);
+function Help({ go, onBack, guides = false }: { go: Go; onBack: () => void; guides?: boolean }) {
   const support: [string, string, string?][] = [
     ['Help center', 'Guides and FAQs'],
     ['Contact support', `Email ${SUPPORT_EMAIL}`],
     ['Report a problem', 'Tell us what went wrong', 'report'],
   ];
   const about: [string, string][] = [
-    ['Terms of Service', '/terms'],
-    ['Privacy Policy', '/privacy'],
+    ['Terms of Service', 'wallet-terms'],
+    ['Privacy Policy', 'wallet-policy'],
   ];
   const [version, setVersion] = useState(WEB_VERSION);
   useEffect(() => {
     void appVersion().then(setVersion);
   }, []);
   if (guides) return (
-    <div style={{ padding: '58px 20px', lineHeight: 1.5 }}>
-      <button type="button" style={{ ...rowBtn, color: '#accafe' }} onClick={() => setGuides(false)}>‹ Help &amp; support</button>
+    <div style={{ padding: '58px 20px', height:'100%', overflowY:'auto', lineHeight: 1.5 }}>
+      <button type="button" style={{ ...rowBtn, borderRadius:16, padding:'9px 14px', background:'#192334', color: '#accafe' }} onClick={onBack}>‹ Help &amp; support</button>
       <h2>Wallet guides</h2>
       <h3>How do I add an account?</h3>
       <p>Open Manage accounts and choose Add account. New addresses share your existing recovery phrase.</p>
@@ -307,7 +308,7 @@ function Help({ go, onBack }: { go: Go; onBack: () => void }) {
         {support.map(([title, sub, target], index) => (
           <button key={title} type="button" onClick={() => {
             if (target) go(target);
-            else if (title === 'Help center') setGuides(true);
+            else if (title === 'Help center') go('wallet-guides');
             else if (title === 'Contact support') void openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Arxon wallet ${version}`)}`);
           }} style={{ ...listRow, borderTop: index ? '1px solid #25272b' : 'none', cursor: 'pointer' }}>
             <span>
@@ -321,7 +322,7 @@ function Help({ go, onBack }: { go: Go; onBack: () => void }) {
       <p style={kicker(436)}>ABOUT</p>
       <div style={{ ...listCard, top: 462 }}>
         {about.map(([title, url], index) => (
-          <button key={title} type="button" onClick={() => navigate(url)} style={{ ...listRow, borderTop: index ? '1px solid #25272b' : 'none', cursor: 'pointer', width: '100%', background: 'none', color: '#fff', fontFamily: font.sans }}>
+          <button key={title} type="button" onClick={() => go(url)} style={{ ...listRow, borderTop: index ? '1px solid #25272b' : 'none', cursor: 'pointer', width: '100%', background: 'none', color: '#fff', fontFamily: font.sans }}>
             <span style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
             <FigmaImg src={art('chev-sm.svg')} width={16} height={16} />
           </button>

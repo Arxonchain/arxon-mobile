@@ -56,6 +56,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState('');
+  const accepted = useRef(false);
   const autoBio = useRef(false);
   const leaving = useRef(false);
 
@@ -89,7 +90,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
       if (bio && !enrolled) {
         try { await enableBiometrics(value); } catch { /* optional */ }
       }
-      setValue('');
+      accepted.current = true;
     } catch {
       setIssue('Wallet restore failed. Keep app data intact. (U2)');
     } finally {
@@ -117,6 +118,10 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
 
   return (
     <Screen>
+      {live?.app && !issue && (busy || accepted.current || (!live.locked && live.sessionPassword)) ?
+        <div role="status" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',background:'#050505',zIndex:12}}>
+          <span style={{color:'#accafe'}}>Opening wallet…</span>
+        </div> : <>
       <Mark />
       <h1 style={{ ...center, top: 262, width: 340, left: 25, fontSize: 30, fontWeight: 700, color: '#fff' }}>Welcome back</h1>
       <p style={{ ...center, top: 308, width: 320, left: 35, fontSize: 15, color: '#8b9097' }}>Enter your password to unlock Arxon.</p>
@@ -133,7 +138,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
           <img src="/wallet-figma/create/eye.svg" alt="" width={20} height={20} />
         </button>
       </label>
-      <button type="button" disabled={busy} onClick={() => go('import')} style={{ position: 'absolute', left: 18, top: wrong ? 466 : 444, width: 354, minHeight: 40, border: 'none', background: 'transparent', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 14, cursor: 'pointer', textAlign: 'center' }}>
+      <button type="button" disabled={busy} onClick={() => go('import')} style={{ position: 'absolute', left: 107, top: wrong ? 466 : 444, width: 176, minHeight: 36, borderRadius:18, border:'1px solid #31415b', background:'#151d2a', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 14, cursor: 'pointer', textAlign: 'center' }}>
         Forgot password?
       </button>
       {(finger || face) ? (
@@ -153,6 +158,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
         </div>
       ) : null}
       <button type="button" disabled={busy || !!(live?.app && !live.ready)} onClick={unlock} style={{ ...unlockBtn, background: '#90b9ff', color: '#0c1018', top: (finger || face) ? (wrong ? 572 : 550) : 649 }}>{busy ? 'Unlocking…' : 'Unlock'}</button>
+      </>}
     </Screen>
   );
 }
@@ -398,6 +404,7 @@ const bioChip: CSSProperties = {
   borderRadius: 16,
   border: '1px solid rgba(61,109,255,0.32)',
   ...frostWash,
+  background:'linear-gradient(155deg,#202634,#131821)',
   color: '#f6f9ff',
   fontFamily: font.sans,
   fontWeight: 650,

@@ -339,6 +339,7 @@ export function WcGate() {
     const key = proposal ? `p:${proposal.id}` : request ? `r:${request.id}` : '';
     if (!key || key === last.current) return;
     last.current = key;
+    if (document.documentElement.hasAttribute('data-arxon-wallet-v2')) return;
     if (location.pathname.startsWith('/connect')) return;
     navigate('/connect');
   }, [ctx, navigate, location.pathname]);

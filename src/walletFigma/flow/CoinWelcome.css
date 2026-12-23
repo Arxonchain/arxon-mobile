@@ -63,11 +63,11 @@
 .arx-pages button:not(.arx-motion)::after { content:""; width:7px; height:7px; border-radius:6px; background:#44506a; transition:width .25s; }
 .arx-pages button[aria-current=true]::after { width:24px; background:#accafe; }
 .arx-start { display:grid; gap:12px; margin-top:10px; }
-.arx-start button,.arx-account-switch button { border-radius:17px; padding:16px; font-weight:600; background:#191e28; color:#f8faff; transition:transform .18s; }
-.arx-start button:first-child,.arx-account-switch button[aria-pressed=true] { background:linear-gradient(145deg,#d5e7ff,#99bfff); color:#060c18; }
+.arx-start button,.arx-account-switch button { border-radius:17px; padding:16px; font-weight:600; background:linear-gradient(155deg,#202634,#131821); color:#f8faff; transition:transform .18s; }
+.arx-start button:first-child,.arx-account-switch button[aria-pressed=true] { background:linear-gradient(150deg,#dceaff,#99bfff); color:#060c18; }
 .arx-start button:active { transform:scale(.97); }
 .arx-start small { color:#a9b4ca; }
-.arx-account-switch { display:flex; padding:4px; border-radius:20px; background:#10131b; margin-bottom:15px; }
+.arx-account-switch { display:flex; padding:4px; border-radius:20px; background:linear-gradient(165deg,#202634,#0d1119); border:1px solid #343a47; margin-bottom:15px; }
 .arx-account-switch button { flex:1; padding:10px; font-size:14px; }
 .arxon-auth-v2 input:focus-visible { outline:2px solid #83adfa; outline-offset:2px; }
 .arx-coins[data-paused=true] .arx-spin,.arxon-auth-v2:has(input:focus) .arx-spin { animation-play-state:paused; }

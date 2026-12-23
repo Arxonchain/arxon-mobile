@@ -27,6 +27,7 @@ export async function openExternal(url: string) {
 }
 
 export function explorerTxUrl(hash: string, network: WalletNetworkId) {
+  if (network === 'arxon') return `https://scan.arxonchain.org/#/tx/${encodeURIComponent(hash.trim())}`;
   return `${NETWORKS[network].explorer.replace(/\/$/, '')}/tx/${hash}`;
 }
 

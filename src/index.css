@@ -206,3 +206,11 @@
 @media (prefers-reduced-motion: reduce) {
   .press:active { transform: none; }
 }
+
+
+@media (prefers-reduced-motion: no-preference) {
+  .arx-payment-sheet { animation: arx-payment-up 280ms cubic-bezier(.18,.78,.22,1); }
+  .arx-progress { animation: arx-processing .8s ease-in-out infinite alternate; }
+}
+@keyframes arx-payment-up { from {transform:translateY(100%)} to {transform:translateY(0)} }
+@keyframes arx-processing { from {opacity:.32} to {opacity:1} }

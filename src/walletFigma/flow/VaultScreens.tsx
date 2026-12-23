@@ -216,6 +216,7 @@ export function VaultScreens({ id, go, back, behind, password }: { id: string; g
   const remain = Math.max(0, Math.ceil(((lockUntil ?? now) - now) / 1000));
   const clock = `${String(Math.floor(remain / 60)).padStart(1, '0')}:${String(remain % 60).padStart(2, '0')}`;
 
+  const transactionPanel = !!live?.app && /^(vault|priv|unshield)-(review|pending|done|failed)$/.test(id);
   const sheet = id === 'vault-send-options';
   const account = id === 'accounts' || id === 'add-account';
   const net = useWalletNetwork();
@@ -234,6 +235,14 @@ export function VaultScreens({ id, go, back, behind, password }: { id: string; g
   return (
     <div style={{ position: 'relative', width: 390, height: 844, background: '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' }}>
       <style>{`@keyframes vaultspin{to{transform:rotate(360deg)}}${FROST_PLACEHOLDER_CSS}`}</style>
+      {transactionPanel && <div aria-hidden style={{padding:'90px 22px',opacity:.48,background:'linear-gradient(#101c32,#050505)'}}>
+        <span style={{fontSize:15}}>Arxon Testnet · Vault</span>
+        <p style={{fontSize:32,fontWeight:650,marginTop:16}}>{id.startsWith('vault-') ? moveIn : sendAmt} {token}</p>
+      </div>}
+      <div role={transactionPanel ? 'dialog' : undefined} aria-modal={transactionPanel || undefined}
+        aria-label={transactionPanel ? 'Vault transaction' : undefined}
+        className={transactionPanel ? 'arx-payment-sheet' : undefined}
+        style={transactionPanel ? {position:'absolute',bottom:0,width:390,height:'76%',overflowY:'auto',borderRadius:'28px 28px 0 0',background:'linear-gradient(#15223a,#080d16 35%)',boxShadow:'inset 0 1px #476088'} : {display:'contents'}}>
       {account ? (
         <Accounts id={id} go={go} made={madeSecond} name={name} setName={setName} onCreate={() => {
           if (live?.app) {
@@ -275,6 +284,7 @@ export function VaultScreens({ id, go, back, behind, password }: { id: string; g
           land();
         }} leave={leave} go={go} />
       )}
+      </div>
       {(id === 'vault-empty' || id === 'vault' || id === 'vault-many' || id === 'vault-nofunds' || sheet) && <Tabs go={go} here={sheet ? 'vault' : id} />}
     </div>
   );
@@ -735,7 +745,7 @@ function VaultHome({ many, hidden, broke, onEye, go, sheet, onPrivate, onUnshiel
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
               <span style={{ fontSize: 18, fontWeight: 700 }}>History</span>
-              <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 40, padding: '8px 4px' }}>See all</button>
+              <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
             </div>
             <div style={{ marginTop: 8 }}>
               <TestnetHistory go={go} limit={3} place="vault" />

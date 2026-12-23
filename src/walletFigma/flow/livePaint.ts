@@ -32,7 +32,7 @@ export function routeFamily(id: string) {
     || id.startsWith('unshield-')
     || id.startsWith('shield-')
   ) return 'vault';
-  if (id === 'account' || id === 'currency' || id === 'help' || id === 'report') return 'account';
+  if (id === 'account' || id === 'currency' || id === 'help' || id === 'wallet-policy' || id === 'wallet-terms' || id === 'wallet-guides' || id === 'report') return 'account';
   return id;
 }
 
@@ -44,7 +44,7 @@ export function skeletonKind(id: string): SkeletonKind | null {
   if (id === 'public-wallet' || id === 'shielded-wallet') return 'wallet';
   if (id === 'market') return 'market';
   if (id === 'explore' || id === 'dapps') return 'explore';
-  if (id === 'account' || id === 'currency' || id === 'help' || id === 'report') return 'account';
+  if (id === 'account' || id === 'currency' || id === 'help' || id === 'wallet-policy' || id === 'wallet-terms' || id === 'wallet-guides' || id === 'report') return 'account';
   if (id === 'send-token' || id === 'search' || id === 'manage') return 'send';
   if (id === 'receive') return 'receive';
   if (id.startsWith('token-')) return 'token';

@@ -104,7 +104,7 @@ function Search({ go, leave }: { go: Go; leave: () => void }) {
         ))}
         <div style={{ height: rows.length ? 16 : 0 }} />
         {!rows.length && <p role="status" style={heading}>No matching tokens</p>}
-        <button type="button" onClick={() => go('explore')} style={{ ...tokenBtn, color: '#accafe' }}>Browse dApps in Explore →</button>
+        <button type="button" onClick={() => go('explore')} style={{ ...tokenBtn, width: 'fit-content', height:44, marginTop:10, padding: '10px 15px', background: '#192334', border: '1px solid #324663', borderRadius: 16, color: '#c5dcff' }}>Browse dApps in Explore →</button>
       </div>
     </>
   );

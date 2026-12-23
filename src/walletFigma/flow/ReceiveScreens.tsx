@@ -1,3 +1,4 @@
+import arxonMark from '@/assets/arxon-icon.svg';
 import { labV2 } from '@/chainWallet/labV2';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
@@ -165,7 +166,7 @@ function QrTokenMark({
       </span>
     );
   }
-  return <img src="/wallet-figma/home/arx-mask.png" alt="" width={36} height={36} style={{ width: 36, height: 36, borderRadius: 18, objectFit: 'cover', display: 'block' }} />;
+  return <img src={arxonMark} alt="" width={36} height={36} style={{ width: 36, height: 36, borderRadius: 18, objectFit: 'cover', display: 'block' }} />;
 }
 
 function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, stablecoin, stableChain, setStableChain }: {
@@ -364,7 +365,8 @@ export function NetworkSheet({ nets, selected, onPick, onAdd, onClose, fixed = f
         {choices.map((net, index) => (
           <button key={net.id} type="button" onClick={() => onPick(net.id)} style={{ ...netBtn, top: 83 + index * 84, borderColor: net.id === selected ? '#accafe' : '#2a3447', background: net.id === selected ? '#0b0b0c' : '#1c2025' }}>
             <span style={{ width: 44, height: 44, borderRadius: 22, background: net.scope === 'mainnet' && !net.custom ? '#1c2a44' : '#0b0b0c', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <FigmaImg src={art(net.icon)} width={20} height={20} />
+               {net.custom ? <FigmaImg src={art(net.icon)} width={20} height={20} /> :
+                <QrTokenMark asset={net.asset} arxon={net.id === 'arxon-testnet'} stablecoin={null} />}
             </span>
             <span style={{ flex: 1, textAlign: 'left' }}>
               <span style={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{net.name}</span>

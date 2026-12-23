@@ -3,10 +3,9 @@ import { LEGAL_CONTACT_EMAIL } from '@/lib/legal/stakeCompliance';
 
 export default function TermsOfService() {
   return (
-    <LegalPageLayout title="Terms of Service" lastUpdated="August 21, 2025">
+    <LegalPageLayout title="Mining terms of service" lastUpdated="December 23, 2026">
       <p>
-        These Terms of Service (&quot;Terms&quot;) govern your use of the Arxon mobile and web
-        applications, mining platform, Arena prediction features, Dice games, and related services
+        These Terms of Service (&quot;Terms&quot;) govern your use of Arxon Mining, including ARX-P points, tasks, referrals, Nexus and Arena
         (collectively, the &quot;Service&quot;) operated by Arxon (&quot;we,&quot; &quot;us,&quot; or
         &quot;our&quot;).
       </p>
@@ -36,9 +35,9 @@ export default function TermsOfService() {
         <li>Conversion to $ARX tokens, where offered, is subject to separate program rules and eligibility</li>
       </ul>
 
-      <h2>4. Arena &amp; Dice — Entertainment Only</h2>
+      <h2>4. Arena — Entertainment Only</h2>
       <p>
-        Prediction markets, battle staking, and Dice modes are provided for <strong>entertainment</strong>.
+        Prediction markets, and battle staking are provided for <strong>entertainment</strong>.
         Outcomes involve chance and community participation. We do not guarantee winnings, returns,
         or mining boosts. Nothing in the Service constitutes financial, legal, or gambling advice.
       </p>

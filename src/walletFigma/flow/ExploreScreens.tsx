@@ -1,3 +1,4 @@
+import { hasMinimizedTabs, resumeTabs } from './inAppBrowse';
 import { WalletScanButton } from './WalletScanButton';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
@@ -21,6 +22,7 @@ type Section = 'all' | 'browser' | 'dapps' | 'tools';
 type Dapp = { name: string; url: string; category: string; chain: string; blurb: string; letter: string; color: string };
 
 const DAPPS: Dapp[] = [
+  { name: 'Arxon Portal', url: 'https://app.arxonchain.org/', category: 'Wallet', chain: 'Arxon Testnet', blurb: 'Connect on this phone', letter: 'A', color: '#accafe' },
   { name: 'Uniswap', url: 'https://app.uniswap.org', category: 'Trade', chain: 'Ethereum', blurb: 'Swap on Ethereum', letter: 'U', color: '#ff007a' },
   { name: 'Jupiter', url: 'https://jup.ag', category: 'Trade', chain: 'Solana', blurb: 'Swap on Solana', letter: 'J', color: '#00d18c' },
   { name: '1inch', url: 'https://app.1inch.io', category: 'Trade', chain: 'Ethereum', blurb: 'Aggregator', letter: '1', color: '#94a6c4' },
@@ -66,10 +68,13 @@ export function ExploreScreens({ id, go, back }: { id: string; go: Go; back?: ()
   );
 }
 
+let lastSection: Section = 'all';
 function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
   const live = useLiveFrame();
   const [query, setQuery] = useState('');
-  const [section, setSection] = useState<Section>('all');
+  const [section, setSection] = useState<Section>(lastSection);
+  useEffect(() => { lastSection = section; }, [section]);
+  const [minimized, setMinimized] = useState(hasMinimizedTabs);
   const [visits, setVisits] = useState(readBrowseHistory);
   const [notice, setNotice] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -82,6 +87,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
     scroller.current && (scroller.current.scrollTop = 0);
   }, [section]);
   useEffect(() => subscribeInAppBrowse((open) => {
+    setMinimized(hasMinimizedTabs());
     if (!open) setVisits(readBrowseHistory());
   }), []);
 
@@ -117,6 +123,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
   const fieldStyle = app ? frostInput : searchInput;
   const listBody = (
     <>
+        {minimized && <button type="button" onClick={resumeTabs} style={{...itemCard, width:'100%', padding:15, marginBottom:12, color:'#c7deff'}}>Resume browser tabs →</button>}
         {pull.pull > 8 || pull.busy ? (
           <p style={{ margin: '0 0 8px', textAlign: 'center', fontSize: 12, color: '#accafe' }}>
             {pull.busy ? 'Refreshing…' : 'Release to refresh'}
@@ -139,7 +146,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
                 ))}
               </ItemStack>
             ) : (
-              <p style={app ? { ...itemCard, color: '#8b9097', fontSize: 13, lineHeight: 1.35, cursor: 'default' } : { margin: 0, padding: '16px 14px', fontSize: 13, color: '#8b9097', lineHeight: 1.35, background: '#1c2126', borderRadius: 16, minHeight: 0 }}>
+              <p style={app ? { padding:'6px 0',color: '#aab6c9', fontSize: 13, lineHeight: 1.35 } : { margin: 0, padding: '16px 14px', fontSize: 13, color: '#8b9097', lineHeight: 1.35, background: '#1c2126', borderRadius: 16, minHeight: 0 }}>
                 Sites you open in Arxon show up here.
               </p>
             )}
@@ -163,7 +170,7 @@ function Explore({ go, onBack }: { go: Go; onBack?: () => void }) {
           <Section
             first={!show('browser')}
             label="DAPPS"
-            extra={section === 'dapps' ? null : <button type="button" onClick={() => go('dapps')} style={seeAll}>See all</button>}
+            extra={section === 'dapps' ? null : <button type="button" onClick={() => go('dapps')} style={{ ...seeAll, padding: '7px 12px', borderRadius: 15, background: '#192334', color: '#c5dcff' }}>See all</button>}
           >
             <ItemStack live={app}>
               {(section === 'dapps' ? DAPPS : DAPPS.slice(0, 6)).map((dapp, index) => (
@@ -503,7 +510,7 @@ const mark: CSSProperties = { width: 40, height: 40, borderRadius: 20, color: '#
 const copy: CSSProperties = { flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden' };
 const title: CSSProperties = { display: 'block', fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const sub: CSSProperties = { display: 'block', marginTop: 2, fontSize: 12, color: '#8c8f99', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const openMark: CSSProperties = { color: '#accafe', fontSize: 13, fontWeight: 600, flexShrink: 0 };
+const openMark: CSSProperties = { background:'#192334', padding:'6px 11px',borderRadius:14, color: '#accafe', fontSize: 13, fontWeight: 600, flexShrink: 0 };
 const searchBox: CSSProperties = { height: 48, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 14px', width: '100%', maxWidth: '100%', minWidth: 0, margin: 0 };
 const searchInput: CSSProperties = { flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontSize: 15 };
 const goBtn: CSSProperties = { minHeight: 42, minWidth: 56, border: 'none', borderRadius: 10, background: '#2a3447', color: '#accafe', fontFamily: font.sans, fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0 };

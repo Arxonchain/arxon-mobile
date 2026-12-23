@@ -3,8 +3,19 @@ type Listener = (url: string | null) => void;
 const listeners = new Set<Listener>();
 let current: string | null = null;
 let nativeOpen = false;
+let minimized = false;
+export function hasMinimizedTabs() { return minimized; }
+export function resumeTabs() {
+  const bridge = bridgeObject();
+  if (!minimized || !bridge?.resumeTabs) return;
+  bridge.resumeTabs();
+  minimized = false;
+  nativeOpen = true;
+  emit('about:blank');
+}
 
 type NativeBrowser = {
+  resumeTabs?: () => void;
   open: (url: string) => void;
   close: () => void;
   back: () => void;
@@ -59,10 +70,17 @@ function emit(url: string | null) {
 function attachNativeHooks() {
   try {
     const w = window as unknown as {
+      __arxonBrowseMinimized?: () => void;
       __arxonBrowseClosed?: () => void;
       __arxonBrowseUrl?: (url: string) => void;
     };
+    w.__arxonBrowseMinimized = () => {
+      minimized = true;
+      nativeOpen = false;
+      emit(null);
+    };
     w.__arxonBrowseClosed = () => {
+      minimized = false;
       nativeOpen = false;
       emit(null);
     };
@@ -152,6 +170,9 @@ export function safeBrowseUrl(raw: string): string | null {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (WALLET_HOSTS.has(host) || host.endsWith('.localhost')) return null;
+  if (url.origin === 'https://scan.arxonchain.org' && /^\/tx\/0x[a-f0-9]{64}\/?$/i.test(url.pathname)) {
+    return url.origin + '/#' + url.pathname.replace(/\/$/, '');
+  }
   return url.toString();
 }
 
@@ -167,6 +188,7 @@ export function openInAppBrowse(url: string) {
   attachNativeHooks();
   const native = nativeBrowser();
   if (native) {
+    minimized = false;
     nativeOpen = true;
     emit(href);
     try {

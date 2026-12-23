@@ -293,6 +293,8 @@ export default function AuthLandingV2() {
         <div
           style={{
             ...sheetGlass,
+            background: 'linear-gradient(145deg,#1b202b,#10131b 80%)',
+            border: '1px solid #2d3546',
             borderRadius: 22,
             padding: '12px 16px 18px',
             boxSizing: 'border-box',

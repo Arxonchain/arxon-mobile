@@ -127,6 +127,7 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
   const fiat = (readyAmount || overBalance ? numeric : live?.app ? 0 : 25) * unitUsd;
   const priceLabel = !stableSend && unitUsd > 0 ? (live?.money(fiat) ?? `$${fiat.toFixed(2)}`) : '';
 
+  const sheet = !!live?.app && ['send-review','send-success','send-failed'].includes(id);
   return (
     <div style={{ position: 'relative', width: 390, height: 844, background: id === 'send-qr' ? '#0a0f17' : '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' }}>
       <style>{`.send-input::placeholder{color:#8b9097}${live?.app ? FROST_PLACEHOLDER_CSS : ''}`}</style>
@@ -168,7 +169,9 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
           leave={leave}
         />
       )}
-      {(id === 'send-amount' || id === 'send-amount-vault') && (
+      {(id === 'send-amount' || id === 'send-amount-vault' || sheet) && (
+        <div aria-hidden={sheet} ref={el => { el?.toggleAttribute('inert',sheet); }}
+          style={{position:'absolute',inset:0,pointerEvents:sheet?'none':'auto'}}>
         <Amount
           token={token}
           who={picked || who}
@@ -194,13 +197,24 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
           go={go}
           leave={leave}
         />
+        </div>
       )}
+      {sheet && <div aria-hidden style={{position:'absolute',inset:0,background:'#020611ab',backdropFilter:'blur(5px)',zIndex:20}} />}
+      <div key={sheet ? 'sheet' : 'screen'} role={sheet ? 'dialog' : undefined}
+        aria-modal={sheet || undefined} aria-label={sheet ? 'Payment' : undefined}
+        className={sheet ? 'arx-payment-sheet' : undefined} style={sheet ? {
+          position:'absolute',bottom:0,left:0,right:0,zIndex:21,
+          height:id==='send-review'?'77%':'70%',borderRadius:'28px 28px 0 0',overflow:'hidden',
+          background:'linear-gradient(180deg,#15223a,#080d16 32%,#07090f)',boxShadow:'inset 0 1px #476088',
+        } : {display:'contents'}}>
+      {sheet && <div aria-hidden style={{position:'absolute',top:10,left:174,width:42,height:4,borderRadius:8,background:'#7c90b3',zIndex:1}} />}
       {id === 'send-review' && (
         <Review token={token} to={shownTo} amount={shownAmount} priceLabel={priceLabel} available={available} priv={privSend} flags={paymentFlags} networkLabel={networkLabel} feeLabel={feeLabel} chain={stableChain} go={go} leave={leave} />
       )}
       {id === 'send-success' && <Success amount={shownAmount} symbol={token.symbol} privateSend={privSend} to={shownTo} feeLabel={feeLabel} go={go} />}
-      {id === 'send-privacy' && <Privacy flags={flags} setFlags={setFlags} go={go} leave={leave} />}
       {id === 'send-failed' && <Failed to={shownTo} amount={shownAmount} symbol={token.symbol} go={go} />}
+      </div>
+      {id === 'send-privacy' && <Privacy flags={flags} setFlags={setFlags} go={go} leave={leave} />}
       {id === 'send-qr' && <Scan go={go} leave={leave} onRead={(addr) => { setPicked(addr); setWho(addr); go('send-who'); }} />}
       <HomeBar />
     </div>
@@ -578,6 +592,7 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
   const over = !!live?.app && Number.isFinite(sendQty) && sendQty > available;
   const feeWait = !!live?.app && (quoted.busy || quoted.unavailable);
   const inProgress = useRef(false);
+  const routed = useRef(false);
   const shownFee = live?.app ? quoted.feeLabel : feeLabel;
   const [feeWarn, setFeeWarn] = useState<string | null>(over ? `Not enough ${token.symbol}` : null);
   useEffect(() => {
@@ -625,7 +640,6 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
     setErr(null);
     const testnet = net === 'testnet';
     inProgress.current = true;
-    go('send-success');
     void live.send(token.symbol, to, amount.replace(/,/g, ''), testnet, 'home', undefined, chain).catch((e) => {
       if (!alive.current) return;
       if (e instanceof PendingTxError) {
@@ -633,14 +647,22 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
         return;
       }
       if (isTxCancelled(e)) {
+        inProgress.current = false;
         live?.clearFlight();
         return;
       }
       const msg = plainTxError(e);
-      go('send-failed');
+      go('send-failed', false);
       setErr(msg);
     });
   }
+  useEffect(() => {
+    if (!inProgress.current || routed.current || flightHere?.done !== 'send-success') return;
+    if (flightHere.phase === 'processing' || flightHere.phase === 'done') {
+      routed.current = true;
+      go('send-success', false);
+    }
+  }, [flightHere, go]);
   const rawErr = err || feeWarn || (flightHere?.phase === 'error' ? flightHere.detail ?? null : null);
   const shownErr = rawErr && !isTxCancelled(rawErr) ? plainTxError(rawErr) : null;
   return (
@@ -698,17 +720,18 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
 
 function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: string; symbol: string; privateSend: boolean; to: string; feeLabel: string; go: Go }) {
   const live = useLiveFrame();
-  const going = !!live?.app && live.flight?.phase === 'processing';
+  const going = !!live?.app && (!live.flight || live.flight.phase === 'processing');
+  const pending = !!live?.app && live.flight?.phase === 'done' && !!live.flight.detail;
   const failed = !!live?.app && live.flight?.phase === 'error';
   const hash = live?.app ? live.flight?.hash : undefined;
   useEffect(() => {
     if (!failed) return;
     if (isTxCancelled(live?.flight?.detail)) {
       live?.clearFlight();
-      go('send-review');
+      go('send-review', false);
       return;
     }
-    go('send-failed');
+    go('send-failed', false);
   }, [failed, go, live]);
   useEffect(() => {
     if (!hash || going || !live?.app) return;
@@ -721,13 +744,15 @@ function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: st
     go('receipt');
   }
   if (live?.app) {
-    const title = going ? 'Sending' : 'Payment successful';
-    const status = going ? 'Pending' : 'Successful';
+    const title = failed ? 'Payment failed' : going ? 'Sending' : pending ? 'Submitted' : 'Payment successful';
+    const status = failed ? 'Failed' : going || pending ? 'Pending' : 'Successful';
     return (
       <LiveScroll>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 48 }}>
           <div style={{ width: 96, height: 96, borderRadius: 48, background: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <FigmaImg src={art('check-lg.svg')} width={44} height={44} />
+            {going || pending || failed ? <span role="status" className={going ? 'arx-progress' : undefined}
+              style={{color:'#09111e',fontSize:32}}>{failed ? '!' : '···'}</span> :
+              <FigmaImg src={art('check-lg.svg')} width={44} height={44} />}
           </div>
           <p style={{ margin: '28px 0 0', textAlign: 'center', fontSize: 26, fontWeight: 700 }}>{title}</p>
           <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 32, fontWeight: 700, color: '#accafe' }}>{amount} {symbol}</p>
@@ -736,7 +761,7 @@ function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: st
           <FrostLine label="To" value={briefAddr(to)} />
           <FrostLine label="Network fee" value={feeLabel} />
           <FrostLine label="Status" value={status} />
-          {going ? null : <FrostLine label="Credit" value={recipientCreditedInCopy(etaSecondsLabel())} />}
+          {going || pending || failed ? null : <FrostLine label="Credit" value={recipientCreditedInCopy(etaSecondsLabel())} />}
         </div>
         {going ? null : (
           <>
@@ -815,7 +840,7 @@ function Failed({ to, amount, symbol, go }: { to: string; amount: string; symbol
   const live = useLiveFrame();
   const why = live?.flight?.detail && !isTxCancelled(live.flight.detail)
     ? live.flight.detail
-    : 'The network rejected this send. No fee was charged.';
+    : 'Check your transaction history and balance before trying again.';
   const hash = live?.flight?.hash;
   return (
     <FailSheet

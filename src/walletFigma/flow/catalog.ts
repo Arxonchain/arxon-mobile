@@ -704,6 +704,9 @@ export const SCREENS: Scr[] = [
     rows: ['Guides and FAQs', 'Report a problem'],
     primary: ['Report a problem', 'report'],
   }),
+  s('wallet-terms', 'Wallet terms', '19 · Account & support', 'list', { title: 'Wallet terms' }),
+  s('wallet-policy', 'Wallet privacy', '19 · Account & support', 'list', { title: 'Wallet privacy' }),
+  s('wallet-guides', 'Wallet guides', '19 · Account & support', 'list', { title: 'Wallet guides' }),
   s('report', '19.04 Report a problem', '19 · Account & support', 'form', {
     title: 'Report a problem',
     body: 'App version and device only. Never keys or balances.',

@@ -77,7 +77,7 @@ export function PrivacyScreens({ id, go, back, password, setPassword }: { id: st
             const flags = { hideSender, hideReceiver, hideAmount, hideBalance };
             writeDefaultPrivacy(flags);
             live?.saveDefaults(flags);
-            go('privacy', false);
+            leave('privacy');
           }}
           onBalance={() => go('balance-privacy')}
         />
@@ -102,11 +102,11 @@ export function PrivacyScreens({ id, go, back, password, setPassword }: { id: st
           go={go}
         />
       )}
-      {id === 'change-pass' && <Change expected={expected} onSave={setPassword} persist={live?.persistPassword} unlock={live?.unlock} onBack={() => leave('face-settings')} onDone={() => go('face-settings', false)} />}
+      {id === 'change-pass' && <Change expected={expected} onSave={setPassword} persist={live?.persistPassword} unlock={live?.unlock} onBack={() => leave('face-settings')} onDone={() => leave('face-settings')} />}
       {id === 'view-verify' && <Verify expected={expected} unlock={live?.unlock} unlockBiometric={live?.unlockBiometric} onBack={() => leave('privacy')} onNext={() => go('view-hidden', false)} />}
-      {id === 'view-hidden' && <Hidden onBack={() => leave('view-verify')} onReveal={() => go('view-shown')} />}
-      {id === 'view-shown' && <Shown onBack={() => leave('view-hidden')} onHide={() => go('view-hidden', false)} onDone={() => go('privacy', false)} />}
-      {id === 'autolock' && <LockSheet value={lock} onClose={() => go('privacy', false)} onPick={(next) => { setLock(next as AutoLock); sessionStore.setAutoLock(next as AutoLock); go('privacy', false); }} />}
+      {id === 'view-hidden' && <Hidden onBack={() => leave('view-verify')} onReveal={() => go('view-shown', false)} />}
+      {id === 'view-shown' && <Shown onBack={() => go('view-hidden', false)} onHide={() => go('view-hidden', false)} onDone={() => leave('privacy')} />}
+      {id === 'autolock' && <LockSheet value={lock} onClose={() => leave('privacy')} onPick={(next) => { setLock(next as AutoLock); sessionStore.setAutoLock(next as AutoLock); leave('privacy'); }} />}
     </div>
   );
 }
