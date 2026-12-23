@@ -36,13 +36,44 @@
       window.ArxonAccount.postMessage('view:' + id);
     });
   }
+  // Only public testnet reads. Never forward arbitrary provider methods or caller URLs.
+  async function readTestnet(method, params) {
+    const approved = account;
+    if (!approved) throw error(4100, 'Connect Arxon Wallet first.');
+    if (method === 'eth_getBalance' &&
+        (typeof params?.[0] !== 'string' || params[0].toLowerCase() !== approved.address.toLowerCase() ||
+         (params[1] !== undefined && params[1] !== 'latest'))) {
+      throw error(4200, 'Only the connected account’s latest balance is available.');
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch('https://rpc-test.arxonchain.org', {
+        method:'POST', credentials:'omit', redirect:'error', signal:controller.signal,
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method,
+          params:method === 'eth_getBalance' ? [approved.address,'latest'] : []})
+      });
+      const data = await response.json();
+      if (!response.ok || data.id !== 1 || data.error || typeof data.result !== 'string' ||
+          !/^0x[0-9a-f]+$/i.test(data.result)) throw new Error();
+      if (account !== approved) throw error(4100, 'Account disconnected.');
+      return data.result;
+    } catch (e) {
+      if (e?.code === 4100) throw e;
+      throw error(-32000, 'Arxon Testnet is unavailable. Try again shortly.');
+    } finally { clearTimeout(timer); }
+  }
   const listeners = new Map();
   const provider = {
     isArxon: true, chainId: '0x1c03',
-    async request({method}) {
+    async request({method, params}) {
       switch (method) {
         case 'eth_chainId': return '0x1c03';
         case 'net_version': return '7171';
+        case 'eth_getBalance':
+        case 'eth_blockNumber':
+        case 'eth_gasPrice': return readTestnet(method, params);
         case 'eth_accounts': return account ? [account.address] : [];
         case 'eth_requestAccounts': return requestAccount();
         case 'wallet_revokePermissions': clear(); return null;
@@ -68,24 +99,38 @@
   // Keep the Portal's own handlers so it receives the provider, account and disconnect events.
   function decorate() {
     const wc = document.getElementById('wc');
-    if (!wc) return;
-    const scope = wc.closest('dialog, [role="dialog"], #content') || wc.parentElement;
+    if (!wc && !document.getElementById('content')) return;
+    const scope = wc?.closest('dialog, [role="dialog"], #content') || wc?.parentElement || document.getElementById('content');
     if (!scope) return;
     const browser = Array.from(scope.querySelectorAll('button')).find(b =>
       b.dataset.arxonLocal || /^browser wallet$/i.test(b.textContent.trim()));
     if (browser && !browser.dataset.arxonLocal && window.ethereum === provider) {
       browser.dataset.arxonLocal = 'true';
-      browser.textContent = 'Arxon Wallet · View only';
+      browser.textContent = 'Connect on this phone';
+      const hint = document.createElement('p');
+      hint.dataset.arxonHint = 'true';
+      hint.textContent = 'View your address and balance directly. Use WalletConnect for signing.';
+      hint.style.cssText = 'color:#bac7db;font-size:13px;line-height:1.5;margin:8px 0 14px;text-align:center';
+      browser.after(hint);
+      browser.setAttribute('aria-label','Connect on this phone, view only');
       browser.style.cssText = 'display:block;width:100%;min-height:48px;border:0;border-radius:16px;background:linear-gradient(150deg,#dceaff,#99bfff);color:#09111e;font-weight:650;margin:8px 0';
+    }
+    if (!wc) return;
+    if (!wc.dataset.arxonStyled) {
+      wc.dataset.arxonStyled = 'true';
       wc.style.cssText = 'display:block;width:100%;min-height:48px;border:1px solid #303846;border-radius:16px;background:#1b202a;color:#edf4ff;margin:8px 0';
     }
     const failed = /relay is taking longer|relay connection failed|relay timed out/i.test(scope.textContent);
     const retry = scope.querySelector('[data-arxon-retry]');
     if (!failed) { retry?.remove(); return; }
     if (retry) return;
+    if (browser?.dataset.arxonLocal && !browser.disabled) {
+      browser.textContent = 'Connect directly · View only';
+    }
     const reset = document.createElement('button');
     reset.dataset.arxonRetry = 'true';
-    reset.textContent = 'Reload Portal to retry WalletConnect';
+    reset.type = 'button';
+    reset.textContent = 'Reload to retry WalletConnect';
     reset.style.cssText = 'width:100%;min-height:46px;padding:10px;margin-top:12px;background:#172338;border:1px solid #334969;border-radius:14px;color:#c6dcff';
     reset.onclick = () => location.reload();
     scope.append(reset);

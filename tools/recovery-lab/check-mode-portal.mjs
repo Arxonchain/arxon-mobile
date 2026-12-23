@@ -48,9 +48,9 @@ assert.doesNotMatch(native, /AlertDialog/);
 assert.match(native, /consent\("Connect wallet"/);
 assert.match(native, /!mainFrame \|\| !PORTAL.equals/);
 assert.doesNotMatch(script, /target\.click\(|stopImmediatePropagation/);
-const local = {dataset:{},style:{},textContent:'Browser wallet'};
+const local = {after(){},setAttribute(){},dataset:{},style:{},textContent:'Browser wallet'};
 let runs=0, retry, observe;
-const wc = {style:{},closest:()=>scope,onclick:()=>runs++};
+const wc = {dataset:{},style:{},closest:()=>scope,onclick:()=>runs++};
 const scope = {
   textContent:'Connecting to the WalletConnect relay is taking longer than expected',
   querySelectorAll:()=>[local,wc], querySelector:()=>retry,
@@ -60,7 +60,7 @@ ctx.MutationObserver=class {constructor(fn){observe=fn} observe(){}};
 document.getElementById=id=>id==='wc'?wc:null;
 document.createElement=()=>({dataset:{},style:{},remove(){retry=null}});
 document.dispatchEvent(new Event('DOMContentLoaded'));
-assert.equal(local.textContent,'Arxon Wallet · View only');
+assert.equal(local.textContent,'Connect directly · View only');
 assert.ok(retry);
 wc.onclick();
 assert.equal(runs,1);
@@ -99,3 +99,31 @@ session.expiry=0;
 assert.throws(()=>simulate(),/Reconnect/);
 assert.equal(wcCode.match(/walletClient\(input.rpcUrl, input.mnemonic, input.accountIndex\)/g)?.length,2);
 console.log('PASS selected account, session expiry and method authorization with mock accounts');
+
+// No WalletConnect transport or relay. The only network target allowed is Arxon RPC.
+ctx.AbortController=AbortController;
+let reads=0;
+ctx.fetch=async (url, options)=>{
+  assert.equal(url,'https://rpc-test.arxonchain.org');
+  const body=JSON.parse(options.body);
+  assert.equal(options.credentials,'omit');
+  if (body.method==='eth_getBalance') assert.deepEqual(body.params,[address,'latest']);
+  reads++;
+  return {ok:true,json:async()=>({id:1,result:'0x42'})};
+};
+const balance=a=>window.ethereum.request({method:'eth_getBalance',params:[a,'latest']});
+await assert.rejects(balance(address),{code:4100});
+const direct=rpc('eth_requestAccounts');
+window.ArxonAccount.onmessage({data:'3:'+JSON.stringify({address})});
+assert.equal((await direct)[0],address);
+assert.equal(await balance(address),'0x42');
+assert.equal(await rpc('eth_blockNumber'),'0x42');
+assert.equal(await rpc('eth_gasPrice'),'0x42');
+await assert.rejects(balance('0x'+'d'.repeat(40)),{code:4200});
+await assert.rejects(rpc('eth_sendRawTransaction'),{code:4200});
+assert.equal(reads,3);
+const inflight=balance(address);
+window.ethereum.disconnect();
+await assert.rejects(inflight,{code:4100});
+assert.equal(runs,1);
+console.log('PASS direct public reads with mocked Arxon RPC, no relay, stale account rejection and no signing');
