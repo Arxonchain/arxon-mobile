@@ -24,8 +24,6 @@ import { isMainnetActivity, TestnetHistory } from './TestnetHistory';
 import { LiveHead, PullHint, sheetGlass, frostWash } from './LiveScroll';
 import { copyAddress } from './copyFlash';
 import { CardLoad } from './useCardLoad';
-import { HeroSpark } from './LivePriceChart';
-import { useMarketChart } from '@/hooks/useMarketChart';
 import { isAppTourBlockingOverlays } from '@/lib/tour/tourStorage';
 
 const art = (name: string) => `/wallet-figma/home/${name}`;
@@ -322,9 +320,7 @@ function LiveMainnetHome({
   setAccountsMode: (mode: AccountSheetMode) => void;
 }) {
   const live = useLiveFrame();
-  const today = todayStats(live?.day ?? '', live?.dayTone ?? 'flat', total, hidden);
   const shown = splitTotal(total);
-  const spark = useMarketChart('ETH', '1D');
   const [copied, setCopied] = useState(false);
   const addr = live?.address || '';
   const packTop = hideChrome ? 'max(92px, calc(env(safe-area-inset-top, 0px) + 54px))' : 52;
@@ -372,34 +368,37 @@ function LiveMainnetHome({
 
         <div style={{ marginTop: 12 }}>
         <CardLoad extra={pull.busy} kind="hero">
-        <div data-tour="wallet-balance" style={{ ...walletHero, boxShadow: 'inset 0 0 0 1px rgba(156,185,240,.15), 0 10px 28px rgba(0,0,0,.18)', minHeight: 176, padding: '18px 18px 14px', display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#d4e2f9' }}>Total balance</span>
-          <div style={{ marginTop: 14, display: 'flex', alignItems: 'baseline', gap: 2 }}>
-            <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: -0.4, color: '#f9fbff', lineHeight: 1 }}>{shown.sign}</span>
-            <span style={{ fontSize: hidden ? 32 : 36, fontWeight: 700, letterSpacing: hidden ? 2 : -1.2, color: '#f9fbff', lineHeight: 1 }}>
-              {hidden ? '••••' : shown.amount}
+        <div data-tour="wallet-balance" style={{
+          ...walletHero, minHeight: 162, padding: '14px 14px 18px',
+          background: 'radial-gradient(ellipse 85% 52% at 50% 112%, #3864a8 0%, #1a3156 39%, transparent 82%), linear-gradient(180deg,#080a0e,#0a101c 60%,#101c31)',
+          boxShadow: 'inset 0 0 0 1px rgba(167,195,241,.16)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <button type="button" aria-label={hidden ? 'Show balance' : 'Hide balance'} onClick={eye}
+            style={{display:'flex',alignItems:'center',justifyContent:'center',gap:7,minHeight:44,padding:'0 12px',background:'transparent',border:0,color:'#c8ced8',fontFamily:font.sans,fontSize:12,fontWeight:500,cursor:'pointer'}}>
+            Total balance
+            <span style={{display:'flex',filter:'brightness(0) invert(1)'}}>
+              <FigmaImg src={art(hidden ? 'eye-off.svg' : 'eye.svg')} width={18} height={18} />
             </span>
+          </button>
+          <div style={{fontSize:hidden ? 34 : Math.min(36, 424 / Math.max(1,shown.amount.length)),lineHeight:1.13,fontWeight:650,letterSpacing:hidden ? 2 : -1,color:'#f8faff',textAlign:'center',fontVariantNumeric:'tabular-nums'}}>
+            <span style={{fontSize:'0.68em',fontWeight:500,marginRight:3}}>{shown.sign}</span>
+            {hidden ? '••••' : <>{shown.whole}<span style={{fontSize:'0.68em',color:'#a6b0c1',fontWeight:550}}>{shown.fraction}</span></>}
           </div>
-          <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
-            <p style={{ margin: 0, flexShrink: 0, fontSize: 12, fontWeight: 500, lineHeight: 1.25, color: (hidden || today.color === '#8c8f99' ? '#bbcbed' : today.color), whiteSpace: 'nowrap' }}>
-              {today.pct}
-            </p>
-            <HeroSpark points={spark.points} color={(hidden || today.color === '#8c8f99' ? '#bbcbed' : today.color)} />
-            <button type="button" aria-label={hidden ? 'Show balance' : 'Hide balance'} onClick={eye} style={{ ...iconBtn, width: 26, height: 26, margin: 0, filter: 'brightness(0) invert(1)', flexShrink: 0 }}>
-              <FigmaImg src={art(hidden ? 'eye-off.svg' : 'eye.svg')} width={15} height={15} />
+          {addr && (
+            <button type="button" aria-label={copied ? 'Address copied' : 'Copy wallet address'} onClick={() => void copyAddr()}
+              style={{background:'transparent',border:0,display:'flex',alignItems:'center',minHeight:44,padding:0,marginTop:7,cursor:'pointer'}}>
+              <span aria-live="polite" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:10,minHeight:32,minWidth:132,padding:'0 12px',borderRadius:20,background:'rgba(255,255,255,.095)',boxShadow:'inset 0 0 0 1px rgba(255,255,255,.06)',fontFamily:font.sans,fontSize:13,fontWeight:500,color:'#d6dce6'}}>
+                {copied ? 'Address copied' : heroAddr(addr)}
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="#accafe" aria-hidden="true">
+                  {copied ? <path d="M3 8l3 3 7-7" fill="none" stroke="#accafe" strokeWidth="2" strokeLinecap="round"/> : <>
+                    <rect x="1" y="4" width="9" height="11" rx="2.5" opacity=".6"/>
+                    <rect x="5.5" y="1" width="9" height="11" rx="2.5" stroke="#202939"/>
+                  </>}
+                </svg>
+              </span>
             </button>
-          </div>
-          {addr ? (
-            <div style={{ marginTop: 'auto', paddingTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTop: '1px solid rgba(206,226,255,0.14)' }}>
-              <p style={{ margin: 0, minWidth: 0, fontSize: 12, fontWeight: 500, color: '#c4d6f3', letterSpacing: 0.2 }}>{heroAddr(addr)}</p>
-              <button type="button" aria-label="Copy" onClick={() => void copyAddr()} style={{ ...walletHeroCopy, position: 'relative', width: 28, minWidth: 28, padding: 0, flexShrink: 0 }}>
-                <span style={{ display: 'flex', filter: 'brightness(0) invert(1)', opacity: copied ? 0 : 1 }}><CopyMark /></span>
-                {copied ? (
-                  <span aria-hidden style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: '#d4e2f9', whiteSpace: 'nowrap', pointerEvents: 'none' }}>Address copied</span>
-                ) : null}
-              </button>
-            </div>
-          ) : null}
+          )}
         </div>
         </CardLoad>
         </div>
@@ -1240,40 +1239,6 @@ function FaucetMark() {
   );
 }
 
-function todayStats(day: string, tone: Tok['tone'], total: string, hidden: boolean) {
-  const color = tone === 'up' ? '#3ddb85' : tone === 'down' ? '#f25252' : '#8c8f99';
-  if (hidden) return { pct: '••••', sub: '••••', color: '#5c5f64' };
-  const match = day.match(/([+-]?\d+(?:\.\d+)?)%/);
-  if (!match) return { pct: '0.00%', sub: day, color };
-  const pctN = Number(match[1]);
-  const pct = `${pctN > 0 ? '+' : ''}${pctN.toFixed(2)}%`;
-  const totalN = parseMoney(total);
-  if (totalN == null || !Number.isFinite(pctN)) return { pct, sub: day.replace(/ Today$/, ''), color };
-  if (totalN === 0 || pctN === 0) return { pct, sub: formatDelta(total, 0), color };
-  return { pct, sub: formatDelta(total, totalN * pctN / (100 + pctN)), color };
-}
-
-function parseMoney(text: string) {
-  const compact = text.replace(/[^\d,.-]/g, '');
-  if (!compact) return null;
-  const lastComma = compact.lastIndexOf(',');
-  const lastDot = compact.lastIndexOf('.');
-  const normalized = lastComma > lastDot
-    ? compact.replace(/\./g, '').replace(',', '.')
-    : compact.replace(/,/g, '');
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
-}
-
-function formatDelta(totalText: string, delta: number) {
-  const abs = Math.abs(delta).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const replaced = totalText.replace(/-?[\d,]+(?:\.\d+)?/, abs);
-  const body = replaced.replace(/^[-+]/, '');
-  if (delta > 0) return `+${body}`;
-  if (delta < 0) return `-${body}`;
-  return body;
-}
-
 function splitTotal(total: string) {
   const sign = /€|EUR/.test(total) ? '€'
     : /£|GBP/.test(total) ? '£'
@@ -1281,7 +1246,9 @@ function splitTotal(total: string) {
     : /ZAR/.test(total) ? 'R'
     : '$';
   const amount = total.replace(/[^\d,.-]/g, '');
-  return { amount: amount || total, sign };
+  const value = amount || total;
+  const fraction = value.match(/[.,]\d{2}$/)?.[0] ?? '';
+  return { amount: value, sign, whole: value.slice(0, value.length - fraction.length), fraction };
 }
 
 function LiveAvatar({ photo, accountIndex, onOpen }: { photo: string | null; accountIndex: number; onOpen: () => void }) {

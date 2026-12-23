@@ -135,6 +135,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public void screenshotSettings() {
+      activity.runOnUiThread(() -> {
+        if (activity.inAppBrowser != null) activity.inAppBrowser.screenshotSettings();
+      });
+    }
+
+    @JavascriptInterface
     public boolean portalApproved(String id) {
       return activity.inAppBrowser != null && activity.inAppBrowser.portalApproved(id);
     }

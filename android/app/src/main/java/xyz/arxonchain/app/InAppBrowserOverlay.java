@@ -606,7 +606,7 @@ final class InAppBrowserOverlay {
     window.setGravity(Gravity.BOTTOM);
     window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
     window.setDimAmount(.57f);
-    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    if (!allowScreenshots()) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
     android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
     scroll.setVerticalScrollBarEnabled(false);
     scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -754,10 +754,34 @@ final class InAppBrowserOverlay {
     row(body,"Exit","Close browser","Close all tabs and return to Arxon",false,this::close);
   }
 
+  private boolean allowScreenshots() {
+    return prefs().getBoolean("allowSheetScreenshots", false);
+  }
+
+  void screenshotSettings() {
+    if (sheet != null || suspended || portalId != null || activity.isFinishing()) return;
+    boolean allow = allowScreenshots();
+    LinearLayout body = panel("Screenshots");
+    TextView note = label("Allow screenshots of browser menus and wallet approval sheets. Screen recordings can also capture addresses, balances and messages.",14,0xffc5d1e2);
+    note.setPadding(dp(6),dp(10),dp(6),dp(16));
+    body.addView(note);
+    TextView toggle = label(allow ? "Block screenshots" : "Allow screenshots",15,0xff08101c);
+    toggle.setGravity(Gravity.CENTER);
+    toggle.setBackground(roundRect(ACCENT,dp(16)));
+    toggle.setFilterTouchesWhenObscured(true);
+    toggle.setOnClickListener(v -> {
+      prefs().edit().putBoolean("allowSheetScreenshots",!allow).apply();
+      hideSheet();
+      message(allow ? "Screenshots blocked" : "Screenshots allowed");
+    });
+    body.addView(toggle,new LinearLayout.LayoutParams(-1,dp(50)));
+  }
+
   private void preferences() {
     LinearLayout body = panel("Browser settings");
     int zoom = prefs().getInt("zoom",100);
     boolean third = prefs().getBoolean("thirdParty",false);
+    row(body,"Settings","Screenshots",allowScreenshots() ? "Allowed" : "Blocked",allowScreenshots(),this::screenshotSettings);
     row(body,"Text","Text size",zoom+"%  ·  Tap to change",false,() -> {
       int next = zoom == 100 ? 115 : zoom == 115 ? 130 : 100;
       prefs().edit().putInt("zoom",next).apply();

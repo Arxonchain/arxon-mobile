@@ -130,6 +130,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
   onBack?: () => void;
 }) {
   const net = useWalletNetwork();
+  const browser = (window as Window & { ArxonInAppBrowser?: { screenshotSettings?: () => void } }).ArxonInAppBrowser;
   const live = useLiveFrame();
   const [mode, setMode] = useState<AccountSheetMode>(null);
   const photo = useProfilePhoto(live?.accountIndex ?? 0);
@@ -195,6 +196,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
             {live?.app && <Row icon={art('key.svg')} label="Manage accounts" onClick={() => setMode('list')} />}
             <Row icon={art('key.svg')} label="Recovery phrase" onClick={() => go('view-verify')} />
             <Row icon={art('face.svg')} label={live?.app ? 'Fingerprint, Face ID & password' : 'Face ID & password'} onClick={() => go('face-settings')} />
+            {live?.app && browser?.screenshotSettings && <Row icon={art('shield.svg')} label="Screenshots" onClick={() => browser.screenshotSettings?.()} />}
             {net === 'testnet' && <Row icon={art('shield.svg')} label="Privacy settings" onClick={() => go('privacy')} />}
           </div>
           {live?.app ? null : (
