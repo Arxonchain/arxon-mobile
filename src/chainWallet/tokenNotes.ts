@@ -1,10 +1,9 @@
+import { vaultRows } from './accountVault';
 import { formatUnits, type Hex } from 'viem';
 
 import { fetchArx20NoteLeaves } from './chain';
 import { storage } from './storage';
 import { hydrateLeaves, loadLeaves, loadNotes, notesOnChain, pickNote, shieldedTotal, type StoredNote } from './notes';
-
-export type { StoredNote };
 
 export type { StoredNote };
 
@@ -84,8 +83,10 @@ export async function markTokenSpent(token: string, cm: Hex): Promise<void> {
 
 export async function loadLiveTokenNotes(
   rpcUrl: string,
-  token: Hex
+  token: Hex,
+  ownerPk: string
 ): Promise<{ leaves: Hex[]; notes: StoredNote[] }> {
+  if (!ownerPk) throw Error('Unlock the selected Vault to load token notes.');
   await hydrateTokenLeaves(rpcUrl, token);
   const chain = await fetchArx20NoteLeaves(rpcUrl, token);
   if (!chain) {
@@ -94,7 +95,7 @@ export async function loadLiveTokenNotes(
   if (!chain.length) {
     throw new Error('No vault notes for this token yet. Shield in first.');
   }
-  return { leaves: chain, notes: notesOnChain(await loadTokenNotes(token), chain) };
+  return { leaves: chain, notes: notesOnChain(vaultRows(await loadTokenNotes(token), ownerPk), chain) };
 }
 
 export function pickTokenNote(notes: StoredNote[], amountWei: bigint, symbol: string): StoredNote {
@@ -144,16 +145,18 @@ function pushHolding(
 /** Last saved notes only. No chain scan, so the vault number can paint immediately. */
 export async function loadCachedVaultHoldings(
   listed: { address: Hex; name: string; symbol: string; decimals: number; standard: string }[],
+  pk: string | null = null,
 ): Promise<VaultHolding[]> {
+  if (!pk) return [];
   const rows: VaultHolding[] = [];
-  pushHolding(rows, 'Arxon', 'ARX', shieldedTotal(await loadNotes()), 18);
+  pushHolding(rows, 'Arxon', 'ARX', shieldedTotal(vaultRows(await loadNotes(), pk)), 18);
   for (const token of listed) {
     if (token.standard !== 'arx20') continue;
     pushHolding(
       rows,
       token.name || token.symbol,
       token.symbol,
-      shieldedTotal(await loadTokenNotes(token.address)),
+      shieldedTotal(vaultRows(await loadTokenNotes(token.address), pk)),
       token.decimals,
     );
   }
@@ -164,7 +167,9 @@ export async function loadCachedVaultHoldings(
 export async function loadVaultHoldings(
   rpcUrl: string,
   listed: { address: Hex; name: string; symbol: string; decimals: number; standard: string }[],
+  pk: string | null = null,
 ): Promise<VaultHolding[]> {
+  if (!pk) return [];
   const rows: VaultHolding[] = [];
   try {
     await hydrateLeaves(rpcUrl);
@@ -172,7 +177,7 @@ export async function loadVaultHoldings(
     /* Saved notes still count when the tree read fails. */
   }
   const leaves = await loadLeaves();
-  const nativeRaw = await loadNotes();
+  const nativeRaw = vaultRows(await loadNotes(), pk);
   const native = leaves.length ? notesOnChain(nativeRaw, leaves) : nativeRaw;
   const arx = shieldedTotal(native);
   if (arx > 0n) {
@@ -186,7 +191,7 @@ export async function loadVaultHoldings(
       /* Keep the notes already saved for this token. */
     }
     const tokenLeaves = await loadTokenLeaves(token.address);
-    const raw = await loadTokenNotes(token.address);
+    const raw = vaultRows(await loadTokenNotes(token.address), pk);
     const notes = tokenLeaves.length ? notesOnChain(raw, tokenLeaves) : raw;
     const total = shieldedTotal(notes);
     if (total <= 0n) continue;

@@ -1288,7 +1288,7 @@ function Accounts({ id, go, made, name, setName, onCreate }: { id: string; go: G
         <div style={sheet}>
           <div style={handle} />
           <p style={{ margin: '14px 0 6px', fontSize: 20, fontWeight: 700 }}>Add account</p>
-          <p style={{ margin: 0, color: '#8b9097', fontSize: 13, lineHeight: 1.4 }}>A new account is the next address from this recovery phrase. No new 12-word phrase is created.</p>
+          <p style={{ margin: 0, color: '#8b9097', fontSize: 13, lineHeight: 1.4 }}>Each account has a separate address and Vault under the same recovery phrase.</p>
           <p style={{ margin: '16px 0 8px', color: '#8b9097', fontSize: 13 }}>Account name</p>
           <input value={name} onChange={(e) => setName(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', height: 52, borderRadius: 14, border: '1px solid #accafe', background: '#1c2025', color: '#fff', padding: '0 14px', fontFamily: font.sans, fontSize: 16 }} />
           <button type="button" onClick={onCreate} style={{ ...btn, marginTop: 16, background: '#accafe', color: '#0c1018', border: 'none' }}>Create account</button>

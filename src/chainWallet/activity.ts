@@ -10,6 +10,7 @@ export type ActivityKind = 'shield' | 'transfer' | 'private' | 'unshield' | 'onc
 export type ActivityItem = {
   hash: string;
   kind: ActivityKind;
+  vaultIndex?: number;
   to: string;
   /** Sender / source-chain wallet. Distinct from `to` on receives, sends, and bridges. */
   from?: string;

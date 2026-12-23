@@ -1,3 +1,4 @@
+import { chooseVaultKey, sameVaultKey, vaultRows } from './accountVault';
 import { refreshQueue } from './refreshQueue';
 import { labV2, labAddress } from './labV2';
 import { stablePair, cachedPair, savePair, preview, remember, dropPreview, type Pair } from './portfolioSync';
@@ -51,6 +52,7 @@ import {
 import { debugWalletLog, storageLeakFlags } from './debugWalletIngest';
 import { assertWalletSecret, newMnemonic, resolveAccount } from './keys';
 import {
+  autoLockDue,
   currentPassword,
   dropPlainSecretsIfEncrypted,
   migratePlainSecrets,
@@ -59,7 +61,6 @@ import {
   persistWalletSecret,
   readShieldedSk,
   rememberPassword,
-  sealWalletEnvelope,
   sessionStore,
   unlockWithPassword,
 } from './session';
@@ -208,6 +209,7 @@ async function sendLegacy(
   mnemonic: string,
   args: { to: Address; data?: `0x${string}`; value?: bigint; gas?: bigint },
   addressIndex = 0,
+  beforeSend?: () => unknown,
 ) {
   const client = walletClient(rpcUrl, mnemonic, addressIndex);
   const password = currentPassword();
@@ -220,6 +222,7 @@ async function sendLegacy(
     if (addressIndex !== sessionStore.accountIndex() || password !== currentPassword() ||
         (!password && sessionStore.hasPassword())) throw Error('Wallet changed. Unlock and retry.');
   }
+  beforeSend?.();
   return client.sendTransaction({
     to: args.to,
     data: args.data,
@@ -241,14 +244,23 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   const [rpcError, setRpcError] = useState<string | null>(null);
   const [labKey, setLabKey] = useState<{pk:string; address:string} | null>(null);
   const [shieldedPk, setShieldedPk] = useState<string | null>(null);
-  const [notes, setNotes] = useState<StoredNote[]>([]);
+  const [journalRows, setNotes] = useState<StoredNote[]>([]);
+  const notes = useMemo(() => vaultRows(journalRows, locked ? null : shieldedPk), [journalRows, locked, shieldedPk]);
+  const keyRun = useRef(0);
+  const boundVault = useRef<{index:number; pk:string; sk:string} | null>(null);
+  const binding = boundVault.current;
+  const readBoundKey = useCallback(() => {
+    if (!binding || binding !== boundVault.current || !currentPassword() || locked || autoLockDue() ||
+        binding.pk !== shieldedPk || binding.index !== accountIndex ||
+        sessionStore.accountIndex() !== accountIndex) throw Error('Vault changed. Unlock and retry.');
+    return binding.sk;
+  }, [binding, locked, shieldedPk, accountIndex]);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [notesStatus, setNotesStatus] = useState<string | null>(null);
   const [keysError, setKeysError] = useState<string | null>(null);
   const rpcGen = useRef(0);
   const [history, setHistory] = useState<{ pk: string; address: string; items: ActivityItem[] } | null>(null);
   const historyGen = useRef(0);
-  const syncing = useRef(false);
   const retrySync = useRef(false);
   const pendingCms = useRef(new Set<string>());
 
@@ -270,7 +282,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
 
   const [snapshot, setSnapshot] = useState<{ owner: string; pair: Pair } | null>(null);
   const [phase, setPhase] = useState('Syncing balances…');
-  const owner = JSON.stringify([rpcUrl, address, shieldedPk]);
+  const owner = JSON.stringify(['account-vault-1', rpcUrl, address, shieldedPk]);
   const pair = !locked && snapshot?.owner === owner ? snapshot.pair : undefined;
   useEffect(() => {
     setSnapshot(null);
@@ -290,6 +302,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, [owner, locked, rpcUrl, address, shieldedPk]);
 
   const syncOwner = useRef<object | null>(null);
+  const syncing = useMemo(() => ({current:false}), [owner, locked]);
   const lastVerified = useRef(0);
   const ticket = useMemo(() => ({}), [owner, locked]);
   useEffect(() => {
@@ -297,7 +310,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     return () => { syncOwner.current = null; };
   }, [ticket]);
   const refreshNotes = useMemo(() => refreshQueue(async () => {
-    if (ticket !== syncOwner.current || locked) return;
+    if (ticket !== syncOwner.current || locked || !shieldedPk || !address) return;
     try {
       setNotesError(null);
       setNotesStatus('Reading note tree from chain…');
@@ -308,7 +321,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       setNotesError(e instanceof Error ? e.message : 'Could not read the note tree');
     }
     const leaves = await loadLeaves();
-    const local = await loadNotes();
+    const local = vaultRows(await loadNotes(), shieldedPk);
     if (ticket !== syncOwner.current) return;
     setNotes(notesOnChain(local, leaves));
     if (!shieldedPk || !address) return;
@@ -330,9 +343,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
           publicAmountAtCheck = formatEther(wei);
           return JSON.stringify([signal, publicAmountAtCheck]);
         }, async () => {
-          const evidence = await checkDeposits(address, shieldedPk, rpcUrl);
+          const evidence = await checkDeposits(address, shieldedPk, rpcUrl, readBoundKey);
           if (!active()) throw Error();
-          const verified = notesOnChain(await loadNotes(), await loadLeaves());
+          const verified = notesOnChain(vaultRows(await loadNotes(), shieldedPk), await loadLeaves());
           return { evidence, publicAmount: publicAmountAtCheck, shieldedAmount: formatEther(shieldedTotal(verified)) };
         });
         if (!active()) return;
@@ -384,7 +397,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         if (active()) setNotesError('Vault sync incomplete. Saved records retained. Refresh to retry.');
       } finally {
         syncing.current = false;
-        const journal = await loadNotes();
+        const journal = vaultRows(await loadNotes(), shieldedPk);
         const tree = await loadLeaves();
         if (active()) setNotes(notesOnChain(journal, tree));
       }
@@ -394,14 +407,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       .then(async (added) => {
         setNotesStatus(null);
         if (added > 0) {
-          const refreshed = notesOnChain(await loadNotes(), await loadLeaves());
+          const refreshed = notesOnChain(vaultRows(await loadNotes(), shieldedPk), await loadLeaves());
           if (ticket === syncOwner.current) setNotes(refreshed);
         }
       })
       .catch(() => {
         setNotesStatus(null);
       });
-  }), [rpcUrl, shieldedPk, address, owner, ticket, locked]);
+  }), [rpcUrl, shieldedPk, address, owner, ticket, locked, readBoundKey, syncing]);
 
   const syncConfirmed = useCallback(async () => {
     const pass = currentPassword();
@@ -419,61 +432,36 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, [balance, network, refreshNotes]);
 
   const ensureKeys = useCallback(async () => {
-    let saved: string | null;
-    try { saved = await readShieldedSk(); } catch {
-      setShieldedPk(null);
-      setKeysError('Cannot open the saved vault key. Keep this wallet and backup.');
-      return;
-    }
-    const localNotes = await loadNotes();
-    let skHex = saved;
-    let derivedFromMnemonic = false;
-    const discardedUnusedRandom = false;
-    if (mnemonic && !saved) {
-      try {
-        const derived = deriveShieldedSkHex(mnemonic, accountIndex);
-        derivedFromMnemonic = true;
-
-        skHex = derived;
-      } catch {
-        derivedFromMnemonic = false;
-      }
-    }
+    if (!mnemonic || locked || !currentPassword() || accountIndex !== sessionStore.accountIndex()) return;
+    const run = ++keyRun.current;
+    const pass = currentPassword();
+    const active = () => run === keyRun.current && currentPassword() === pass &&
+      accountIndex === sessionStore.accountIndex();
     try {
-      if (!skHex) throw Error('Could not derive the vault key.');
-      const keys = await proveKeys(skHex);
-      if (localNotes.length && !localNotes.some(n => n.pk.toLowerCase() === keys.pk_hex.toLowerCase())) {
-        throw Error('Vault key mismatch. Keep the original backup.');
-      }
-      if (labV2) {
-        const pass = currentPassword();
-        const address = await labAddress(keys.sk_hex, keys.pk_hex);
-        if (!pass || pass !== currentPassword() || accountIndex !== sessionStore.accountIndex()) return;
-        setLabKey({pk:keys.pk_hex,address});
-      }
-      await persistShieldedSk(keys.sk_hex);
+      const saved = await readShieldedSk();
+      if (!active()) return;
+      const sk = chooseVaultKey(accountIndex, sessionStore.accounts(), saved,
+        index => deriveShieldedSkHex(mnemonic, index));
+      const keys = await proveKeys(sk);
+      if (!active()) return;
+      if (!sameVaultKey(keys.sk_hex, sk)) throw Error('Vault verification failed.');
+      const receiver = labV2 ? await labAddress(keys.sk_hex, keys.pk_hex) : null;
+      if (!active()) return;
+      // The indexed secret is reproducible. Never replace the legacy key or
+      // rewrite the encrypted recovery envelope during an account change.
+      if (!boundVault.current || boundVault.current.pk !== keys.pk_hex || boundVault.current.index !== accountIndex)
+        boundVault.current = {index:accountIndex, pk:keys.pk_hex, sk};
+      setLabKey(receiver ? {pk:keys.pk_hex,address:receiver} : null);
       setShieldedPk(keys.pk_hex);
       setKeysError(null);
-      const pass = currentPassword();
-      if (pass && mnemonic) {
-        await sealWalletEnvelope(pass, mnemonic);
-      }
-      // #region agent log
-      debugWalletLog('F', 'ChainWalletContext.tsx:ensureKeys', 'shielded keys resolved', {
-        hadSavedSk: !!saved,
-        mintedFresh: false,
-        derivedFromMnemonic,
-        discardedUnusedRandom,
-        pkLen: keys.pk_hex?.length ?? 0,
-        localNotes: localNotes.length,
-        ...storageLeakFlags(),
-      }, 'post-fix');
-      // #endregion
     } catch (e) {
-      setKeysError(e instanceof Error ? e.message : String(e));
-      if (saved) setShieldedPk(null);
+      if (!active()) return;
+      boundVault.current = null;
+      setLabKey(null);
+      setShieldedPk(null);
+      setKeysError(e instanceof Error ? e.message : 'Cannot verify the saved Vault.');
     }
-  }, [mnemonic, accountIndex]);
+  }, [mnemonic, accountIndex, locked]);
 
   useEffect(() => {
     let cancelled = false;
@@ -530,9 +518,11 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const hasSession = !!currentPassword();
   useEffect(() => {
-    if (ready && mnemonic && (!labV2 || currentPassword())) void ensureKeys();
-  }, [ready, mnemonic, ensureKeys]);
+    if (ready && mnemonic && !locked && hasSession) void ensureKeys();
+    return () => { keyRun.current++; };
+  }, [ready, mnemonic, locked, ensureKeys, hasSession]);
 
   useEffect(() => {
     if (!ready || !mnemonic) return;
@@ -676,19 +666,32 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       throw Error('Use a separate wallet for a different shielded key.');
     }
     const currentSk = await readShieldedSk();
+    const restoredAccounts = opened.accounts ?? sessionStore.accounts();
     const candidate = opened.sk || deriveShieldedSkHex(opened.mnemonic, 0);
-    if (currentSk && currentSk.toLowerCase() !== candidate.toLowerCase()) {
+    if (opened.sk) chooseVaultKey(0, restoredAccounts, opened.sk,
+      index => deriveShieldedSkHex(opened.mnemonic, index));
+    if (currentSk && !sameVaultKey(currentSk, candidate)) {
       throw Error('Backup key differs from this vault. Use a separate installation.');
     }
     if (opened.notes?.length) {
       mergeNotes(existing, opened.notes);
-      const keys = await proveKeys(candidate);
-      if (opened.notes.some(n => n.pk.toLowerCase() !== keys.pk_hex.toLowerCase())) throw Error('Backup key mismatch.');
+      const remaining = new Set(opened.notes.map(note => note.pk.toLowerCase()));
+      for (const row of restoredAccounts) {
+        const keys = await proveKeys(deriveShieldedSkHex(opened.mnemonic, row.index));
+        remaining.delete(keys.pk_hex.toLowerCase());
+        if (!remaining.size) break;
+      }
+      if (remaining.size) throw Error('Backup key mismatch.');
     }
     if (opened.sk && !currentSk) await persistShieldedSk(opened.sk);
     if (opened.notes?.length) {
       await saveNotes(opened.notes);
       setNotes(await loadNotes());
+    }
+    if (opened.accounts && !existing.length && !currentSk && !sessionStore.hasPassword()) {
+      sessionStore.setAccounts(opened.accounts);
+      sessionStore.setAccountIndex(0);
+      setAccountIndexState(0);
     }
     if (!pending) await persistWalletSecret(opened.mnemonic);
     sessionStore.markImported();
@@ -717,6 +720,18 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
 
   const setAccountIndex = useCallback(async (index: number) => {
     if (index === accountIndex) return;
+    if (!sessionStore.accounts().some(row => row.index === index)) throw Error('Unknown account.');
+    keyRun.current++;
+    boundVault.current = null;
+    syncOwner.current = null;
+    setLabKey(null);
+    setShieldedPk(null);
+    setHistory(null);
+    setSnapshot(null);
+    setNotes([]);
+    setKeysError(null);
+    setNotesStatus(null);
+    setNotesError(null);
     rpcGen.current++;
     historyGen.current++;
     setBalance(null);
@@ -765,6 +780,10 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     }, 'post-fix');
     // #endregion
     if (sessionStore.hasPassword()) {
+      keyRun.current++;
+      boundVault.current = null;
+      setShieldedPk(null);
+      setLabKey(null);
       sessionEpoch.current++;
       historyGen.current++;
       syncOwner.current = null;
@@ -781,6 +800,8 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    keyRun.current++;
+    boundVault.current = null;
     sessionEpoch.current++;
     historyGen.current++;
     dropPreview();
@@ -830,7 +851,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       const warmAt = Date.now();
       await prepareProver();
       clocks.warmWaitMs = Date.now() - warmAt;
-      const savedKey = await readShieldedSk();
+      const savedKey = readBoundKey();
       if (!savedKey || !shieldedPk) throw Error('Unlock the vault and wait for the key before shielding.');
       const expiry = await newExpiry(rpcUrl);
       onPhase?.('Proving');
@@ -845,22 +866,23 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       stampProved(clocks);
       logTxClocks('vault', '', clocks, 'proved');
       onPhase?.('Proved');
-      if (proof.pk_hex.toLowerCase() !== shieldedPk.toLowerCase() || await readShieldedSk() !== savedKey) {
+      if (proof.pk_hex.toLowerCase() !== shieldedPk.toLowerCase() || readBoundKey() !== savedKey) {
         throw Error('Vault changed. No deposit submitted.');
       }
       await checkExpiry(rpcUrl, proof.expiry_block);
-      setShieldedPk(proof.pk_hex);
+      readBoundKey();
       const hash = await sendLegacy(rpcUrl, mnemonic, {
         to: PRECOMPILE.submit,
         data: shieldCalldata(proof),
         value: wei,
           gas: BigInt(8_000_000),
-      }, accountIndex);
+      }, accountIndex, readBoundKey);
       stampSent(clocks);
       onPhase?.('Submitted', hash);
       await pushActivity({
         hash,
         kind: 'shield',
+        vaultIndex: accountIndex,
         to: PRECOMPILE.submit,
         amount,
         maskBits: asBits(flags),
@@ -887,7 +909,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       }, TITLE_SHIELD, creditedToYourVaultCopy(amount), onPhase);
       return hash;
     },
-    [mnemonic, rpcUrl, syncConfirmed, accountIndex, shieldedPk]
+    [mnemonic, rpcUrl, readBoundKey, syncConfirmed, accountIndex, shieldedPk]
   );
 
   const sendPrivate = useCallback(
@@ -902,10 +924,10 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       clocks.warmWaitMs = Date.now() - warmAt;
       const live = await loadLiveNotes(rpcUrl);
       const wei = requireWei(amount);
-      const sk = await readShieldedSk();
+      const sk = readBoundKey();
       if (!sk) throw new Error('No shielded key. Shield once first.');
       const note = pickNote(
-        live.notes.filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
+        vaultRows(live.notes, shieldedPk).filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
         wei,
       );
       const expiry = await newExpiry(rpcUrl);
@@ -932,7 +954,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
           await assertUnspent(sk, note.cm);
         }
         await checkExpiry(rpcUrl, proof.expiry_block);
-        if (await readShieldedSk() !== sk || accountIndex !== sessionStore.accountIndex())
+        if (readBoundKey() !== sk || accountIndex !== sessionStore.accountIndex())
           throw Error('Vault changed. Unlock and retry.');
       });
       stampSent(clocks);
@@ -940,6 +962,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       await pushActivity({
         hash,
         kind: 'private',
+        vaultIndex: accountIndex,
         to: recipientPk,
         amount,
         maskBits: asBits(flags),
@@ -959,7 +982,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       });
       return hash;
     },
-    [mnemonic, rpcUrl, syncConfirmed, shieldedPk, accountIndex]
+    [mnemonic, rpcUrl, readBoundKey, syncConfirmed, shieldedPk, accountIndex]
   );
 
   const sendUnshield = useCallback(
@@ -974,10 +997,10 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       clocks.warmWaitMs = Date.now() - warmAt;
       const live = await loadLiveNotes(rpcUrl);
       const wei = requireWei(amount);
-      const sk = await readShieldedSk();
+      const sk = readBoundKey();
       if (!sk) throw new Error('No shielded key. Shield once first.');
       const note = pickNote(
-        live.notes.filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
+        vaultRows(live.notes, shieldedPk).filter((row) => !pendingCms.current.has(row.cm.toLowerCase())),
         wei,
       );
       const expiry = await newExpiry(rpcUrl);
@@ -1004,7 +1027,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
           await assertUnspent(sk, note.cm);
         }
         await checkExpiry(rpcUrl, proof.expiry_block);
-        if (await readShieldedSk() !== sk || accountIndex !== sessionStore.accountIndex())
+        if (readBoundKey() !== sk || accountIndex !== sessionStore.accountIndex())
           throw Error('Vault changed. Unlock and retry.');
       });
       stampSent(clocks);
@@ -1012,6 +1035,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       await pushActivity({
         hash,
         kind: 'unshield',
+        vaultIndex: accountIndex,
         to,
         amount,
         maskBits: asBits(flags),
@@ -1032,7 +1056,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       });
       return hash;
     },
-    [mnemonic, rpcUrl, syncConfirmed, refreshBalance, shieldedPk, accountIndex]
+    [mnemonic, rpcUrl, readBoundKey, syncConfirmed, refreshBalance, shieldedPk, accountIndex]
   );
 
   const sendArx = useCallback(

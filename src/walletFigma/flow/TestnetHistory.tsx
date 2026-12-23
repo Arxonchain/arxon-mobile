@@ -10,7 +10,7 @@ type Place = 'all' | 'home' | 'vault';
 type Model = 'all' | 'public' | 'private' | 'shield' | 'unshield';
 type Item = LiveActivity['items'][number] & { day: string };
 
-const PLACES: [Place, string][] = [['all', 'All'], ['home', 'Home'], ['vault', 'Shared Vault']];
+const PLACES: [Place, string][] = [['all', 'All'], ['home', 'Home'], ['vault', 'Vault']];
 const MODELS: [Model, string][] = [
   ['all', 'All types'],
   ['public', 'Public'],

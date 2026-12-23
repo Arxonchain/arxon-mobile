@@ -5,7 +5,7 @@ import { currentTree, spentCountKey as count } from './vaultSync';
 import { DEFAULT_RPC, publicClient } from './chain';
 import { decryptNote, toHex } from './noteCipher';
 import { loadNotes, saveNotes, saveLeaves, type StoredNote } from './notes';
-import { currentPassword, readShieldedSk, sessionStore } from './session';
+import { currentPassword, sessionStore } from './session';
 import { field, digest } from './vaultHash';
 import { publicOutputs, type Output } from './liveOutputs';
 
@@ -146,7 +146,7 @@ export function inspectVault(
   return { found: found.filter((n) => !incoming.some((i) => i.cm === n.cm)), updates, incoming, owned, spentValues, ownInputs };
 }
 
-export async function checkDeposits(address: string, pk: string, rpc: string) {
+export async function checkDeposits(address: string, pk: string, rpc: string, readBoundKey: () => string) {
   const pass = currentPassword(),
     index = sessionStore.accountIndex();
   if (!pass) return;
@@ -154,7 +154,7 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
   try {
     if (rpc.replace(/\/$/, '') !== DEFAULT_RPC || (await publicClient(rpc).getChainId()) !== 7171)
       throw Error();
-    const sk = await readShieldedSk();
+    const sk = readBoundKey();
     if (!sk || !active()) throw Error();
     const leaves = await currentTree(rpc);
     if (!active()) return;
@@ -165,7 +165,7 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     const used = await registry();
     const opened = await openRows(sk, pk, rows, active);
     const { found, updates, incoming, owned, spentValues, ownInputs } = inspectVault(sk, pk, leaves, used, await loadNotes(), rows, opened);
-    if ((await readShieldedSk()) !== sk || !active()) return;
+    if (readBoundKey() !== sk || !active()) return;
     if (updates.length || incoming.length) await saveNotes([...updates, ...incoming]);
     if (rows.size !== leaves.length) throw Error('Vault history incomplete');
     const history = { owned, spentValues, used, ownInputs };
@@ -176,7 +176,7 @@ export async function checkDeposits(address: string, pk: string, rpc: string) {
     if (
       latest.size !== used.size ||
       [...used].some((v) => !latest.has(v)) ||
-      (await readShieldedSk()) !== sk ||
+      readBoundKey() !== sk ||
       !active()
     )
       throw Error();

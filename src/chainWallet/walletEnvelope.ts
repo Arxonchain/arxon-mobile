@@ -5,6 +5,7 @@ export type WalletEnvelope = {
   mnemonic: string;
   sk?: string;
   notes?: StoredNote[];
+  accounts?: {index:number; label:string}[];
 };
 
 /** Open a raw phrase or a v2 JSON envelope. Never returns key material in logs. */
@@ -14,7 +15,12 @@ export function parseWalletSecret(raw: string): WalletEnvelope {
     try {
       const parsed = JSON.parse(trimmed) as Partial<WalletEnvelope>;
       if (typeof parsed?.mnemonic === 'string' && parsed.mnemonic.trim()) {
+        const accounts = parsed.accounts;
+        if (accounts !== undefined && (!Array.isArray(accounts) || !accounts.length ||
+            accounts.some((row, i) => row?.index !== i ||
+              typeof row.label !== 'string' || !row.label.trim()))) throw Error('Invalid account list');
         return {
+          accounts,
           v: 2,
           mnemonic: parsed.mnemonic.trim().split(/\s+/).join(' '),
           sk: typeof parsed.sk === 'string' && parsed.sk.length > 8 ? parsed.sk : undefined,
@@ -22,7 +28,7 @@ export function parseWalletSecret(raw: string): WalletEnvelope {
         };
       }
     } catch {
-      /* v1 phrase */
+      throw Error('Unreadable wallet backup. Original data preserved.');
     }
   }
   return { v: 2, mnemonic: trimmed.split(/\s+/).join(' ') };

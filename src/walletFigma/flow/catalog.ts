@@ -561,7 +561,7 @@ export const SCREENS: Scr[] = [
   }),
   s('accounts', '18.11 Switch account', '18 · Vault & accounts', 'overlay', {
     title: 'Accounts',
-    body: 'Same recovery phrase. Same Vault.',
+    body: 'Same recovery phrase. Separate Vault.',
     parent: 'home',
     rows: ['Account 01 · Active', 'Add account'],
     primary: ['Add account', 'add-account'],
@@ -569,7 +569,7 @@ export const SCREENS: Scr[] = [
   }),
   s('add-account', '18.12 Add account', '18 · Vault & accounts', 'form', {
     title: 'Add account',
-    body: 'A name for another account on this phrase. It shares the Vault.',
+    body: 'A name for another account on this phrase. It has its own Vault.',
     primary: ['Create account', 'home'],
   }),
   s('vault-pending', '18.13 Moving to Vault – Pending', '18 · Vault & accounts', 'success', {

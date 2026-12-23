@@ -86,7 +86,7 @@ assert.ok(lockEnd>end)
 let locked=false, pass='fixture', words='fixture', notes=[1], rejectCleanup
 const delayed=new Promise((_,reject)=>{rejectCleanup=reject})
 const deps={
-  useCallback:f=>f,sessionEpoch:{current:0},historyGen:{current:0},syncOwner:{current:{}},
+  useCallback:f=>f,keyRun:{current:0},boundVault:{current:{}},setLabKey(){},setShieldedPk(){},sessionEpoch:{current:0},historyGen:{current:0},syncOwner:{current:{}},
   sessionStore:{hasPassword:()=>true},debugWalletLog(){},console:{warn(){}},
   rememberPassword:v=>pass=v,setLocked:v=>locked=v,setMnemonic:v=>words=v,setNotes:v=>notes=v,
   dropPlainSecretsIfEncrypted:()=>delayed
@@ -94,6 +94,7 @@ const deps={
 const lock=Function(...Object.keys(deps),stripTypeScriptTypes(context.slice(end,lockEnd))+'\nreturn lockSession')(...Object.values(deps))
 const finishing=lock()
 assert.deepEqual([locked,pass,words,notes,deps.sessionEpoch.current,deps.syncOwner.current],[true,null,null,[],1,null])
+assert.equal(deps.boundVault.current,null)
 rejectCleanup(Error('fixture'))
 await finishing
 assert.equal(locked,true)

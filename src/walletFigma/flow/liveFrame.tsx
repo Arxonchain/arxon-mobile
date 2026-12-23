@@ -386,13 +386,19 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const activity = useMemo(() => {
     if (!wallet.address || wallet.locked) return [];
     const owner = wallet.address;
-    const rows = rawActivity.filter(row => belongsToWallet(row, owner, alt));
+    const rows = rawActivity.filter(row => belongsToWallet(row, owner, alt, wallet.accountIndex));
     return groupActivity(mergeVaultHistory(withVaultReceipts(rows, wallet.notes, wallet.shieldedPk), wallet.vaultHistory));
-  }, [rawActivity, wallet.address, alt, wallet.locked, wallet.notes, wallet.shieldedPk, wallet.vaultHistory]);
+  }, [rawActivity, wallet.address, wallet.accountIndex, alt, wallet.locked, wallet.notes, wallet.shieldedPk, wallet.vaultHistory]);
   const [balTick, setBalTick] = useState(0);
   const [testnetAdded, setTestnetAdded] = useState(() => sessionStore.testnetAdded());
   usePortalDirect(wallet, document.documentElement.hasAttribute('data-arxon-candidate') && testnetAdded && !wc?.proposal && !wc?.request);
-  const [vaultTokens, setVaultTokens] = useState<VaultHolding[]>([]);
+  const [holdingSnapshot, saveHoldings] = useState<{pk:string; rows:VaultHolding[]} | null>(null);
+  const vaultTokens = useMemo(() => wallet.shieldedPk && holdingSnapshot?.pk === wallet.shieldedPk
+    ? holdingSnapshot.rows : [], [holdingSnapshot, wallet.shieldedPk]);
+  const setVaultTokens = useCallback((rows: VaultHolding[]) => {
+    if (wallet.shieldedPk && currentPassword() && wallet.accountIndex === sessionStore.accountIndex())
+      saveHoldings({pk:wallet.shieldedPk, rows});
+  }, [wallet.shieldedPk, wallet.accountIndex]);
   const [flight, setFlight] = useState<TxFlight | null>(null);
   const [notices, setNotices] = useState<WalletNotice[]>([]);
   const nidSeq = useRef(0);
@@ -436,18 +442,18 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     try {
       const listedNow = await loadListedTokens();
       setListed(listedNow);
-      const cached = await loadCachedVaultHoldings(listedNow);
+      const cached = await loadCachedVaultHoldings(listedNow, wallet.shieldedPk);
       setVaultTokens(cached);
       try {
         if (wallet.network === 'arxon') await wallet.refreshNotes();
-        setVaultTokens(await loadVaultHoldings(wallet.rpcUrl, listedNow));
+        setVaultTokens(await loadVaultHoldings(wallet.rpcUrl, listedNow, wallet.shieldedPk));
       } catch {
-        setVaultTokens(await loadCachedVaultHoldings(listedNow));
+        setVaultTokens(await loadCachedVaultHoldings(listedNow, wallet.shieldedPk));
       }
     } finally {
       endRefresh();
     }
-  }, [wallet.network, wallet.rpcUrl, wallet.refreshNotes, beginRefresh, endRefresh]);
+  }, [wallet.network, wallet.rpcUrl, wallet.refreshNotes, wallet.shieldedPk, setVaultTokens, beginRefresh, endRefresh]);
 
   useEffect(() => {
     let cancel = false;
@@ -455,13 +461,13 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       const listedNow = await loadListedTokens();
       if (cancel) return;
       setListed(listedNow);
-      const cached = await loadCachedVaultHoldings(listedNow);
+      const cached = await loadCachedVaultHoldings(listedNow, wallet.shieldedPk);
       if (!cancel) setVaultTokens(cached);
     })();
     return () => {
       cancel = true;
     };
-  }, [wallet.address, wallet.notes.length]);
+  }, [wallet.address, wallet.shieldedPk, wallet.notes.length, setVaultTokens]);
 
   useEffect(() => {
     if (wallet.network === 'arxon') setLastArx({owner:wallet.address ?? null, value:wallet.balance});
@@ -1040,6 +1046,8 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     accountIndex: wallet.accountIndex,
     setAccountIndex: wallet.setAccountIndex,
     addAccount: async (label?: string) => {
+      if (!wallet.mnemonic || wallet.locked || /^(0x)?[0-9a-f]{64}$/i.test(wallet.mnemonic.trim()))
+        throw Error('Adding an account requires a recovery phrase.');
       const row = addHdAccount(label);
       try {
         await wallet.setAccountIndex(row.index);
@@ -1175,10 +1183,10 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     maxShielded: largestSpend(wallet.notes),
     portfolio: wallet.portfolio,
     shieldedPk: wallet.receivingKey,
-    retryShieldedKey: labV2 && !wallet.locked ? wallet.refreshKeys : undefined,
-    shieldedKeyIssue: labV2 && wallet.keysError
+    retryShieldedKey: !wallet.locked ? wallet.refreshKeys : undefined,
+    shieldedKeyIssue: wallet.keysError
       ? (wallet.keysError === 'V2 native receiver unavailable' ? 'Native receiver unavailable. Reopen this lab.' :
-          'Shielded setup failed. Keep this wallet and retry.')
+          'Vault ownership could not be verified. Keep this wallet and your backup.')
       : undefined,
     vaultTokens,
     refreshVault,
@@ -1433,7 +1441,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           jobs.push((async () => {
             const listedNow = await loadListedTokens();
             setListed(listedNow);
-            setVaultTokens(await loadCachedVaultHoldings(listedNow));
+            setVaultTokens(await loadCachedVaultHoldings(listedNow, wallet.shieldedPk));
           })());
         }
         await Promise.allSettled(jobs);
@@ -1456,9 +1464,9 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       if (wallet.network === 'arxon') {
         void loadListedTokens().then(async (listedNow) => {
           try {
-            setVaultTokens(await loadVaultHoldings(wallet.rpcUrl, listedNow));
+            setVaultTokens(await loadVaultHoldings(wallet.rpcUrl, listedNow, wallet.shieldedPk));
           } catch {
-            setVaultTokens(await loadCachedVaultHoldings(listedNow));
+            setVaultTokens(await loadCachedVaultHoldings(listedNow, wallet.shieldedPk));
           }
         });
       }
@@ -1540,9 +1548,9 @@ function shownAmount(amount: string) {
 }
 
 // Vault notes belong to the wallet. Public rows need evidence of the selected address.
-function belongsToWallet(row: ActivityItem, owner: string, alt: AltAddresses | null) {
+function belongsToWallet(row: ActivityItem, owner: string, alt: AltAddresses | null, index: number) {
   if (row.kind === 'shield' || row.kind === 'private' || row.kind === 'unshield' ||
-      (row.kind === 'receive' && row.network === 'arxon' && row.to === '')) return true;
+      (row.kind === 'receive' && row.network === 'arxon' && row.to === '')) return Number.isSafeInteger(index) && row.vaultIndex === index;
   const address = row.network === 'bitcoin' ? alt?.btc : row.network === 'solana' ? alt?.sol : owner;
   if (!address) return false;
   const match = (v?: string) => row.network === 'bitcoin' || row.network === 'solana'

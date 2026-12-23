@@ -647,7 +647,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
               <span style={{ fontSize: 18, fontWeight: 700 }}>History</span>
               <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
             </div>
-            <TestnetHistory go={go} place="home" limit={3} />
+            <TestnetHistory go={go} limit={3} />
           </div>
         )}
       </div>
@@ -708,7 +708,7 @@ function LiveTestnetHome({
   const pub = sync ? sync.pair?.publicAmount : live?.publicArx;
   const vault = sync ? sync.pair?.shieldedAmount : live?.shielded;
   const publicAmt = waiting ? '—' : on ? tarxQty(pub) : '0.00';
-  const shieldedAmt = waiting ? '—' : on ? tarxQty(vault) : '0.00';
+  const shieldedAmt = waiting || (live?.app && !live.shieldedPk) ? '—' : on ? tarxQty(vault) : '0.00';
   const key = live?.shieldedPk || '';
 
   useEffect(() => {
@@ -812,7 +812,7 @@ function LiveTestnetHome({
                 onClick={openPublicWallet}
               />
               <LiveWalletBanner
-                title="Shared Vault"
+                title="Vault"
                 amount={hidden ? '••••' : shieldedAmt}
                 showUnit={!hidden}
                 tone="shielded"
@@ -821,9 +821,9 @@ function LiveTestnetHome({
             </div>
           </CardLoad>
         </div>
-        {live?.app && live.accounts.length > 1 && (
+        {live?.app && (live.accounts.length > 1 || live.shieldedKeyIssue) && (
           <p style={{margin:'10px 0 2px',fontSize:12,color:'#adb8c9',textAlign:'center'}}>
-            These accounts share one Vault. Its balance is separate.
+            {live.shieldedKeyIssue || 'Each account has its own Vault.'}
           </p>
         )}
         <div data-tour="testnet-actions" style={{ ...actionRow, marginTop: 8, marginBottom: 4 }}>
@@ -866,7 +866,7 @@ function LiveTestnetHome({
                 <span style={{ fontSize: 16, fontWeight: 700 }}>History</span>
                 <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
               </div>
-              <TestnetHistory go={go} place="home" limit={3} />
+              <TestnetHistory go={go} limit={3} />
             </div>
           </>
         )}
@@ -1068,8 +1068,8 @@ function LiveWalletBook({
   const packTop = hideChrome ? 'max(28px, env(safe-area-inset-top, 0px))' : 44;
   const full = (kind === 'public' ? live?.address : live?.shieldedPk) || '';
   const preview = kind === 'public' ? (full ? briefAddr(full) : 'No address yet') : (full ? briefSecret(full) : 'No shielded key yet');
-  const amount = kind === 'public' ? tarxQty(live?.publicArx) : tarxQty(live?.shielded);
-  const title = kind === 'public' ? 'Public ARX wallet' : 'Shared Vault';
+  const amount = kind === 'public' ? tarxQty(live?.publicArx) : live?.app && !live.shieldedPk ? '—' : tarxQty(live?.shielded);
+  const title = kind === 'public' ? 'Public ARX wallet' : 'Vault';
   const leave = () => {
     if (back) {
       back();

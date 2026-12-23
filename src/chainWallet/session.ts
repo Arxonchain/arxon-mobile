@@ -132,6 +132,7 @@ export async function walletBackupPlain(mnemonic: string) {
   return JSON.stringify({
     v: 2,
     mnemonic,
+    accounts: sessionStore.accounts(),
     ...(sk ? { sk } : {}),
     ...(notes.length ? { notes } : {}),
   });
@@ -365,5 +366,3 @@ export function addHdAccount(label?: string): HdAccount {
   sessionStore.setAccountIndex(index);
   return next;
 }
-
-

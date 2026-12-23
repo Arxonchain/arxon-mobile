@@ -200,6 +200,8 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
   }
 
   if (from === 'add-account' && to === 'accounts') {
+    if (!wallet.mnemonic || /^(0x)?[0-9a-f]{64}$/i.test(wallet.mnemonic.trim()))
+      return { block: true, note: 'Adding an account requires a recovery phrase.' };
     const row = addHdAccount();
     await wallet.setAccountIndex(row.index);
     return { note: `${row.label} created from your recovery phrase.` };

@@ -7,7 +7,7 @@ const dir = fileURLToPath(new URL('../../src/chainWallet/', import.meta.url));
 const bundle = await build({
   stdin: {
     resolveDir: dir,
-    contents: 'export * from "./labV2"; export * from "./prove"; export * from "./vaultHash"',
+    contents: 'export * from "./labV2"; export * from "./prove"; export * from "./vaultHash"; export * from "./shieldedDerive"; export * from "./accountVault"',
   },
   bundle: true,
   write: false,
@@ -32,6 +32,18 @@ window.top = window;
 const mod = { exports: {} };
 new Function('module', 'exports', bundle.outputFiles[0].text)(mod, mod.exports);
 const api = mod.exports;
+// Public fixture. Never access a device, user phrase, or live chain.
+const fixturePhrase = 'abandon '.repeat(11) + 'about';
+const indices = [0,1,2].map(index => ({index}));
+const derive = i => api.deriveShieldedSkHex(fixturePhrase, i);
+const original = indices.map(({index}) => derive(index));
+assert.equal(new Set(original).size, 3);
+for (const old of original) {
+  for (const {index} of indices) {
+    assert.ok(api.chooseVaultKey(index, indices, old, derive) === original[index]);
+  }
+}
+console.log('PASS deterministic account Vault derivation and legacy key matching');
 const word = (n) => Buffer.from(n.toString(16).padStart(64, '0'), 'hex').reverse();
 const hex = (b) => '0x' + b.toString('hex');
 const sk = hex(word(7n)),

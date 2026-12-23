@@ -54,7 +54,7 @@ export function AccountSheet({ mode, setMode, go }: { mode: AccountSheetMode; se
         {mode === 'add' ? (
           <>
             <p style={title}>Add account</p>
-            <p style={copy}>This creates another address under your existing recovery phrase. Keep using the same backup.</p>
+            <p style={copy}>Your new account has its own public address and Vault. Use the same recovery phrase and recreate accounts in order to restore them.</p>
             <p style={label}>Account name (optional)</p>
             <input
               disabled={busy} maxLength={40} value={name}
