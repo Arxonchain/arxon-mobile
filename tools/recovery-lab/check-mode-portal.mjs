@@ -216,12 +216,37 @@ window.ArxonAccount.onmessage({data:req.id+':cancel'});
 await cancelReview;
 assert.equal(button.disabled,false);
 assert.match(status.textContent,/cancelled/);
+let receiptStatus='0x1';
+ctx.fetch=async (url,options)=>{
+  const body=JSON.parse(options.body);
+  assert.equal(body.method,'eth_getTransactionReceipt');
+  assert.deepEqual(body.params,[hash]);
+  return {ok:true,json:async()=>({id:1,result:{transactionHash:hash,from:owner,to:owner,blockNumber:'0x2a',status:receiptStatus}})};
+};
 const submit=button.onclick({isTrusted:true});
 const hash='0x'+'a'.repeat(64);
 window.ArxonAccount.onmessage({data:JSON.parse(sent).id+':'+hash});
 await submit;
+await flush();
+assert.equal(button.textContent,'Confirmed');
+assert.match(status.textContent,/Block 42/);
 assert.equal(button.disabled,true);
 assert.equal(status.children[0].href,'https://scan.arxonchain.org/#/tx/'+hash);
 window.ethereum.disconnect();
 assert.equal(card.isConnected,false);
 console.log('PASS simulated Lab A self-transfer, trusted tap, amount, duplicate prevention, cancellation, Explorer link and disconnect');
+
+for (const [result,label] of [['0x0','Failed on chain'],['unknown','Check status']]) {
+  receiptStatus=result;
+  ctx.sessionStorage={getItem:()=>hash,removeItem(){}};
+  ctx.setTimeout=(fn,ms)=>ms===5000 ? queueMicrotask(fn) : setTimeout(fn,ms);
+  const connection=rpc('eth_requestAccounts');
+  const id=sent.split(':')[1];
+  window.ArxonAccount.onmessage({data:id+':'+JSON.stringify({address:owner,grant:'lab',labTransfer:true})});
+  await connection;
+  await flush();
+  assert.equal(card.children[2].textContent,label);
+  assert.equal(sent,'view:'+id);
+  window.ethereum.disconnect();
+}
+console.log('PASS mock receipt success, failure and unavailable status after remount without resending');

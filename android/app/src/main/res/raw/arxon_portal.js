@@ -150,6 +150,57 @@
     const status = document.createElement('div');
     status.setAttribute('role','status');
     status.style.cssText = 'font-size:13px;line-height:1.5;color:#bdd5ff;overflow-wrap:anywhere';
+    const key = 'lab-transfer:' + connected.address.toLowerCase();
+    const current = () => card.isConnected && account === connected;
+    async function track(hash) {
+      button.disabled = true;
+      button.textContent = 'Submitted';
+      status.style.marginTop = '12px';
+      const link = document.createElement('a');
+      link.href = 'https://scan.arxonchain.org/#/tx/' + hash;
+      link.textContent = 'View on Explorer';
+      link.style.color = '#accafe';
+      const display = text => {
+        status.textContent = text + ' ';
+        status.append(link);
+      };
+      display('Waiting for confirmation.');
+      let received = false;
+      for (let i=0; i<12 && current(); i++) {
+        if (i) await new Promise(resolve => setTimeout(resolve,5000));
+        if (!current()) return;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(),8000);
+        try {
+          const response = await fetch('https://rpc-test.arxonchain.org',{
+            method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
+            redirect:'error',signal:controller.signal,
+            body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getTransactionReceipt',params:[hash]})
+          });
+          const data = await response.json();
+          if (!current()) return;
+          if (!response.ok || data.error || data.id !== 1) continue;
+          const receipt = data.result;
+          if (receipt === null) { received = true; continue; }
+          if (receipt.transactionHash?.toLowerCase() !== hash.toLowerCase() ||
+              receipt.from?.toLowerCase() !== connected.address.toLowerCase() ||
+              receipt.to?.toLowerCase() !== connected.address.toLowerCase() ||
+              !/^0x[0-9a-f]+$/i.test(receipt.blockNumber) ||
+              !['0x1','0x0'].includes(receipt.status)) continue;
+          const success = receipt.status === '0x1';
+          button.textContent = success ? 'Confirmed' : 'Failed on chain';
+          display('Block ' + BigInt(receipt.blockNumber).toLocaleString('en-US') + '.');
+          try { if (sessionStorage.getItem(key) === hash) sessionStorage.removeItem(key); } catch {}
+          return;
+        } catch { /* Keep the transaction link even if the RPC is offline. */ }
+        finally { clearTimeout(timeout); }
+      }
+      if (!current()) return;
+      display(received ? 'Still pending. Do not resend.' : 'Status unavailable. Do not resend.');
+      button.textContent = 'Check status';
+      button.onclick = e => { if (e.isTrusted && current() && !button.disabled) void track(hash); };
+      button.disabled = false;
+    }
     button.onclick = async e => {
       if (!e.isTrusted || button.disabled || pending || connected !== account || !card.isConnected) return;
       button.disabled = true;
@@ -160,13 +211,8 @@
         const hash = await provider.request({method:'eth_sendTransaction',params:[{
           from:connected.address, to:connected.address, value:'0x38d7ea4c68000', chainId:'0x1c03'
         }]});
-        button.textContent = 'Submitted';
-        status.textContent = 'Waiting for confirmation. ';
-        const link = document.createElement('a');
-        link.href = 'https://scan.arxonchain.org/#/tx/' + hash;
-        link.textContent = 'View on Explorer';
-        link.style.color = '#accafe';
-        status.append(link);
+        try { sessionStorage.setItem(key,hash); } catch {}
+        void track(hash);
       } catch (err) {
         if (err.code === -32000) {
           button.textContent = 'Check history';
@@ -180,6 +226,9 @@
     };
     card.append(title,info,button,status);
     sign.after(card);
+    let previous;
+    try { previous = sessionStorage.getItem(key); } catch {}
+    if (/^0x[0-9a-f]{64}$/i.test(previous)) void track(previous);
   }
   events.addEventListener('accountsChanged',renderTransfer);
   function decorate() {
