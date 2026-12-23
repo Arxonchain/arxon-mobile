@@ -87,7 +87,7 @@ export function AccountSheet({ mode, setMode, go }: { mode: AccountSheetMode; se
                     <span style={{ flex: 1, textAlign: 'left' }}>
                       <span style={{ display: 'block', fontWeight: 600 }}>{row.label}</span>
                       <span style={{ display: 'block', marginTop: 2, color: '#8b9097', fontSize: 12 }}>
-                        {on && live.address ? briefAddr(live.address) : 'Same recovery phrase'}
+                        {row.address ? briefAddr(row.address) : 'Address unavailable'}
                       </span>
                     </span>
                     {on ? <span style={{color:'#accafe',fontSize:13}}>✓ Active</span> : null}

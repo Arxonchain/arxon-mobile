@@ -716,9 +716,14 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setAccountIndex = useCallback(async (index: number) => {
+    if (index === accountIndex) return;
+    rpcGen.current++;
+    historyGen.current++;
+    setBalance(null);
+    setEthBalances({ ETH:null, USDC:null, USDT:null });
     sessionStore.setAccountIndex(index);
     setAccountIndexState(index);
-  }, []);
+  }, [accountIndex]);
 
   const sessionEpoch = useRef(0);
   const unlockSession = useCallback(async (password: string) => {
@@ -1039,6 +1044,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       await pushActivity({
         hash,
         kind: 'transfer',
+        from: resolveAccount(mnemonic, accountIndex).address,
         to,
         amount,
         maskBits: 0,
@@ -1066,6 +1072,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
       await pushActivity({
         hash,
         kind: 'transfer',
+        from: resolveAccount(mnemonic, accountIndex).address,
         to,
         amount,
         maskBits: 0,

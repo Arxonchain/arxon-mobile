@@ -519,6 +519,7 @@ final class InAppBrowserOverlay {
       if (item != tab) item.onPause();
     }
     tab.onResume();
+    if (portalVisible(tab)) tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
     if (Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
       tab.animate().cancel();
       tab.setAlpha(0.86f);
@@ -976,6 +977,11 @@ final class InAppBrowserOverlay {
   // A close, outside tap, Back or tab change must resolve the request exactly once.
   private void consent(String title, String site, String detail, String action,
                        Runnable accept, Runnable reject) {
+    consent(title, site, detail, action, accept, reject, null);
+  }
+
+  private void consent(String title, String site, String detail, String action,
+                       Runnable accept, Runnable reject, android.widget.CheckBox remember) {
     if (sheet != null || !open || suspended) { reject.run(); return; }
     LinearLayout body = panel(title);
     android.app.Dialog dialog = sheet;
@@ -992,6 +998,7 @@ final class InAppBrowserOverlay {
     description.setPadding(dp(6),dp(14),dp(6),dp(18));
     description.setLineSpacing(dp(3),1f);
     body.addView(description);
+    if (remember != null) body.addView(remember);
     LinearLayout choices = line();
     TextView cancel = label("Cancel",15,Color.WHITE);
     cancel.setGravity(Gravity.CENTER);
@@ -1044,6 +1051,10 @@ final class InAppBrowserOverlay {
     return id != null && id.equals(portalId);
   }
 
+  private android.content.SharedPreferences portalPrefs() {
+    return activity.getSharedPreferences("arxon_portal_testnet", android.content.Context.MODE_PRIVATE);
+  }
+
   private void revokePortal() {
     if (portalId != null) portalFinish(portalId,"cancel");
     grantedPage = null;
@@ -1083,7 +1094,12 @@ final class InAppBrowserOverlay {
       org.json.JSONObject data = new org.json.JSONObject(request);
       if (source != grantedPage || grant == null || !grant.equals(data.optString("grant"))) return;
       String method = data.getString("method");
-      if ("disconnect".equals(method)) { revokePortal(); return; }
+      if ("disconnect".equals(method) || "release".equals(method)) {
+        if ("disconnect".equals(method) && grantedAddress != null)
+          portalPrefs().edit().remove(grantedAddress.toLowerCase(java.util.Locale.ROOT)).apply();
+        revokePortal();
+        return;
+      }
       String seq = data.getString("id");
       if (!seq.matches("[0-9]{1,10}")) return;
       if (portalId != null || !("personal_sign".equals(method) || "eth_sendTransaction".equals(method))) {
@@ -1119,11 +1135,15 @@ final class InAppBrowserOverlay {
             portalRequest(source, request, reply);
             return;
           }
-          if (request == null || portalId != null || !request.matches("view:[0-9]{1,10}")) return;
-          String prefix = request.substring(5) + ":";
-          consent("Connect wallet", "app.arxonchain.org  ·  Arxon Testnet",
-              "Allow this page to view your public address and balance. Every message or tARX transfer requires separate approval.",
-              "Connect", () -> {
+          if (request == null || portalId != null || !request.matches("(view|resume):[0-9]{1,10}")) return;
+          boolean resume = request.startsWith("resume:");
+          boolean lab = activity.getPackageName().equals("xyz.arxonchain.app.recoverya");
+          String prefix = request.substring(request.indexOf(':') + 1) + ":";
+          android.widget.CheckBox remember = new android.widget.CheckBox(activity);
+          remember.setText("Reconnect this account for 24 hours");
+          remember.setTextColor(0xffc7ddff);
+          remember.setFilterTouchesWhenObscured(true);
+          Runnable connect = () -> {
                 Bridge bridge = activity.getBridge();
                 if (!portalVisible(source) || bridge == null || bridge.getWebView() == null) {
                   reply.postMessage(prefix + "cancel");
@@ -1137,6 +1157,18 @@ final class InAppBrowserOverlay {
                           org.json.JSONObject result = new org.json.JSONObject(value);
                           String owner = result.getString("address");
                           if (owner.matches("0x[a-fA-F0-9]{40}")) {
+                            String key = owner.toLowerCase(java.util.Locale.ROOT);
+                            long now = System.currentTimeMillis();
+                            if (resume) {
+                              long until = portalPrefs().getLong(key, 0);
+                              if (!lab || until <= now || until - now > 86400000L) {
+                                reply.postMessage(prefix + "null");
+                                return;
+                              }
+                            } else if (lab) {
+                              if (remember.isChecked()) portalPrefs().edit().putLong(key, now + 86400000L).apply();
+                              else portalPrefs().edit().remove(key).apply();
+                            }
                             revokePortal();
                             grantedPage = source;
                             grantedAddress = owner;
@@ -1150,7 +1182,11 @@ final class InAppBrowserOverlay {
                       } catch (org.json.JSONException ignored) {}
                       reply.postMessage(prefix + "null");
                     });
-              }, () -> reply.postMessage(prefix + "cancel"));
+              };
+          if (resume) connect.run();
+          else consent("Connect wallet", "app.arxonchain.org  ·  Arxon Testnet",
+              "Share your public address and balance. Every signature or transfer requires separate approval.",
+              "Connect", connect, () -> reply.postMessage(prefix + "cancel"), lab ? remember : null);
         });
       WebViewCompat.addDocumentStartJavaScript(tab, script, origins);
     } catch (java.io.IOException | RuntimeException unavailable) {

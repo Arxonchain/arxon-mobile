@@ -199,7 +199,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
             <Row icon={art('key.svg')} label="Recovery phrase" onClick={() => go('view-verify')} />
             <Row icon={art('face.svg')} label={live?.app ? 'Fingerprint, Face ID & password' : 'Face ID & password'} onClick={() => go('face-settings')} />
             {live?.app && browser?.screenshotSettings && <Row icon={art('shield.svg')} label="Screenshots" onClick={() => browser.screenshotSettings?.()} />}
-            {net === 'testnet' && <Row icon={art('shield.svg')} label="Privacy settings" onClick={() => go('privacy')} />}
+            <Row icon={art('shield.svg')} label="Privacy settings" onClick={() => go('privacy')} />
           </div>
           {live?.app ? null : (
             <>

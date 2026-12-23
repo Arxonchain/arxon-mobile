@@ -38,7 +38,7 @@ import { livePaintReady, routeFamily, skeletonKind } from './livePaint';
 import { isHomeRoot, isOnboardingScreen, isSetupScreen, isWelcomeScreen, showsModeToggle, useModeChrome } from './modeChrome';
 import { closeInAppBrowse, isBrowseOpen } from './inAppBrowse';
 import { markBootOk } from '@/lib/bootState';
-import { sessionStore } from '@/chainWallet/session';
+import { sessionStore, autoLockDue, currentPassword } from '@/chainWallet/session';
 import { onCopyFlash } from './copyFlash';
 
 const PHRASE = ['canyon', 'river', 'amber', 'north', 'silver', 'garden', 'orbit', 'maple', 'quiet', 'harbor', 'velvet', 'stone'];
@@ -184,11 +184,11 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
   useLayoutEffect(() => {
     if (!app || !live?.ready || live.locked || !live.sessionPassword || !live.testnetAdded || !live.address) return;
     const host = window as Window & { __arxonPublicTestnet?: () => unknown };
-    host.__arxonPublicTestnet = () => miningVisible() ? null : {
+    host.__arxonPublicTestnet = () => miningVisible() || autoLockDue() || !currentPassword() || live.accountIndex !== sessionStore.accountIndex() ? null : {
       address: live.address, balance: live.testnetTotal,
     };
     return () => { delete host.__arxonPublicTestnet; };
-  }, [app, live?.ready, live?.locked, live?.sessionPassword, live?.testnetAdded, live?.address, live?.testnetTotal]);
+  }, [app, live?.ready, live?.locked, live?.sessionPassword, live?.testnetAdded, live?.accountIndex, live?.address, live?.testnetTotal]);
   const [requestedId, setId] = useState(() => {
     const initial = initialLiveScreen(app);
     return initial === 'unlock' && live?.app && live.ready && !live.locked &&

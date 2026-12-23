@@ -4,19 +4,20 @@
   let account = null, pending = null, sequence = 0;
   const events = new EventTarget();
   const error = (code, message) => Object.assign(new Error(message), {code});
-  function clear() {
-    if (account?.grant) window.ArxonAccount.postMessage(JSON.stringify({method:'disconnect',grant:account.grant}));
+  function clear(forget = true) {
+    if (account?.grant) window.ArxonAccount.postMessage(JSON.stringify({method:forget ? 'disconnect' : 'release',grant:account.grant}));
     pending?.('cancel');
     account = null;
     events.dispatchEvent(new CustomEvent('accountsChanged', {detail: []}));
   }
-  function requestAccount() {
+  function requestAccount(resume = false) {
     if (account) return Promise.resolve([account.address]);
-    if (pending || !navigator.userActivation?.isActive) throw error(4001, 'Tap Connect to continue.');
+    if (pending || (!resume && !navigator.userActivation?.isActive)) throw error(4001, 'Tap Connect to continue.');
     return new Promise((resolve, reject) => {
       const id = String(++sequence);
-      const timer = setTimeout(() => finish('cancel'), 45000);
+      const timer = setTimeout(() => finish('cancel'), resume ? 3000 : 45000);
       function finish(data) {
+        if (pending !== finish) return;
         clearTimeout(timer);
         pending = null;
         let result;
@@ -34,7 +35,7 @@
       window.ArxonAccount.onmessage = e => {
         if (e.data.startsWith(id + ':')) pending?.(e.data.slice(id.length + 1));
       };
-      window.ArxonAccount.postMessage('view:' + id);
+      window.ArxonAccount.postMessage((resume ? 'resume:' : 'view:') + id);
     });
   }
   // Only public testnet reads. Never forward arbitrary provider methods or caller URLs.
@@ -119,8 +120,20 @@
   };
   window.arxon = provider;
   if (!window.ethereum) window.ethereum = provider;
-  window.addEventListener('pagehide', clear);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
+  function resumeAccount() {
+    if (document.hidden || pending || account || window.ethereum !== provider) return;
+    requestAccount(true).catch(() => {});
+  }
+  window.addEventListener('pagehide', () => clear(false));
+  window.addEventListener('pageshow', resumeAccount);
+  window.addEventListener('arxon-resume', () => {
+    if (account) clear(false);
+    resumeAccount();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clear(false);
+    else resumeAccount();
+  });
 
   // Keep the Portal's own handlers so it receives the provider, account and disconnect events.
   // Lab A only. Exercise the real provider and wallet review, never auto-approve.

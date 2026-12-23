@@ -1306,7 +1306,7 @@ function Accounts({ id, go, made, name, setName, onCreate }: { id: string; go: G
                 <img src="/wallet-figma/home/arx-mask.png" alt="" width={28} height={28} />
                 <span style={{ flex: 1, textAlign: 'left' }}>
                   <span style={{ display: 'block', fontWeight: 600 }}>{row.label}</span>
-                  <span style={{ display: 'block', color: '#8b9097', fontSize: 12 }}>{on ? `${addr} · ${total}` : 'Same recovery phrase'}</span>
+                  <span style={{ display: 'block', color: '#8b9097', fontSize: 12 }}>{on ? `${addr} · ${total}` : 'address' in row && typeof row.address === 'string' ? briefAddr(row.address) : 'Address unavailable'}</span>
                 </span>
                 {on ? <FigmaImg src="/wallet-figma/buy/check.svg" width={20} height={20} /> : null}
               </button>

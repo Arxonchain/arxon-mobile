@@ -10,7 +10,7 @@ type Place = 'all' | 'home' | 'vault';
 type Model = 'all' | 'public' | 'private' | 'shield' | 'unshield';
 type Item = LiveActivity['items'][number] & { day: string };
 
-const PLACES: [Place, string][] = [['all', 'All'], ['home', 'Home'], ['vault', 'Vault']];
+const PLACES: [Place, string][] = [['all', 'All'], ['home', 'Home'], ['vault', 'Shared Vault']];
 const MODELS: [Model, string][] = [
   ['all', 'All types'],
   ['public', 'Public'],
@@ -24,7 +24,7 @@ export function isMainnetActivity(row: { network?: string }) {
 }
 
 function matchesWallet(row: Item, where: Place) {
-  return where === 'all' || row.place === where || row.model === 'shield' || row.model === 'unshield';
+  return where === 'all' || row.place === where;
 }
 
 export function TestnetHistory({ go, limit, place: lockedPlace, tone }: { go: Go; limit?: number; place?: Place; tone?: 'sheet' }) {
@@ -131,4 +131,3 @@ function Chip({ label, on, onClick }: { label: string; on: boolean; onClick: () 
     </button>
   );
 }
-

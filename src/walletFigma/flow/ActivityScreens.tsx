@@ -192,7 +192,7 @@ export function ActivityScreens({ id, go, back }: { id: string; go: Go; back?: (
   );
 }
 
-const HIST_CHIPS = [...TYPES.map(t => t === 'Vault moves' ? 'Vault' : t), 'Mainnet', 'Testnet'];
+const HIST_CHIPS = [...TYPES.map(t => t === 'Vault moves' ? 'Shared Vault' : t), 'Mainnet', 'Testnet'];
 
 function LiveHistory({ go, onBack, history, type, setType, refreshing, refreshed, onRefresh, onFilter, showSheet, draft, setDraft, onClose, onReset, onApply }: {
   go: Go;
@@ -212,12 +212,12 @@ function LiveHistory({ go, onBack, history, type, setType, refreshing, refreshed
   onApply: () => void;
 }) {
   const live = useLiveFrame();
-  const chip = type === 'Vault moves' ? 'Vault' : type;
+  const chip = type === 'Vault moves' ? 'Shared Vault' : type;
   const rows = history.flatMap(group => group.items.map(item => ({
     ...item, day: group.day, net: isMainnetActivity(item) ? 'mainnet' : 'testnet',
   })));
   function pickChip(label: string) {
-    setType(label === 'Vault' ? 'Vault moves' : label);
+    setType(label === 'Shared Vault' ? 'Vault moves' : label);
   }
   return (
     <>
@@ -312,7 +312,8 @@ function filterLive(groups: LiveActivity[], type: string, token: string, date = 
     .map((group) => ({
       ...group,
       items: group.items.filter((row) => {
-        const typeOk = type === 'Mainnet' ? isMainnetActivity(row)
+        if (row.place === 'vault' && !['Vault moves','Private','Shield','Unshield'].includes(type)) return false;
+        const typeOk = type === 'Vault moves' ? row.place === 'vault' : type === 'Mainnet' ? isMainnetActivity(row)
           : type === 'Testnet' ? !isMainnetActivity(row)
           : type === 'Shield' ? row.model === 'shield'
           : type === 'Unshield' ? row.model === 'unshield'

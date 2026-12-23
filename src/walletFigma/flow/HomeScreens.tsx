@@ -647,7 +647,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
               <span style={{ fontSize: 18, fontWeight: 700 }}>History</span>
               <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
             </div>
-            <TestnetHistory go={go} limit={3} />
+            <TestnetHistory go={go} place="home" limit={3} />
           </div>
         )}
       </div>
@@ -707,9 +707,6 @@ function LiveTestnetHome({
   const waiting = on && sync && !sync.pair;
   const pub = sync ? sync.pair?.publicAmount : live?.publicArx;
   const vault = sync ? sync.pair?.shieldedAmount : live?.shielded;
-  const publicN = Number(String(pub ?? '0').replace(/,/g, '')) || 0;
-  const shieldedN = Number(String(vault ?? '0').replace(/,/g, '')) || 0;
-  const portfolio = waiting ? '—' : on ? tarxQty(publicN + shieldedN) : '0.00';
   const publicAmt = waiting ? '—' : on ? tarxQty(pub) : '0.00';
   const shieldedAmt = waiting ? '—' : on ? tarxQty(vault) : '0.00';
   const key = live?.shieldedPk || '';
@@ -769,7 +766,7 @@ function LiveTestnetHome({
 
         <div data-tour="testnet-portfolio" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }} >Total ARX portfolio</span>
+            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }} >Public account balance</span>
             {on && sync?.status && (
               <span role="status" aria-label={sync.status} title={sync.status}
                 style={{display:'inline-flex',alignItems:'center',gap:4,color:'#e7bc80',fontSize:11}}>
@@ -786,7 +783,7 @@ function LiveTestnetHome({
           </div>
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8 }}>
             <span style={{ fontFamily: font.sans, fontSize: hidden ? 64 : 80, fontWeight: 300, letterSpacing: hidden ? 2.2 : -2.2, lineHeight: 1, textAlign: 'center' }}>
-              {hidden ? '••••••' : portfolio}
+              {hidden ? '••••••' : publicAmt}
             </span>
             {hidden ? null : (
               <span style={{ fontSize: 16, fontWeight: 400, color: 'rgba(255,255,255,0.52)', letterSpacing: 0.2, lineHeight: 1, transform: 'translateY(2px)' }}>tARX</span>
@@ -815,7 +812,7 @@ function LiveTestnetHome({
                 onClick={openPublicWallet}
               />
               <LiveWalletBanner
-                title="Shielded wallet"
+                title="Shared Vault"
                 amount={hidden ? '••••' : shieldedAmt}
                 showUnit={!hidden}
                 tone="shielded"
@@ -824,6 +821,11 @@ function LiveTestnetHome({
             </div>
           </CardLoad>
         </div>
+        {live?.app && live.accounts.length > 1 && (
+          <p style={{margin:'10px 0 2px',fontSize:12,color:'#adb8c9',textAlign:'center'}}>
+            These accounts share one Vault. Its balance is separate.
+          </p>
+        )}
         <div data-tour="testnet-actions" style={{ ...actionRow, marginTop: 8, marginBottom: 4 }}>
           <NotchedPill label="Send" onClick={() => go(on ? 'send-token' : 'add-network')}>
             <FigmaImg src={art('send.svg')} width={14} height={14} />
@@ -864,7 +866,7 @@ function LiveTestnetHome({
                 <span style={{ fontSize: 16, fontWeight: 700 }}>History</span>
                 <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
               </div>
-              <TestnetHistory go={go} limit={3} />
+              <TestnetHistory go={go} place="home" limit={3} />
             </div>
           </>
         )}
@@ -1067,7 +1069,7 @@ function LiveWalletBook({
   const full = (kind === 'public' ? live?.address : live?.shieldedPk) || '';
   const preview = kind === 'public' ? (full ? briefAddr(full) : 'No address yet') : (full ? briefSecret(full) : 'No shielded key yet');
   const amount = kind === 'public' ? tarxQty(live?.publicArx) : tarxQty(live?.shielded);
-  const title = kind === 'public' ? 'Public ARX wallet' : 'Shielded wallet';
+  const title = kind === 'public' ? 'Public ARX wallet' : 'Shared Vault';
   const leave = () => {
     if (back) {
       back();
@@ -1181,7 +1183,7 @@ function LiveWalletBook({
           <section style={{ ...sheetGlass, marginTop: 12, borderRadius: 22, padding: '4px 12px 12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
               <span style={{ fontSize: 16, fontWeight: 700 }}>Recent activity</span>
-              <button type="button" style={{ ...plain, minHeight: 44, fontSize: 13, color: '#accafe' }} onClick={() => go('activity')}>All testnet</button>
+              <button type="button" style={{ ...plain, minHeight: 44, fontSize: 13, color: '#accafe' }} onClick={() => go(kind === 'public' ? 'activity' : 'activity-vault')}>See all</button>
             </div>
             <TestnetHistory go={go} place={kind === 'public' ? 'home' : 'vault'} limit={3} />
           </section>

@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Capacitor } from '@capacitor/core';
 import { getAddress, type Address } from 'viem';
 import { mergeVaultHistory, withVaultReceipts } from '@/chainWallet/vaultReceipts';
+import { resolveAccount } from '@/chainWallet/keys';
 import { loadActivity, mergeChainActivity, mergeIncoming, pushActivity, type ActivityItem } from '@/chainWallet/activity';
 import { fetchMainnetActivity } from '@/chainWallet/mainnetHistory';
 import { bitcoinBalance, sendBitcoin } from '@/chainWallet/bitcoinSend';
@@ -151,7 +152,7 @@ type LiveFrame = {
   address: string | null;
   rpcUrl: string;
   accountLabel: string;
-  accounts: { index: number; label: string }[];
+  accounts: { index: number; label: string; address?: string }[];
   accountIndex: number;
   setAccountIndex: (index: number) => Promise<void>;
   addAccount: (label?: string) => Promise<{ index: number; label: string }>;
@@ -365,10 +366,8 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const mode = useWalletModeActions();
 
   const [rawActivity, setActivity] = useState<ActivityItem[]>([]);
-  const activity = useMemo(() => groupActivity(
-    mergeVaultHistory(withVaultReceipts(rawActivity, wallet.locked ? [] : wallet.notes, wallet.shieldedPk), wallet.vaultHistory)
-  ), [rawActivity, wallet.locked, wallet.notes, wallet.shieldedPk, wallet.vaultHistory]);
-  const [arx, setArx] = useState<string | null>(null);
+  const [lastArx, setLastArx] = useState<{owner:string | null; value:string | null} | null>(null);
+  const arx = lastArx && lastArx.owner === wallet.address ? lastArx.value : null;
   const [defaults, setDefaults] = useState(readDefaultPrivacy);
   const [codes, setCodes] = useState(() => listDisclosureCodes());
   const [tick, setTick] = useState(0);
@@ -377,12 +376,19 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const [listed, setListed] = useState<ListedToken[]>([]);
   const [receiveAsset, setReceiveAsset] = useState('ETH');
   const [receiveQr, setReceiveQr] = useState<string | null>(null);
-  const [alt, setAlt] = useState<AltAddresses | null>(() =>
-    readCachedAltAddresses(wallet.address, wallet.accountIndex),
-  );
-  const [altBal, setAltBal] = useState<AltBalances>(
-    () => readCachedAltBalances(wallet.address, wallet.accountIndex) ?? { btc: 0, sol: 0, usdt: 0, usdc: 0 },
-  );
+  const ownerKey = JSON.stringify([wallet.address,wallet.accountIndex]);
+  const [other, setOther] = useState<{owner:string; addresses:AltAddresses | null; balances:AltBalances}>(() => ({
+    owner:ownerKey, addresses:readCachedAltAddresses(wallet.address,wallet.accountIndex),
+    balances:readCachedAltBalances(wallet.address,wallet.accountIndex) ?? {btc:0,sol:0,usdt:0,usdc:0},
+  }));
+  const alt = other.owner === ownerKey ? other.addresses : null;
+  const altBal = other.owner === ownerKey ? other.balances : {btc:0,sol:0,usdt:0,usdc:0};
+  const activity = useMemo(() => {
+    if (!wallet.address || wallet.locked) return [];
+    const owner = wallet.address;
+    const rows = rawActivity.filter(row => belongsToWallet(row, owner, alt));
+    return groupActivity(mergeVaultHistory(withVaultReceipts(rows, wallet.notes, wallet.shieldedPk), wallet.vaultHistory));
+  }, [rawActivity, wallet.address, alt, wallet.locked, wallet.notes, wallet.shieldedPk, wallet.vaultHistory]);
   const [balTick, setBalTick] = useState(0);
   const [testnetAdded, setTestnetAdded] = useState(() => sessionStore.testnetAdded());
   usePortalDirect(wallet, document.documentElement.hasAttribute('data-arxon-candidate') && testnetAdded && !wc?.proposal && !wc?.request);
@@ -458,8 +464,8 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   }, [wallet.address, wallet.notes.length]);
 
   useEffect(() => {
-    if (wallet.network === 'arxon') setArx(wallet.balance);
-  }, [wallet.network, wallet.balance]);
+    if (wallet.network === 'arxon') setLastArx({owner:wallet.address ?? null, value:wallet.balance});
+  }, [wallet.network, wallet.balance, wallet.address]);
 
   useEffect(() => {
     let cancel = false;
@@ -534,21 +540,11 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancel = false;
-    if (!wallet.mnemonic && !wallet.address) {
-      setAlt(null);
-      setAltBal({ btc: 0, sol: 0, usdt: 0, usdc: 0 });
-      return;
-    }
-    if (wallet.address) {
-      const cached = readCachedAltAddresses(wallet.address, wallet.accountIndex);
-      if (cached?.btc || cached?.sol) {
-        setAlt((prev) => (prev?.btc && prev?.sol ? prev : cached));
-      }
-      const cachedBal = readCachedAltBalances(wallet.address, wallet.accountIndex);
-      if (cachedBal && (cachedBal.btc || cachedBal.sol || cachedBal.usdt || cachedBal.usdc)) {
-        setAltBal((prev) => (prev.sol || prev.btc || prev.usdt || prev.usdc ? prev : cachedBal));
-      }
-    }
+    setOther({
+      owner:ownerKey,
+      addresses:wallet.address ? readCachedAltAddresses(wallet.address,wallet.accountIndex) : null,
+      balances:(wallet.address && readCachedAltBalances(wallet.address,wallet.accountIndex)) || {btc:0,sol:0,usdt:0,usdc:0},
+    });
     if (!wallet.mnemonic) {
       return () => {
         cancel = true;
@@ -556,7 +552,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     }
     void addressesFromMnemonic(wallet.mnemonic, wallet.accountIndex).then((next) => {
       if (cancel) return;
-      setAlt(next);
+      setOther(prev => prev.owner === ownerKey ? {...prev, addresses:next} : prev);
       writeCachedAltAddresses(next.eth, wallet.accountIndex, next);
     });
     return () => {
@@ -569,10 +565,11 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     let retry: number | undefined;
     let attempts = 0;
     const patchBal = (part: Partial<AltBalances>) => {
-      setAltBal((prev) => {
-        const next = { ...prev, ...part };
+      setOther((prev) => {
+        if (cancel || prev.owner !== ownerKey) return prev;
+        const next = { ...prev.balances, ...part };
         if (wallet.address) writeCachedAltBalances(wallet.address, wallet.accountIndex, next);
-        return next;
+        return {...prev, balances:next};
       });
     };
     const load = () => {
@@ -760,7 +757,14 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       ]
     : [];
 
-  const accounts = sessionStore.accounts();
+  const accounts = useMemo(() => sessionStore.accounts().map(row => {
+    let address: string | undefined;
+    if (wallet.mnemonic && !wallet.locked) {
+      try { address = resolveAccount(wallet.mnemonic, row.index).address; }
+      catch { /* Never substitute the selected address for a failed derivation. */ }
+    }
+    return { ...row, address };
+  }), [wallet.mnemonic, wallet.locked, wallet.accountIndex, labelRev]);
   const current = accounts.find((row) => row.index === wallet.accountIndex) ?? accounts[0];
   const startId = !wallet.ready
     ? 'splash'
@@ -1533,6 +1537,19 @@ function shownAmount(amount: string) {
   const digits = n >= 1 ? 4 : n >= 0.0001 ? 6 : 8;
   const qty = n.toLocaleString('en-US', { maximumFractionDigits: digits });
   return `${match[1]}${qty}${match[3]}`;
+}
+
+// Vault notes belong to the wallet. Public rows need evidence of the selected address.
+function belongsToWallet(row: ActivityItem, owner: string, alt: AltAddresses | null) {
+  if (row.kind === 'shield' || row.kind === 'private' || row.kind === 'unshield' ||
+      (row.kind === 'receive' && row.network === 'arxon' && row.to === '')) return true;
+  const address = row.network === 'bitcoin' ? alt?.btc : row.network === 'solana' ? alt?.sol : owner;
+  if (!address) return false;
+  const match = (v?: string) => row.network === 'bitcoin' || row.network === 'solana'
+    ? v === address : v?.toLowerCase() === address.toLowerCase();
+  if (row.kind === 'receive') return match(row.to);
+  if (row.kind === 'onchain') return match(row.from) || match(row.to);
+  return match(row.from);
 }
 
 function groupActivity(items: ActivityItem[]): LiveActivity[] {

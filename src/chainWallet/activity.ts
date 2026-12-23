@@ -128,6 +128,7 @@ export async function mergeIncoming(rpcUrl: string, hashes: Hex[], address: Addr
       extra.push({
         hash,
         kind,
+        from: tx.from,
         to: tx.to ?? address,
         amount: tx.valueArx && tx.valueArx !== '0' ? tx.valueArx : '',
         maskBits: 0,

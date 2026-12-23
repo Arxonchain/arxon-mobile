@@ -271,3 +271,18 @@ assert.match(report.textContent,/Block 42/);
 assert.equal(sent,'view:'+lookupId);
 window.ethereum.disconnect();
 console.log('PASS existing receipt lookup without a signing request');
+
+ctx.navigator.userActivation.isActive=false;
+window.dispatchEvent(new Event('pageshow'));
+assert.match(sent,/^resume:/);
+const resumedId=sent.split(':')[1];
+window.ArxonAccount.onmessage({data:resumedId+':'+JSON.stringify({address:owner,grant:'renewed'})});
+assert.equal((await rpc('eth_accounts'))[0],owner);
+await assert.rejects(window.ethereum.request({method:'personal_sign',params:['gm arxon',owner]}),{code:4001});
+window.dispatchEvent(new Event('pagehide'));
+assert.equal(JSON.parse(sent).method,'release');
+assert.equal((await rpc('eth_accounts')).length,0);
+window.dispatchEvent(new Event('pageshow'));
+window.ArxonAccount.onmessage({data:sent.split(':')[1]+':null'});
+assert.equal((await rpc('eth_accounts')).length,0);
+console.log('PASS remembered account reconnect, user gesture for signing, release and denied resume');
