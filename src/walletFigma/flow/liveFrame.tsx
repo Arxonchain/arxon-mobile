@@ -212,6 +212,7 @@ type LiveFrame = {
   vaultMoveIn: (amount: string) => Promise<void>;
   vaultMoveOut: (amount: string) => Promise<void>;
   wcSessions: { name: string; url: string; topic: string }[];
+  wcReview?: { key: string; busy: boolean; method?: string; params?: string };
   wcPeer: { name: string; url: string; detail: string } | null;
   wcKind: 'proposal' | 'request' | null;
   approveWc: () => Promise<void>;
@@ -1350,6 +1351,14 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       }
     },
     wcSessions: (wc?.sessions ?? []).map((row) => ({ name: row.name, url: row.url, topic: row.topic })),
+    wcReview: wc?.request ? {
+      key: JSON.stringify([wc.request.topic, wc.request.id, wallet.address, wc.request.params]),
+      method: wc.request.params.request.method,
+      params: JSON.stringify(wc.request.params, null, 2),
+      busy: wc.busy,
+    } : wc?.proposal ? {
+      key: JSON.stringify([wc.proposal.id, wallet.address]), busy: wc.busy,
+    } : undefined,
     wcPeer: wc?.request
       ? { ...requestLabel(wc.request), detail: requestLabel(wc.request).detail }
       : wc?.proposal

@@ -30,7 +30,6 @@ import androidx.annotation.NonNull;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import androidx.webkit.ProfileStore;
-import android.app.AlertDialog;
 import android.widget.Toast;
 
 import com.getcapacitor.Bridge;
@@ -420,6 +419,7 @@ final class InAppBrowserOverlay {
       @Override
       public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
         if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
+        hideSheet();
         if (!urlField.hasFocus()) { urlField.setText(url == null ? "" : url); urlField.setSelection(0); }
         progress.setProgress(8);
         if (!open) return;
@@ -434,7 +434,7 @@ final class InAppBrowserOverlay {
         if (!incognito && url != null && url.equals(view.getUrl()) && tabs.contains(view)
             && "https".equals(Uri.parse(url).getScheme())
             && "app.arxonchain.org".equals(Uri.parse(url).getEncodedAuthority())) {
-          view.evaluateJavascript("(() => {\n  if (window.__arxonPortalReady) return;\n  window.__arxonPortalReady=true;\n  const add=()=>{\n    const field=document.getElementById('pid'),go=document.getElementById('go');\n    if(field && go && go.disabled && !field.value && !field.dataset.arxonDefault) {\n      field.dataset.arxonDefault='1';\n      field.value='ad97f37c7b1d18d86464a0f3d65c5db2';\n      go.disabled=false;\n      go.addEventListener('click',e=>{\n        if(!e.isTrusted)return;\n        try{localStorage.setItem('arxon-dapp-wc-id',field.value.trim());}catch{}\n      },{capture:true,once:true});\n    }\n    const uri=document.querySelector('#uri')?.textContent?.trim();\n    if(!uri||!/^wc:[a-f0-9]{64}@2[?]/i.test(uri)||document.getElementById('arxonPair'))return;\n    const a=document.createElement('a');\n    a.id='arxonPair';a.textContent='Connect on this phone';a.href=uri;\n    a.style.cssText='display:block;margin:12px 0;padding:14px;border-radius:16px;text-align:center;color:#070b14;background:#accafe;font-weight:600';\n    document.querySelector('#uri').before(a);\n  };\n  add();new MutationObserver(add).observe(document.body,{subtree:true,childList:true});\n})();", null);
+          view.evaluateJavascript("(() => {\n  if (window.__arxonPortalReady) return;\n  window.__arxonPortalReady=true;\n  const add=()=>{\n    const field=document.getElementById('pid'),go=document.getElementById('go');\n    if(field && go && go.disabled && !field.value && !field.dataset.arxonDefault) {\n      field.dataset.arxonDefault='1';\n      field.value='ad97f37c7b1d18d86464a0f3d65c5db2';\n      go.disabled=false;\n      go.addEventListener('click',e=>{\n        if(!e.isTrusted)return;\n        try{localStorage.setItem('arxon-dapp-wc-id',field.value.trim());}catch{}\n      },{capture:true,once:true});\n    }\n    const fieldUri=document.querySelector('#uri');\n    const uri=(fieldUri?.value || fieldUri?.textContent || '').trim();\n    const existing=document.getElementById('arxonPair');\n    if(existing && existing.getAttribute('href')!==uri)existing.remove();\n    if(!uri||!/^wc:[a-f0-9]{64}@2[?]/i.test(uri)||document.getElementById('arxonPair'))return;\n    const a=document.createElement('a');\n    a.id='arxonPair';a.textContent='Connect on this phone';a.href=uri;\n    a.style.cssText='display:block;margin:12px 0;padding:14px;border-radius:16px;text-align:center;color:#070b14;background:#accafe;font-weight:600';\n    fieldUri.before(a);\n  };\n  add();new MutationObserver(add).observe(document.body,{subtree:true,childList:true,characterData:true});\n})();", null);
         }
         if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
         if (!urlField.hasFocus()) urlField.setText(url == null ? "" : url);
@@ -451,12 +451,9 @@ final class InAppBrowserOverlay {
           answer.cancel();
           return true;
         }
-        new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Paste into " + site + "?")
-            .setMessage("Only paste public information. Never paste a private key or recovery phrase.")
-            .setNegativeButton("Cancel", (d,w) -> answer.cancel())
-            .setOnCancelListener(d -> answer.cancel())
-            .setPositiveButton("Paste", (d,w) -> {
+        consent("Paste from clipboard", site,
+            "Only paste public information. Never paste a private key or recovery phrase.",
+            "Paste", () -> {
               if (view != web || !open || suspended || !site.equals(pasteSite(view.getUrl()))) {
                 answer.cancel();
                 return;
@@ -476,7 +473,7 @@ final class InAppBrowserOverlay {
                 answer.cancel();
                 message( site.startsWith("scan.") ? "Copy an address, transaction hash or block number first." : "Copy a public 0x address first.");
               }
-            }).show();
+            }, answer::cancel);
         return true;
       }
 
@@ -947,6 +944,51 @@ final class InAppBrowserOverlay {
 
   private static final String PORTAL = "https://app.arxonchain.org";
 
+  // A close, outside tap, Back or tab change must resolve the request exactly once.
+  private void consent(String title, String site, String detail, String action,
+                       Runnable accept, Runnable reject) {
+    if (sheet != null || !open || suspended) { reject.run(); return; }
+    LinearLayout body = panel(title);
+    android.app.Dialog dialog = sheet;
+    boolean[] resolved = {false};
+    dialog.setOnDismissListener(d -> {
+      if (sheet == dialog) sheet = null;
+      if (!resolved[0]) { resolved[0] = true; reject.run(); }
+    });
+    TextView origin = label(site,15,0xffc7ddff);
+    origin.setBackground(roundRect(0xff1a2331,dp(14)));
+    origin.setPadding(dp(14),dp(12),dp(14),dp(12));
+    body.addView(origin, new LinearLayout.LayoutParams(-1,-2));
+    TextView description = label(detail,14,0xffccd3de);
+    description.setPadding(dp(6),dp(14),dp(6),dp(18));
+    description.setLineSpacing(dp(3),1f);
+    body.addView(description);
+    LinearLayout choices = line();
+    TextView cancel = label("Cancel",15,Color.WHITE);
+    cancel.setGravity(Gravity.CENTER);
+    cancel.setBackground(roundRect(0xff202630,dp(16)));
+    cancel.setOnClickListener(v -> dialog.dismiss());
+    choices.addView(cancel,new LinearLayout.LayoutParams(0,dp(50),1));
+    TextView confirm = label(action,15,0xff09111e);
+    confirm.setGravity(Gravity.CENTER);
+    GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        new int[]{0xffdceaff,0xff99bfff});
+    fill.setCornerRadius(dp(16));
+    confirm.setBackground(fill);
+    confirm.setFilterTouchesWhenObscured(true);
+    confirm.setOnClickListener(v -> {
+      if (resolved[0] || sheet != dialog || !dialog.isShowing()) return;
+      resolved[0] = true;
+      v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+      dialog.dismiss();
+      if (open && !suspended) accept.run(); else reject.run();
+    });
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,dp(50),1);
+    lp.leftMargin = dp(10);
+    choices.addView(confirm,lp);
+    body.addView(choices);
+  }
+
   private boolean portalVisible(WebView tab) {
     String url = tab.getUrl();
     return open && !suspended && web == tab && !privateNames.containsKey(tab)
@@ -969,12 +1011,9 @@ final class InAppBrowserOverlay {
           String request = message.getData();
           if (request == null || !request.matches("view:[0-9]{1,10}")) return;
           String prefix = request.substring(5) + ":";
-          new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
-              .setTitle("View testnet account?")
-              .setMessage("Share your public Arxon Testnet address and displayed balance with app.arxonchain.org for this page. This cannot sign transactions.")
-              .setNegativeButton("Cancel", (dialog, which) -> reply.postMessage(prefix + "cancel"))
-              .setOnCancelListener(dialog -> reply.postMessage(prefix + "cancel"))
-              .setPositiveButton("Share", (dialog, which) -> {
+          consent("Connect wallet", "app.arxonchain.org  ·  Arxon Testnet",
+              "Allow this page to view your public address and balance. This does not allow signatures or transfers.",
+              "Connect", () -> {
                 Bridge bridge = activity.getBridge();
                 if (!portalVisible(source) || bridge == null || bridge.getWebView() == null) {
                   reply.postMessage(prefix + "cancel");
@@ -983,7 +1022,7 @@ final class InAppBrowserOverlay {
                 bridge.getWebView().evaluateJavascript(
                     "window.__arxonPublicTestnet?.() || null",
                     value -> reply.postMessage(prefix + (portalVisible(source) && value != null ? value : "null")));
-              }).show();
+              }, () -> reply.postMessage(prefix + "cancel"));
         });
       WebViewCompat.addDocumentStartJavaScript(tab, script, origins);
     } catch (java.io.IOException | RuntimeException unavailable) {

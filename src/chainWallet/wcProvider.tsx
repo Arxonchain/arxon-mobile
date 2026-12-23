@@ -51,16 +51,17 @@ type WcState = {
 const Ctx = createContext<WcState | null>(null);
 
 export function WcProvider({ children }: { children: ReactNode }) {
-  const { address, mnemonic, rpcUrl, ready: walletReady } = useChainWallet();
-  const [projectId, setProjectIdState] = useState('');
+  const { address, mnemonic, rpcUrl, accountIndex, locked, ready: walletReady } = useChainWallet();
+  const defaultProject = import.meta.env.VITE_WC_PROJECT_ID || 'ad97f37c7b1d18d86464a0f3d65c5db2';
+  const [projectId, setProjectIdState] = useState<string>(defaultProject);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<WcSessionRow[]>([]);
   const [proposal, setProposal] = useState<WcProposal | null>(null);
   const [request, setRequest] = useState<WcRequest | null>(null);
   const [busy, setBusy] = useState(false);
-  const deps = useRef({ address, mnemonic, rpcUrl });
-  deps.current = { address, mnemonic, rpcUrl };
+  const deps = useRef({ address, mnemonic, rpcUrl, accountIndex });
+  deps.current = { address: locked ? null : address, mnemonic: locked ? null : mnemonic, rpcUrl, accountIndex };
 
   const refreshSessions = useCallback(() => {
     setSessions(listSessions());
@@ -77,6 +78,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
     refreshSessions();
   }, [refreshSessions]);
 
+  const starting = useRef<{ id: string; promise: ReturnType<typeof initWalletKit> } | null>(null);
   const bindKit = useCallback(
     async (id: string) => {
       if (typeof window === 'undefined') return;
@@ -85,7 +87,12 @@ export function WcProvider({ children }: { children: ReactNode }) {
         setReady(false);
         return;
       }
-      const kit = await initWalletKit(trimmed);
+      const task = starting.current?.id === trimmed ? starting.current :
+        { id: trimmed, promise: initWalletKit(trimmed) };
+      starting.current = task;
+      const kit = await task.promise.finally(() => {
+        if (starting.current === task) starting.current = null;
+      });
       if (boundId.current !== trimmed) {
         kit.on('session_proposal', onProposal);
         kit.on('session_request', onRequest);
@@ -104,8 +111,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
     (async () => {
       const saved =
         (await storage.getWcProjectId())?.trim() ||
-        (typeof import.meta !== 'undefined' ? (import.meta.env.VITE_WC_PROJECT_ID as string | undefined) : '') ||
-        'ad97f37c7b1d18d86464a0f3d65c5db2';
+        defaultProject;
       if (cancelled) return;
       setProjectIdState(saved);
       if (!saved) return;
@@ -160,16 +166,28 @@ export function WcProvider({ children }: { children: ReactNode }) {
 
   // The native overlay forwards only explicit Portal link taps. WalletKit
   // still requires separate approval for the session and every request.
+  const pairing = useRef(false);
+  const availableForPair = useRef(false);
+  availableForPair.current = !!(walletReady && !locked && address && !busy && !proposal && !request);
   useEffect(() => {
-    const receive = (event: Event) => {
+    const receive = async (event: Event) => {
       const uri = (event as CustomEvent<unknown>).detail;
-      if (!ready || busy || !address || proposal || request || typeof uri !== 'string' ||
+      if (pairing.current || !availableForPair.current || typeof uri !== 'string' ||
           uri.length > 2048 || !/^wc:[a-f0-9]{64}@2\?/i.test(uri)) return;
-      void pair(uri).catch(() => setError('Pairing failed. Try a new code.'));
+      pairing.current = true;
+      try {
+        // A first pairing tap can arrive before WalletKit has finished starting.
+        if (!ready) await bindKit(projectId);
+        if (availableForPair.current && wcReady()) await pair(uri);
+      } catch {
+        setError('WalletConnect could not pair. Reopen the Portal and try a new link.');
+      } finally {
+        pairing.current = false;
+      }
     };
     window.addEventListener('arxon:pair', receive);
     return () => window.removeEventListener('arxon:pair', receive);
-  }, [ready, busy, address, proposal, request, pair]);
+  }, [ready, projectId, bindKit, pair]);
 
   const promptOpen = Boolean(proposal || request);
   useEffect(() => {
@@ -232,7 +250,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
 
   const approveRequest = useCallback(async () => {
     if (!request) return;
-    const { mnemonic: phrase, address: addr, rpcUrl: rpc } = deps.current;
+    const { mnemonic: phrase, address: addr, rpcUrl: rpc, accountIndex: index } = deps.current;
     if (!phrase || !addr) throw new Error('No wallet');
     setBusy(true);
     setError(null);
@@ -241,6 +259,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
         mnemonic: phrase,
         address: addr,
         rpcUrl: rpc,
+        accountIndex: index,
       });
       await getWalletKit().respondSessionRequest({
         topic: request.topic,

@@ -1,13 +1,12 @@
 // Only installed in regular tabs on the first party Portal. No signing interface.
 (() => {
   if (window !== window.top || location.origin !== 'https://app.arxonchain.org' || !window.ArxonAccount) return;
-  let account = null, pending = null, panel, sequence = 0;
+  let account = null, pending = null, sequence = 0;
   const events = new EventTarget();
   const error = (code, message) => Object.assign(new Error(message), {code});
   function clear() {
     pending?.('cancel');
     account = null;
-    panel?.remove();
     events.dispatchEvent(new CustomEvent('accountsChanged', {detail: []}));
   }
   function requestAccount() {
@@ -65,44 +64,34 @@
   if (!window.ethereum) window.ethereum = provider;
   window.addEventListener('pagehide', clear);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
-  // The hosted Portal currently starts WalletConnect immediately. Offer a choice first.
-  document.addEventListener('click', e => {
-    const target = e.target.closest?.('#connect, #link');
-    if (!target || !e.isTrusted || !/^connect wallet$/i.test(target.textContent.trim())) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    panel?.remove();
-    panel = document.createElement('dialog');
-    panel.style.cssText = 'width:min(90vw,380px);padding:20px;border:1px solid #303843;background:#101216;color:white;border-radius:22px;margin:auto';
-    const info = document.createElement('p');
-    info.style.cssText = 'line-height:1.55;overflow-wrap:anywhere;margin:0 0 14px';
-    panel.append(info);
-    const button = (label, action) => {
-      const b = document.createElement('button');
-      b.textContent = label;
-      b.style.cssText = 'width:100%;margin-top:8px;border:0;border-radius:14px;padding:14px;color:#f6f8ff;background:#222832';
-      b.onclick = action;
-      panel.append(b);
-      return b;
-    };
-    const direct = button('', async () => {
-      if (account) return clear();
-      direct.disabled = true;
-      try { await requestAccount(); update(); }
-      catch (err) { info.textContent = err.message; }
-      finally { direct.disabled = false; }
-    });
-    direct.style.background = '#a5c6ff';
-    direct.style.color = '#09111e';
-    function update() {
-      info.textContent = account ? 'Arxon Testnet · View only · Wallet snapshot ' + account.balance + ' tARX · ' + account.address :
-        'View your public testnet account on this phone. Use WalletConnect for signing.';
-      direct.textContent = account ? 'Disconnect account' : 'Connect on this phone';
+
+  // Keep the Portal's own handlers so it receives the provider, account and disconnect events.
+  function decorate() {
+    const wc = document.getElementById('wc');
+    if (!wc) return;
+    const scope = wc.closest('dialog, [role="dialog"], #content') || wc.parentElement;
+    if (!scope) return;
+    const browser = Array.from(scope.querySelectorAll('button')).find(b =>
+      b.dataset.arxonLocal || /^browser wallet$/i.test(b.textContent.trim()));
+    if (browser && !browser.dataset.arxonLocal && window.ethereum === provider) {
+      browser.dataset.arxonLocal = 'true';
+      browser.textContent = 'Arxon Wallet · View only';
+      browser.style.cssText = 'display:block;width:100%;min-height:48px;border:0;border-radius:16px;background:linear-gradient(150deg,#dceaff,#99bfff);color:#09111e;font-weight:650;margin:8px 0';
+      wc.style.cssText = 'display:block;width:100%;min-height:48px;border:1px solid #303846;border-radius:16px;background:#1b202a;color:#edf4ff;margin:8px 0';
     }
-    update();
-    button('WalletConnect', () => { clear(); target.click(); });
-    button('Close', () => panel.close());
-    document.body.append(panel);
-    panel.showModal();
-  }, true);
+    const failed = /relay is taking longer|relay connection failed|relay timed out/i.test(scope.textContent);
+    const retry = scope.querySelector('[data-arxon-retry]');
+    if (!failed) { retry?.remove(); return; }
+    if (retry) return;
+    const reset = document.createElement('button');
+    reset.dataset.arxonRetry = 'true';
+    reset.textContent = 'Reload Portal to retry WalletConnect';
+    reset.style.cssText = 'width:100%;min-height:46px;padding:10px;margin-top:12px;background:#172338;border:1px solid #334969;border-radius:14px;color:#c6dcff';
+    reset.onclick = () => location.reload();
+    scope.append(reset);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    decorate();
+    new MutationObserver(decorate).observe(document.body, {childList:true, subtree:true, characterData:true});
+  }, {once:true});
 })();

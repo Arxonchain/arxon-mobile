@@ -161,70 +161,61 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
 
 function Request({ id, go, back }: { id: string; go: Go; back?: () => void }) {
   const live = useLiveFrame();
-  const pay = id === 'dapp-tx';
-  const peer = live?.app ? live.wcPeer : null;
-  const host = peer?.url ? peer.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : 'dapp';
-  const title = pay ? 'Approve transaction' : 'Connection request';
-  const body = peer
-    ? pay
-      ? `${peer.name} wants to send from ${live?.accountLabel ?? 'Account 01'}.`
-      : `${peer.name} wants to connect to your wallet.`
-    : pay
-      ? 'This dapp wants to send from Account 01.'
-      : 'This dapp wants to connect to your wallet.';
-  const close = () => {
-    if (live?.app) {
-      void live.rejectWc().finally(() => go('home', false));
+  const pay = live?.app ? live.wcKind === 'request' : id === 'dapp-tx';
+  const peer = live?.wcPeer;
+  const [working, setWorking] = useState(false);
+  const [failure, setFailure] = useState('');
+  const submitting = useRef(false);
+  const [original] = useState(live?.wcReview?.key);
+  const changed = !!live?.app && (!original || original !== live.wcReview?.key);
+  const disabled = working || !!live?.wcReview?.busy;
+  const decide = async (allow: boolean) => {
+    if (submitting.current || disabled || (changed && allow)) return;
+    if (!live?.app) {
+      if (!allow && back) back();
+      else go(allow && pay ? 'send-success' : 'home');
       return;
     }
-    back ? back() : go(pay ? 'home-funded' : 'home', false);
-  };
-  const confirm = () => {
-    if (live?.app) {
-      void live.approveWc().then(() => go('home', false)).catch(() => go('home', false));
-      return;
+    if (changed) { go('home', false); return; }
+    submitting.current = true;
+    setWorking(true);
+    try {
+      if (allow) await live.approveWc();
+      else await live.rejectWc();
+      go('home', false);
+    } catch {
+      setFailure('Could not finish the request. Check the Portal before trying again.');
+    } finally {
+      submitting.current = false;
+      setWorking(false);
     }
-    go(pay ? 'send-success' : 'home');
   };
+  const action: CSSProperties = {flex:1, minHeight:50, borderRadius:16, fontSize:15, fontWeight:650, border:0, fontFamily:font.sans};
   return (
     <Screen clock="ready">
-      <div style={{ position: 'absolute', inset: 0, background: '#0b0f16' }}>
-        <div style={{ position: 'absolute', left: 18, top: 60, width: 354, height: 36, borderRadius: 10, background: '#1c2025' }} />
-        <div style={{ position: 'absolute', left: 18, top: 120, width: 354, height: 150, borderRadius: 16, background: '#1c2025' }} />
-        <div style={{ position: 'absolute', left: 18, top: 292, width: 354, height: 56, borderRadius: 12, background: '#1c2025' }} />
-        <div style={{ position: 'absolute', left: 18, top: 360, width: 354, height: 56, borderRadius: 12, background: '#1c2025' }} />
-      </div>
-      <button type="button" aria-label="Close" onClick={close} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.62)', border: 'none' }} />
-      <div style={{ position: 'absolute', left: 0, top: 284, width: 390, height: 560, boxSizing: 'border-box', background: '#11161f', border: '1px solid #2a3447', borderRadius: '24px 24px 0 0' }}>
-        <div style={{ position: 'absolute', left: 174, top: 9, width: 40, height: 4, borderRadius: 2, background: '#2a3447' }} />
-        <div style={{ position: 'absolute', left: 166, top: 31, width: 56, height: 56, borderRadius: 28, background: '#1c2025', border: '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#accafe', fontWeight: 700, fontSize: 24 }}>S</div>
-        <h1 style={{ ...center, top: 101, left: 24, width: 342, fontSize: 22, fontWeight: 700, color: '#fff' }}>{title}</h1>
-        <div style={{ position: 'absolute', left: 109, top: 139, width: 170, height: 30, borderRadius: 15, background: '#1c2025', border: '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          <img src={art('lock.svg')} alt="" width={14} height={14} />
-          <span style={{ fontWeight: 500, fontSize: 13 }}>{host.length > 18 ? `${host.slice(0, 16)}…` : host}</span>
+      <section role="dialog" aria-modal="true" aria-labelledby="wc-title" className="arx-payment-sheet"
+        style={{position:'absolute',bottom:0,width:'100%',maxHeight:'86%',boxSizing:'border-box',display:'flex',flexDirection:'column',borderRadius:'26px 26px 0 0',background:'#101216',border:'1px solid #2b313b',padding:'18px 18px calc(24px + env(safe-area-inset-bottom, 0px))'}}>
+        <div style={{fontSize:13,color:'#accafe'}}>WalletConnect · Arxon Testnet</div>
+        <h1 id="wc-title" style={{fontSize:23,fontWeight:700,margin:'8px 0 14px'}}>{pay ? 'Review request' : 'Connect wallet'}</h1>
+        <div style={{overflowY:'auto',overflowWrap:'anywhere',fontSize:14,lineHeight:1.5}}>
+          <div style={{background:'#1a1e25',borderRadius:16,padding:14}}>
+            <strong>{peer?.name || 'WalletConnect'}</strong>
+            <div dir="ltr" style={{color:'#bbcadf'}}>{peer?.url || 'Origin unavailable'}</div>
+            <div style={{borderTop:'1px solid #313741',marginTop:12,paddingTop:12}}>{live?.accountLabel ?? 'Account 01'}</div>
+            <div style={{color:'#bbcadf',fontSize:13}}>{live?.address}</div>
+          </div>
+          {pay ? <>
+            <p style={{margin:'12px 0'}}>{live?.wcReview?.method} · {peer?.detail || 'Review all parameters below'}</p>
+            <pre dir="ltr" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12,color:'#d3def2'}}>{live?.wcReview?.params}</pre>
+            <p style={{color:'#f0c991'}}>Network fee not estimated. Only approve requests you understand.</p>
+          </> : <p style={{margin:'12px 0',color:'#c3ccda'}}>Share your public address. Each signature or transaction needs your approval.</p>}
+          {(changed || failure) && <p role="alert">{changed ? 'Request changed or expired. Close to review again.' : failure}</p>}
         </div>
-        <p style={{ ...center, top: 183, left: 24, width: 342, fontSize: 14, color: '#8b9097' }}>
-          {body}
-        </p>
-        <div style={{ position: 'absolute', left: 17, top: 217, width: 354, height: 150, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 14 }}>
-          <Perm icon="check.svg" tone="ok">{pay ? (peer?.detail || 'Send from this wallet') : 'See your public address'}</Perm>
-          <div style={{ position: 'absolute', left: 15, top: 49, width: 322, height: 1, background: '#2a3447' }} />
-          <Perm icon="check.svg" tone="ok" top={50}>{pay ? 'Network fee 0.0004 ARX' : 'Ask you to approve transactions'}</Perm>
-          <div style={{ position: 'absolute', left: 15, top: 99, width: 322, height: 1, background: '#2a3447' }} />
-          <Perm icon="shield.svg" tone="idle" top={100}>{pay ? 'Sent privately · amount hidden' : 'Balances stay hidden in Private mode'}</Perm>
+        <div style={{display:'flex',gap:10,marginTop:14}}>
+          <button type="button" disabled={disabled} onClick={() => void decide(false)} style={{...action,background:'#222832',color:'#fff'}}>{changed ? 'Close' : 'Reject'}</button>
+          <button type="button" disabled={disabled || changed} onClick={() => void decide(true)} style={{...action,background:'linear-gradient(150deg,#dceaff,#99bfff)',color:'#09111e',opacity:changed ? .45 : 1}}>{working ? 'Please wait…' : pay ? 'Approve' : 'Connect'}</button>
         </div>
-        <div style={{ position: 'absolute', left: 17, top: 383, width: 354, height: 56, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px' }}>
-          <img src={art('avatar.svg')} alt="" width={32} height={32} />
-          <span>
-            <span style={{ display: 'block', fontWeight: 600, fontSize: 15 }}>{live?.accountLabel ?? 'Account 01'}</span>
-            <span style={{ display: 'block', color: '#8b9097', fontSize: 12 }}>{live?.address ? `${live.address.slice(0, 6)}…${live.address.slice(-4)}` : live?.app ? '' : 'arx1q8x4…t7c2n4p'}</span>
-          </span>
-          <span style={{ flex: 1 }} />
-          <img src={art('chev-down.svg')} alt="" width={18} height={18} />
-        </div>
-        <button type="button" onClick={close} style={{ ...pair, left: 17, background: 'transparent', color: '#fff', border: '1px solid #2a3447' }}>{pay ? 'Reject' : 'Cancel'}</button>
-        <button type="button" onClick={confirm} style={{ ...pair, left: 200, background: '#accafe', color: '#0c1018', border: 'none' }}>{pay ? 'Approve' : 'Connect'}</button>
-      </div>
+      </section>
     </Screen>
   );
 }
@@ -349,17 +340,6 @@ function AppRow({ mark, title, detail, action, danger, onAction }: { mark: strin
   );
 }
 
-function Perm({ icon, tone, top = 0, children }: { icon: string; tone: 'ok' | 'idle'; top?: number; children: ReactNode }) {
-  return (
-    <div style={{ position: 'absolute', left: 0, top, height: 50, width: 354, display: 'flex', alignItems: 'center', gap: 12, padding: '0 16px', boxSizing: 'border-box' }}>
-      <span style={{ width: 24, height: 24, borderRadius: 12, background: tone === 'ok' ? '#12261d' : '#2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 24px' }}>
-        <img src={art(icon)} alt="" width={14} height={14} />
-      </span>
-      <span style={{ fontWeight: 500, fontSize: 14 }}>{children}</span>
-    </div>
-  );
-}
-
 function Mark() {
   return (
     <div style={{ position: 'absolute', left: 151, top: 151, width: 89, height: 89, borderRadius: 44.5, background: '#5c94f4', padding: 2, boxSizing: 'border-box' }}>
@@ -413,4 +393,3 @@ const bioChip: CSSProperties = {
   padding: '0 10px',
   boxShadow: '0 10px 28px rgba(0,0,0,0.18)',
 };
-const pair: CSSProperties = { position: 'absolute', top: 463, width: 171, height: 55, borderRadius: 8, fontFamily: font.sans, fontWeight: 600, fontSize: 16, cursor: 'pointer' };

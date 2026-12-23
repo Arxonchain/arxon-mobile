@@ -10,7 +10,7 @@ import {
   type Address,
   type Hex,
 } from 'viem';
-import { mnemonicToAccount } from 'viem/accounts';
+import { resolveAccount } from './keys';
 
 import { ARXON, ARXON_CAIP, walletClient } from './chain';
 import { debugWalletLog } from './debugWalletIngest';
@@ -41,7 +41,7 @@ const WC_METHODS = [
 const METADATA = {
   name: 'Arxon',
   description: 'Arxon wallet · chain 7171',
-  url: 'https://arxonchain.xyz',
+  url: 'https://arxonchain.org',
   icons: [] as string[],
 };
 
@@ -251,7 +251,7 @@ function chainOk(chainId: string): boolean {
 
 export async function executeWcRequest(
   req: WcRequest,
-  input: { mnemonic: string; address: Address; rpcUrl: string }
+  input: { mnemonic: string; address: Address; rpcUrl: string; accountIndex: number }
 ): Promise<unknown> {
   const { method, params } = req.params.request;
   const chainId = req.params.chainId;
@@ -268,7 +268,14 @@ export async function executeWcRequest(
     throw new Error(`Dapp asked for ${chainId}. This wallet is chain 7171.`);
   }
 
-  const account = mnemonicToAccount(input.mnemonic.trim());
+  const session = getWalletKit().getActiveSessions()[req.topic];
+  if (!session || session.expiry <= Date.now() / 1000 ||
+      !Object.values(session.namespaces).some(ns =>
+        ns.methods.includes(method) && ns.accounts.some(a =>
+          a.toLowerCase() === (ARXON_CAIP + ':' + input.address).toLowerCase()))) {
+    throw new Error('Reconnect this account and check the requested permissions.');
+  }
+  const account = resolveAccount(input.mnemonic, input.accountIndex);
   if (account.address.toLowerCase() !== input.address.toLowerCase()) {
     throw new Error('Wallet account mismatch');
   }
@@ -297,7 +304,7 @@ export async function executeWcRequest(
   }
 }
 
-function signPersonal(account: ReturnType<typeof mnemonicToAccount>, raw: unknown) {
+function signPersonal(account: ReturnType<typeof resolveAccount>, raw: unknown) {
   if (typeof raw !== 'string') throw new Error('personal_sign missing message');
   if (isHex(raw)) {
     return account.signMessage({ message: { raw } });
@@ -305,13 +312,13 @@ function signPersonal(account: ReturnType<typeof mnemonicToAccount>, raw: unknow
   return account.signMessage({ message: raw });
 }
 
-function signHash(account: ReturnType<typeof mnemonicToAccount>, raw: unknown) {
+function signHash(account: ReturnType<typeof resolveAccount>, raw: unknown) {
   if (typeof raw !== 'string' || !isHex(raw)) throw new Error('eth_sign missing data');
   if (raw.length === 66) return account.sign({ hash: raw });
   return account.signMessage({ message: { raw } });
 }
 
-function signTyped(account: ReturnType<typeof mnemonicToAccount>, raw: unknown) {
+function signTyped(account: ReturnType<typeof resolveAccount>, raw: unknown) {
   const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (!data || typeof data !== 'object') throw new Error('typed data missing');
   const typed = data as {
@@ -373,11 +380,11 @@ function txArgs(fields: TxFields, address: Address) {
 
 async function sendTx(
   params: unknown,
-  input: { mnemonic: string; address: Address; rpcUrl: string }
+  input: { mnemonic: string; address: Address; rpcUrl: string; accountIndex: number }
 ): Promise<Hex> {
   const fields = readTx(params);
   const args = txArgs(fields, input.address);
-  const client = walletClient(input.rpcUrl, input.mnemonic);
+  const client = walletClient(input.rpcUrl, input.mnemonic, input.accountIndex);
   let hash: Hex;
   try {
     hash = await client.sendTransaction(args as unknown as Parameters<typeof client.sendTransaction>[0]);
@@ -404,11 +411,11 @@ async function sendTx(
 
 async function signTx(
   params: unknown,
-  input: { mnemonic: string; address: Address; rpcUrl: string }
+  input: { mnemonic: string; address: Address; rpcUrl: string; accountIndex: number }
 ): Promise<Hex> {
   const fields = readTx(params);
   const args = txArgs(fields, input.address);
-  const client = walletClient(input.rpcUrl, input.mnemonic);
+  const client = walletClient(input.rpcUrl, input.mnemonic, input.accountIndex);
   return client.signTransaction(args as unknown as Parameters<typeof client.signTransaction>[0]);
 }
 
