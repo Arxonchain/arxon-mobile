@@ -59,7 +59,7 @@ function NavTabLink({
               position: 'absolute',
               inset: 0,
               borderRadius: 22,
-              background: '#ffffff',
+              background: 'linear-gradient(150deg,#dceaff,#99bfff)',
               boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
             }}
           />

@@ -1,7 +1,7 @@
 import { openInAppBrowse, safeBrowseUrl } from '@/walletFigma/flow/inAppBrowse';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarDays, Check, Flame, ListChecks, Star, Users, Youtube,
+  CalendarDays, Check, ChevronDown, Flame, ListChecks, Star, Users, Youtube,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePoints } from '@/hooks/usePoints';
@@ -457,13 +457,25 @@ export default function TasksV2() {
                 );
               })}
               {shown.length > LIST_CAP ? (
-                <div style={{ margin: 10, borderRadius: 16, border: "1px solid #303744", background: "#161b23" }}>
-                <TokenRow
-                  title={showAll ? 'See less' : 'See more'}
-                  sub={showAll ? 'Show the first 5' : `${hiddenCount} more in this list`}
+                <button
+                  type="button"
+                  aria-expanded={showAll}
                   onClick={() => setShowAll((v) => !v)}
-                />
-                </div>
+                  style={{
+                    width: '100%', boxSizing: 'border-box', minHeight: 52,
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    gap: 12, margin: '8px 0 4px', padding: '12px 16px',
+                    border: '1px solid #303744', borderRadius: 16,
+                    background: '#161b23', color: '#f6f9ff', cursor: 'pointer',
+                    fontFamily: 'inherit', fontSize: 14, fontWeight: 600,
+                  }}
+                >
+                  <span>{showAll ? 'See less' : 'See more'}</span>
+                  <span style={{display:'flex', alignItems:'center', gap:8, color:'#b4cffb', fontSize:13, fontWeight:500}}>
+                    {showAll ? `First ${LIST_CAP}` : `${hiddenCount} ${hiddenCount === 1 ? 'task' : 'tasks'}`}
+                    <ChevronDown aria-hidden="true" size={18} style={{transform:showAll ? 'rotate(180deg)' : undefined}} />
+                  </span>
+                </button>
               ) : null}
             </GlassSheet>
           )}
