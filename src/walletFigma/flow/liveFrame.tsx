@@ -1,3 +1,4 @@
+import { usePortalDirect } from '@/chainWallet/portalDirect';
 import { largestSpend } from './vaultAmount';
 import { labV2 } from '@/chainWallet/labV2';
 import type { TxPhase, TxPhaseFn } from '@/chainWallet/clocks';
@@ -385,6 +386,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   );
   const [balTick, setBalTick] = useState(0);
   const [testnetAdded, setTestnetAdded] = useState(() => sessionStore.testnetAdded());
+  usePortalDirect(wallet, document.documentElement.hasAttribute('data-arxon-candidate') && testnetAdded && !wc?.proposal && !wc?.request);
   const [vaultTokens, setVaultTokens] = useState<VaultHolding[]>([]);
   const [flight, setFlight] = useState<TxFlight | null>(null);
   const [notices, setNotices] = useState<WalletNotice[]>([]);

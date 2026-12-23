@@ -65,6 +65,7 @@ final class InAppBrowserOverlay {
   private boolean suspended;
 
   void dispose() {
+    revokePortal();
     hideSheet();
     if (backCallback != null) backCallback.remove();
     open = false;
@@ -73,7 +74,7 @@ final class InAppBrowserOverlay {
 
   void walletPrompt(boolean active) {
     if (root == null || !open || suspended == active) return;
-    if (active) hideSheet();
+    if (active) { revokePortal(); hideSheet(); }
     suspended = active;
     root.setVisibility(active ? View.GONE : View.VISIBLE);
     if (backCallback != null) backCallback.setEnabled(!active);
@@ -88,6 +89,7 @@ final class InAppBrowserOverlay {
   private void minimizeTabs() {
     if (!open || suspended || web == null) return;
     hideSheet();
+    revokePortal();
     minimized = true;
     open = false;
     web.onPause();
@@ -144,6 +146,7 @@ final class InAppBrowserOverlay {
   }
 
   void close() {
+    revokePortal();
     hideSheet();
     boolean wasOpen = open || minimized;
     minimized = false;
@@ -419,6 +422,7 @@ final class InAppBrowserOverlay {
       @Override
       public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
         if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
+        revokePortal();
         hideSheet();
         if (!urlField.hasFocus()) { urlField.setText(url == null ? "" : url); urlField.setSelection(0); }
         progress.setProgress(8);
@@ -506,6 +510,7 @@ final class InAppBrowserOverlay {
   }
 
   private void selectTab(WebView tab) {
+    revokePortal();
     if (!tabs.contains(tab)) return;
     homePanel.setVisibility(View.GONE);
     web = tab;
@@ -990,11 +995,88 @@ final class InAppBrowserOverlay {
   }
 
   private boolean portalVisible(WebView tab) {
+    if (tab == null) return false;
     String url = tab.getUrl();
     return open && !suspended && web == tab && !privateNames.containsKey(tab)
         && homePanel.getVisibility() != View.VISIBLE && url != null
         && "https".equals(Uri.parse(url).getScheme())
         && "app.arxonchain.org".equals(Uri.parse(url).getEncodedAuthority());
+  }
+
+  // One active document grant and one outstanding review. Never accept an approval from web content.
+  private WebView grantedPage;
+  private String grantedAddress;
+  private String grant;
+  private volatile String portalId;
+  private String portalPrefix;
+  private String portalMethod;
+  private androidx.webkit.JavaScriptReplyProxy portalReply;
+  private boolean reviewing;
+  private volatile boolean approved;
+
+  boolean portalApproved(String id) { return portalCurrent(id) && approved; }
+
+  boolean portalCurrent(String id) {
+    return id != null && id.equals(portalId);
+  }
+
+  private void revokePortal() {
+    if (portalId != null) portalFinish(portalId,"cancel");
+    grantedPage = null;
+    grant = grantedAddress = null;
+  }
+
+  void portalFinish(String id, String value) {
+    if (!portalCurrent(id)) return;
+    boolean signature = "personal_sign".equals(portalMethod);
+    if (!(approved && portalVisible(grantedPage) && value != null &&
+        value.matches(signature ? "0x[0-9a-fA-F]{130}" : "0x[0-9a-fA-F]{64}")) &&
+        !"unavailable".equals(value) && !"failed".equals(value)) value = "cancel";
+    portalId = null;
+    if (reviewing && !approved) hideSheet();
+    portalReply.postMessage(portalPrefix + value);
+    portalReply = null;
+    reviewing = approved = false;
+  }
+
+  void portalReview(String id, String detail) {
+    if (!portalCurrent(id) || reviewing || !portalVisible(grantedPage) || detail == null || detail.length()>1024) return;
+    reviewing = true;
+    boolean signature = "personal_sign".equals(portalMethod);
+    consent(signature ? "Sign message" : "Review transfer", "app.arxonchain.org  ·  Arxon Testnet",
+      detail, signature ? "Sign" : "Send tARX", () -> {
+        if (!portalCurrent(id) || !portalVisible(grantedPage) || activity.isFinishing()) {
+          portalFinish(id,"cancel");
+          return;
+        }
+        approved = true;
+        notifyJs("window.dispatchEvent(new CustomEvent('arxon:approve',{detail:" + jsString(id) + "}))");
+      }, () -> portalFinish(id,"cancel"));
+  }
+
+  private void portalRequest(WebView source, String request, androidx.webkit.JavaScriptReplyProxy reply) {
+    try {
+      org.json.JSONObject data = new org.json.JSONObject(request);
+      if (source != grantedPage || grant == null || !grant.equals(data.optString("grant"))) return;
+      String method = data.getString("method");
+      if ("disconnect".equals(method)) { revokePortal(); return; }
+      String seq = data.getString("id");
+      if (!seq.matches("[0-9]{1,10}")) return;
+      if (portalId != null || !("personal_sign".equals(method) || "eth_sendTransaction".equals(method))) {
+        reply.postMessage(seq + ":cancel");
+        return;
+      }
+      String id = java.util.UUID.randomUUID().toString();
+      org.json.JSONObject payload = new org.json.JSONObject().put("id",id).put("owner",grantedAddress)
+          .put("method",method).put("params",data.getJSONArray("params"));
+      portalReply = reply;
+      portalMethod = method;
+      portalPrefix = seq + ":";
+      portalId = id;
+      notifyJs("window.dispatchEvent(new CustomEvent('arxon:prepare',{detail:JSON.parse("
+          + org.json.JSONObject.quote(payload.toString()) + ")}))");
+      source.postDelayed(() -> portalFinish(id,approved ? "failed" : "cancel"),90000);
+    } catch (org.json.JSONException ignored) { /* malformed request */ }
   }
 
   private void installPortal(WebView tab) {
@@ -1009,10 +1091,14 @@ final class InAppBrowserOverlay {
           if (!mainFrame || !PORTAL.equals(origin.toString()) || !portalVisible(source)
               || message.getType() != androidx.webkit.WebMessageCompat.TYPE_STRING) return;
           String request = message.getData();
-          if (request == null || !request.matches("view:[0-9]{1,10}")) return;
+          if (activity.getPackageName().equals("xyz.arxonchain.app.recoverya") && request != null && request.length() <= 4096 && request.startsWith("{")) {
+            portalRequest(source, request, reply);
+            return;
+          }
+          if (request == null || portalId != null || !request.matches("view:[0-9]{1,10}")) return;
           String prefix = request.substring(5) + ":";
           consent("Connect wallet", "app.arxonchain.org  ·  Arxon Testnet",
-              "Allow this page to view your public address and balance. This does not allow signatures or transfers.",
+              "Allow this page to view your public address and balance. Every message or tARX transfer requires separate approval.",
               "Connect", () -> {
                 Bridge bridge = activity.getBridge();
                 if (!portalVisible(source) || bridge == null || bridge.getWebView() == null) {
@@ -1021,7 +1107,24 @@ final class InAppBrowserOverlay {
                 }
                 bridge.getWebView().evaluateJavascript(
                     "window.__arxonPublicTestnet?.() || null",
-                    value -> reply.postMessage(prefix + (portalVisible(source) && value != null ? value : "null")));
+                    value -> {
+                      try {
+                        if (portalVisible(source) && value != null && value.startsWith("{")) {
+                          org.json.JSONObject result = new org.json.JSONObject(value);
+                          String owner = result.getString("address");
+                          if (owner.matches("0x[a-fA-F0-9]{40}")) {
+                            revokePortal();
+                            grantedPage = source;
+                            grantedAddress = owner;
+                            grant = java.util.UUID.randomUUID().toString();
+                            result.put("grant",grant);
+                            reply.postMessage(prefix + result.toString());
+                            return;
+                          }
+                        }
+                      } catch (org.json.JSONException ignored) {}
+                      reply.postMessage(prefix + "null");
+                    });
               }, () -> reply.postMessage(prefix + "cancel"));
         });
       WebViewCompat.addDocumentStartJavaScript(tab, script, origins);

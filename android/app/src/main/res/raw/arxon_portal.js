@@ -1,10 +1,11 @@
-// Only installed in regular tabs on the first party Portal. No signing interface.
+// Only installed in regular tabs on the first party Portal. Every signature requires a separate wallet approval.
 (() => {
   if (window !== window.top || location.origin !== 'https://app.arxonchain.org' || !window.ArxonAccount) return;
   let account = null, pending = null, sequence = 0;
   const events = new EventTarget();
   const error = (code, message) => Object.assign(new Error(message), {code});
   function clear() {
+    if (account?.grant) window.ArxonAccount.postMessage(JSON.stringify({method:'disconnect',grant:account.grant}));
     pending?.('cancel');
     account = null;
     events.dispatchEvent(new CustomEvent('accountsChanged', {detail: []}));
@@ -64,6 +65,29 @@
       throw error(-32000, 'Arxon Testnet is unavailable. Try again shortly.');
     } finally { clearTimeout(timer); }
   }
+  function review(method,params) {
+    if (!account?.grant || !Array.isArray(params)) throw error(4200,'Reconnect on this phone or use WalletConnect.');
+    if (pending || !navigator.userActivation?.isActive) throw error(4001,'Tap the action again to review it.');
+    const id=String(++sequence);
+    const request=JSON.stringify({grant:account.grant,id,method,params});
+    if (request.length>4096) throw error(4200,'Use WalletConnect for contract requests.');
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>finish('failed'),95000);
+      function finish(value) {
+        clearTimeout(timer);
+        pending=null;
+        if ((method==='personal_sign' ? /^0x[0-9a-f]{130}$/i : /^0x[0-9a-f]{64}$/i).test(value)) return resolve(value);
+        if (value==='cancel') return reject(error(4001,'Request cancelled.'));
+        if (value==='unavailable') return reject(error(4200,'Check the account and testnet balance. Only short text and simple tARX transfers are supported.'));
+        reject(error(-32000,method==='eth_sendTransaction' ? 'Transfer status unknown. Check history before retrying.' : 'Signing did not finish.'));
+      }
+      pending=finish;
+      window.ArxonAccount.onmessage=e=>{
+        if (e.data.startsWith(id+':')) pending?.(e.data.slice(id.length+1));
+      };
+      window.ArxonAccount.postMessage(request);
+    });
+  }
   const listeners = new Map();
   const provider = {
     isArxon: true, chainId: '0x1c03',
@@ -74,6 +98,8 @@
         case 'eth_getBalance':
         case 'eth_blockNumber':
         case 'eth_gasPrice': return readTestnet(method, params);
+        case 'personal_sign':
+        case 'eth_sendTransaction': return review(method,params);
         case 'eth_accounts': return account ? [account.address] : [];
         case 'eth_requestAccounts': return requestAccount();
         case 'wallet_revokePermissions': clear(); return null;
@@ -109,10 +135,10 @@
       browser.textContent = 'Connect on this phone';
       const hint = document.createElement('p');
       hint.dataset.arxonHint = 'true';
-      hint.textContent = 'View your address and balance directly. Use WalletConnect for signing.';
+      hint.textContent = 'Review messages and simple tARX transfers here. Use WalletConnect for contracts.';
       hint.style.cssText = 'color:#bac7db;font-size:13px;line-height:1.5;margin:8px 0 14px;text-align:center';
       browser.after(hint);
-      browser.setAttribute('aria-label','Connect on this phone, view only');
+      browser.setAttribute('aria-label','Connect on this phone');
       browser.style.cssText = 'display:block;width:100%;min-height:48px;border:0;border-radius:16px;background:linear-gradient(150deg,#dceaff,#99bfff);color:#09111e;font-weight:650;margin:8px 0';
     }
     if (!wc) return;
@@ -125,7 +151,7 @@
     if (!failed) { retry?.remove(); return; }
     if (retry) return;
     if (browser?.dataset.arxonLocal && !browser.disabled) {
-      browser.textContent = 'Connect directly · View only';
+      browser.textContent = 'Connect directly on this phone';
     }
     const reset = document.createElement('button');
     reset.dataset.arxonRetry = 'true';

@@ -135,6 +135,30 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public boolean portalApproved(String id) {
+      return activity.inAppBrowser != null && activity.inAppBrowser.portalApproved(id);
+    }
+
+    @JavascriptInterface
+    public boolean portalCurrent(String id) {
+      return activity.inAppBrowser != null && activity.inAppBrowser.portalCurrent(id);
+    }
+
+    @JavascriptInterface
+    public void portalReview(String id, String detail) {
+      activity.runOnUiThread(() -> {
+        if (activity.inAppBrowser != null) activity.inAppBrowser.portalReview(id, detail);
+      });
+    }
+
+    @JavascriptInterface
+    public void portalFinish(String id, String result) {
+      activity.runOnUiThread(() -> {
+        if (activity.inAppBrowser != null) activity.inAppBrowser.portalFinish(id, result);
+      });
+    }
+
+    @JavascriptInterface
     public void walletPrompt(boolean active) {
       activity.runOnUiThread(() -> {
         if (activity.inAppBrowser != null) activity.inAppBrowser.walletPrompt(active);

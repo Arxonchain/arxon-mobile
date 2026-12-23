@@ -60,7 +60,7 @@ ctx.MutationObserver=class {constructor(fn){observe=fn} observe(){}};
 document.getElementById=id=>id==='wc'?wc:null;
 document.createElement=()=>({dataset:{},style:{},remove(){retry=null}});
 document.dispatchEvent(new Event('DOMContentLoaded'));
-assert.equal(local.textContent,'Connect directly · View only');
+assert.equal(local.textContent,'Connect directly on this phone');
 assert.ok(retry);
 wc.onclick();
 assert.equal(runs,1);
@@ -127,3 +127,65 @@ window.ethereum.disconnect();
 await assert.rejects(inflight,{code:4100});
 assert.equal(runs,1);
 console.log('PASS direct public reads with mocked Arxon RPC, no relay, stale account rejection and no signing');
+
+// Wallet side. No keys, RPC connections, funds or live signatures.
+const directSource=read('src/chainWallet/portalDirect.ts');
+const reviewCode=stripTypeScriptTypes(directSource.replace(/^import .*$/gm,'').replaceAll('export function','function'));
+const owner='0x'+'b'.repeat(40);
+const recipient='0x'+'a'.repeat(40);
+let approved=false, activeId='', reviews=[], replies=[], signed=0, sentTx=0, index=0;
+const fakeHost={
+  portalCurrent:id=>activeId===id, portalApproved:()=>approved,
+  portalReview:(id,msg)=>reviews.push([id,msg]),
+  portalFinish:(id,value)=>replies.push([id,value])
+};
+const fakeWindow=Object.assign(new EventTarget(),{ArxonInAppBrowser:fakeHost});
+const mockRpc={
+  getChainId:()=>7171,getCode:()=>undefined,estimateGas:()=>21000n,getGasPrice:()=>1n,
+  getTransactionCount:()=>3,getBalance:()=>30000n,sendRawTransaction:()=>{sentTx++;return 'hash'}
+};
+const fixture={window:fakeWindow,document:{visibilityState:'visible'},isAddress:a=>/^0x[a-f0-9]{40}$/.test(a),
+  useLayoutEffect:f=>f(),miningVisible:()=>false,currentPassword:()=>true,autoLockDue:()=>false,
+  sessionStore:{accountIndex:()=>index,testnetAdded:()=>true},resolveAccount:()=>({address:owner,
+  signMessage:({message})=>{signed++;return message}}),publicClient:()=>mockRpc,DEFAULT_RPC:'fixture',
+  walletClient:()=>({signTransaction:async tx=>{assert.equal(tx.chainId,7171);assert.equal(tx.gas,21000n);return 'mock'}}),
+  formatEther:n=>String(n)};
+const {parsePortal,usePortalDirect}=Function(...Object.keys(fixture),reviewCode+';return {parsePortal,usePortalDirect}')(...Object.values(fixture));
+usePortalDirect({address:owner,accountIndex:0,mnemonic:'fixture',ready:true,locked:false},true);
+const tx={from:owner,to:recipient,value:'0x2',chainId:'0x1c03'};
+for(const bad of [{data:'0xff'},{value:'0x0'},{chainId:1},{from:recipient},{to:null},{gas:'0x1'}])
+  assert.throws(()=>parsePortal('eth_sendTransaction',[{...tx,...bad}],owner));
+for(const bad of ['0x00','0x'+'01'.repeat(32),'a\nb','a\u202eb','x'.repeat(241)])
+  assert.throws(()=>parsePortal('personal_sign',[bad,owner],owner));
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+async function prepare(id,method,params){
+  approved=false;activeId=id;
+  fakeWindow.dispatchEvent(new CustomEvent('arxon:prepare',{detail:{id,owner,method,params}}));await flush();
+}
+const approve=id=>fakeWindow.dispatchEvent(new CustomEvent('arxon:approve',{detail:id}));
+await prepare('reject','personal_sign',['gm',owner]);approve('reject');await flush();assert.equal(signed,0);
+await prepare('msg','personal_sign',['0x676d',owner]);assert.match(reviews.at(-1)[1],/"gm"/);
+approved=true;approve('msg');approve('msg');await flush();assert.equal(signed,1);
+await prepare('change','eth_sendTransaction',[tx]);index=1;approved=true;approve('change');await flush();assert.equal(sentTx,0);
+index=0;await prepare('expired','eth_sendTransaction',[tx]);activeId='';approved=true;approve('expired');await flush();assert.equal(sentTx,0);
+await prepare('send','eth_sendTransaction',[tx]);assert.match(reviews.at(-1)[1],/Maximum total  21002/);
+approved=true;approve('send');approve('send');await flush();assert.equal(sentTx,1);
+assert.deepEqual(replies.at(-1),['send','hash']);
+console.log('PASS mock message and testnet transfer review, approval, expiry, account switch and duplicate taps');
+assert.match(native,/getPackageName\(\).equals\("xyz.arxonchain.app.recoverya"\)/);
+const again=rpc('eth_requestAccounts');
+window.ArxonAccount.onmessage({data:'4:'+JSON.stringify({address:owner,grant:'fixture'})});
+await again;
+const sign=()=>window.ethereum.request({method:'personal_sign',params:['gm',owner]});
+const waiting=sign();
+assert.equal(JSON.parse(sent).grant,'fixture');
+await assert.rejects(sign(),{code:4001});
+window.ArxonAccount.onmessage({data:'5:cancel'});
+await assert.rejects(waiting,{code:4001});
+const second=sign();
+const sig='0x'+'b'.repeat(130);
+window.ArxonAccount.onmessage({data:'6:'+sig});
+assert.equal(await second,sig);
+window.ethereum.disconnect();
+assert.equal(JSON.parse(sent).method,'disconnect');
+console.log('PASS Lab A bridge grant, cancellation, result validation and disconnect');
