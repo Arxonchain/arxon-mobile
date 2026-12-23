@@ -123,7 +123,67 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 
   // Keep the Portal's own handlers so it receives the provider, account and disconnect events.
+  // Lab A only. Exercise the real provider and wallet review, never auto-approve.
+  let transferCard;
+  function renderTransfer() {
+    const connected = account;
+    const sign = connected?.labTransfer && connected.grant && window.ethereum === provider &&
+      Array.from(document.querySelectorAll('button')).find(b => /^sign message$/i.test(b.textContent.trim()));
+    if (!sign) {
+      transferCard?.remove();
+      transferCard = undefined;
+      return;
+    }
+    if (transferCard?.isConnected) return;
+    const card = document.createElement('section');
+    transferCard = card;
+    card.style.cssText = 'display:block;box-sizing:border-box;width:100%;margin:16px 0;padding:16px;border:1px solid #29313e;background:#101318;border-radius:18px;color:#f6f8ff;text-align:left';
+    const title = document.createElement('strong');
+    title.textContent = 'Test transfer · Lab A';
+    const info = document.createElement('p');
+    info.style.cssText = 'font-size:13px;line-height:1.55;color:#c0cada;margin:8px 0 14px;overflow-wrap:anywhere';
+    info.textContent = 'Review 0.001 tARX to your own account on Arxon Testnet. Sending costs a network fee. Cancelling is free.';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.style.cssText = 'width:100%;min-height:46px;padding:10px;border:0;border-radius:15px;color:#0b1018;background:linear-gradient(150deg,#dceaff,#99bfff);font-weight:650';
+    button.textContent = 'Review test transfer';
+    const status = document.createElement('div');
+    status.setAttribute('role','status');
+    status.style.cssText = 'font-size:13px;line-height:1.5;color:#bdd5ff;overflow-wrap:anywhere';
+    button.onclick = async e => {
+      if (!e.isTrusted || button.disabled || pending || connected !== account || !card.isConnected) return;
+      button.disabled = true;
+      button.textContent = 'Waiting for wallet…';
+      status.style.marginTop = '12px';
+      status.textContent = 'Check the address and fee in your wallet.';
+      try {
+        const hash = await provider.request({method:'eth_sendTransaction',params:[{
+          from:connected.address, to:connected.address, value:'0x38d7ea4c68000', chainId:'0x1c03'
+        }]});
+        button.textContent = 'Submitted';
+        status.textContent = 'Waiting for confirmation. ';
+        const link = document.createElement('a');
+        link.href = 'https://scan.arxonchain.org/#/tx/' + hash;
+        link.textContent = 'View on Explorer';
+        link.style.color = '#accafe';
+        status.append(link);
+      } catch (err) {
+        if (err.code === -32000) {
+          button.textContent = 'Check history';
+          status.textContent = 'Status unknown. Check your account activity before retrying.';
+          return;
+        }
+        button.disabled = false;
+        button.textContent = 'Review test transfer';
+        status.textContent = err.code === 4001 ? 'Review cancelled.' : err.message;
+      }
+    };
+    card.append(title,info,button,status);
+    sign.after(card);
+  }
+  events.addEventListener('accountsChanged',renderTransfer);
   function decorate() {
+    renderTransfer();
     const wc = document.getElementById('wc');
     if (!wc && !document.getElementById('content')) return;
     const scope = wc?.closest('dialog, [role="dialog"], #content') || wc?.parentElement || document.getElementById('content');

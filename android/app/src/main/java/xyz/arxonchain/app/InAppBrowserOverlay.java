@@ -1118,6 +1118,7 @@ final class InAppBrowserOverlay {
                             grantedAddress = owner;
                             grant = java.util.UUID.randomUUID().toString();
                             result.put("grant",grant);
+                            result.put("labTransfer",activity.getPackageName().equals("xyz.arxonchain.app.recoverya"));
                             reply.postMessage(prefix + result.toString());
                             return;
                           }
