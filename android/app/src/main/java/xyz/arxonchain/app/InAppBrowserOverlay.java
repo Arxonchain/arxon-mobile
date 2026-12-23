@@ -77,6 +77,8 @@ final class InAppBrowserOverlay {
     if (active) { revokePortal(); hideSheet(); }
     suspended = active;
     root.setVisibility(active ? View.GONE : View.VISIBLE);
+    if (!active && portalVisible(web))
+      web.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
     if (backCallback != null) backCallback.setEnabled(!active);
   }
 
@@ -1141,6 +1143,7 @@ final class InAppBrowserOverlay {
           String prefix = request.substring(request.indexOf(':') + 1) + ":";
           android.widget.CheckBox remember = new android.widget.CheckBox(activity);
           remember.setText("Reconnect this account for 24 hours");
+          remember.setChecked(true);
           remember.setTextColor(0xffc7ddff);
           remember.setFilterTouchesWhenObscured(true);
           Runnable connect = () -> {

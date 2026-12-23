@@ -382,8 +382,9 @@ function LiveMainnetHome({
             </span>
           </button>
           <div style={{fontSize:hidden ? 34 : Math.min(36, 424 / Math.max(1,shown.amount.length)),lineHeight:1.13,fontWeight:650,letterSpacing:hidden ? 2 : -1,color:'#f8faff',textAlign:'center',fontVariantNumeric:'tabular-nums'}}>
+            {!hidden && live?.balanceLoading ? <BalanceSkeleton /> : <>
             <span style={{fontSize:'0.68em',fontWeight:500,marginRight:3}}>{shown.sign}</span>
-            {hidden ? '••••' : <>{shown.whole}<span style={{fontSize:'0.68em',color:'#a6b0c1',fontWeight:550}}>{shown.fraction}</span></>}
+            {hidden ? '••••' : <>{shown.whole}<span style={{fontSize:'0.68em',color:'#a6b0c1',fontWeight:550}}>{shown.fraction}</span></>}</>}
           </div>
           {addr && (
             <button type="button" aria-label={copied ? 'Address copied' : 'Copy wallet address'} onClick={() => void copyAddr()}
@@ -704,11 +705,12 @@ function LiveTestnetHome({
   const [copied, setCopied] = useState(false);
   const refreshVault = live?.refreshVault;
   const sync = live?.portfolio;
-  const waiting = on && sync && !sync.pair;
+  const waiting = !!(on && live?.app && (sync ? !sync.pair : !live.shieldedPk && !live.shieldedKeyIssue));
+  const delayed = waiting && sync?.status === 'Balance sync delayed';
   const pub = sync ? sync.pair?.publicAmount : live?.publicArx;
   const vault = sync ? sync.pair?.shieldedAmount : live?.shielded;
-  const publicAmt = waiting ? '—' : on ? tarxQty(pub) : '0.00';
-  const shieldedAmt = waiting || (live?.app && !live.shieldedPk) ? '—' : on ? tarxQty(vault) : '0.00';
+  const publicAmt = delayed ? 'Offline' : waiting ? null : on ? tarxQty(pub) : '0.00';
+  const shieldedAmt = live?.shieldedKeyIssue ? 'Unavailable' : delayed ? 'Offline' : waiting ? null : on ? tarxQty(vault) : '0.00';
   const key = live?.shieldedPk || '';
 
   useEffect(() => {
@@ -783,9 +785,9 @@ function LiveTestnetHome({
           </div>
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8 }}>
             <span style={{ fontFamily: font.sans, fontSize: hidden ? 64 : 80, fontWeight: 300, letterSpacing: hidden ? 2.2 : -2.2, lineHeight: 1, textAlign: 'center' }}>
-              {hidden ? '••••••' : publicAmt}
+              {hidden ? '••••••' : publicAmt === null ? <BalanceSkeleton /> : delayed ? <span style={{fontSize:26}}>Offline</span> : publicAmt}
             </span>
-            {hidden ? null : (
+            {hidden || waiting ? null : (
               <span style={{ fontSize: 16, fontWeight: 400, color: 'rgba(255,255,255,0.52)', letterSpacing: 0.2, lineHeight: 1, transform: 'translateY(2px)' }}>tARX</span>
             )}
           </div>
@@ -807,14 +809,14 @@ function LiveTestnetHome({
               <LiveWalletBanner
                 title="Public ARX wallet"
                 amount={hidden ? '••••' : publicAmt}
-                showUnit={!hidden}
+                showUnit={!hidden && !waiting}
                 tone="public"
                 onClick={openPublicWallet}
               />
               <LiveWalletBanner
                 title="Vault"
                 amount={hidden ? '••••' : shieldedAmt}
-                showUnit={!hidden}
+                showUnit={!hidden && !waiting && !live?.shieldedKeyIssue}
                 tone="shielded"
                 onClick={() => go('shielded-wallet')}
               />
@@ -1004,6 +1006,14 @@ function cleanTokAmount(token: Tok) {
   return raw;
 }
 
+function BalanceSkeleton({ small = false }: {small?: boolean}) {
+  return (
+    <span role="status" aria-label="Loading balance" className="arxon-bone"
+      style={{display:'inline-block', verticalAlign:'middle', width:small ? 'min(76px, 18vw)' : 'min(170px, 44vw)',
+        height:small ? 22 : '0.76em', borderRadius:small ? 7 : 12, backgroundColor:'rgba(173,201,255,.13)'}} />
+  );
+}
+
 function LiveWalletBanner({
   title,
   amount,
@@ -1012,7 +1022,7 @@ function LiveWalletBanner({
   onClick,
 }: {
   title: string;
-  amount: string;
+  amount: string | null;
   showUnit: boolean;
   tone: 'public' | 'shielded';
   onClick: () => void;
@@ -1028,7 +1038,7 @@ function LiveWalletBanner({
       </span>
       <span style={panel}>
         <span style={walletBannerAmtRow}>
-          <span style={walletBannerAmt}>{amount}</span>
+          <span style={{...walletBannerAmt,...(!showUnit && amount && !amount.includes('•') ? {fontSize:15} : {})}}>{amount ?? <BalanceSkeleton small />}</span>
           {showUnit ? <span style={walletBannerUnit}>tARX</span> : null}
         </span>
         <span style={walletBannerCaption}>Balance</span>
@@ -1068,7 +1078,11 @@ function LiveWalletBook({
   const packTop = hideChrome ? 'max(28px, env(safe-area-inset-top, 0px))' : 44;
   const full = (kind === 'public' ? live?.address : live?.shieldedPk) || '';
   const preview = kind === 'public' ? (full ? briefAddr(full) : 'No address yet') : (full ? briefSecret(full) : 'No shielded key yet');
-  const amount = kind === 'public' ? tarxQty(live?.publicArx) : live?.app && !live.shieldedPk ? '—' : tarxQty(live?.shielded);
+  const pendingBalance = !!(live?.app && (live.portfolio ? !live.portfolio.pair : kind === 'shielded' && !live.shieldedPk));
+  const balanceIssue = kind === 'shielded' && live?.shieldedKeyIssue ? 'Unavailable'
+    : pendingBalance && live?.portfolio?.status === 'Balance sync delayed' ? 'Offline' : null;
+  const amount = kind === 'public' ? tarxQty(live?.portfolio?.pair?.publicAmount ?? live?.publicArx)
+    : tarxQty(live?.portfolio?.pair?.shieldedAmount ?? live?.shielded);
   const title = kind === 'public' ? 'Public ARX wallet' : 'Vault';
   const leave = () => {
     if (back) {
@@ -1140,9 +1154,9 @@ function LiveWalletBook({
           <p style={{ margin: '6px 0 0', fontSize: 13, fontWeight: 700, color: '#f6f9ff', letterSpacing: -0.2, wordBreak: 'break-all' }}>{preview}</p>
           <div style={{ marginTop: 18, display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontSize: hidden ? 36 : 44, fontWeight: 700, letterSpacing: hidden ? 2 : -1.4, color: '#f6f9ff', lineHeight: 1 }}>
-              {hidden ? '••••' : amount}
+              {hidden ? '••••' : balanceIssue ? <span style={{fontSize:19}}>{balanceIssue}</span> : pendingBalance ? <BalanceSkeleton /> : amount}
             </span>
-            {hidden ? null : (
+            {hidden || pendingBalance || balanceIssue ? null : (
               <span style={{ fontSize: 14, fontWeight: 500, color: '#becde4', lineHeight: 1, transform: 'translateY(2px)' }}>tARX</span>
             )}
           </div>

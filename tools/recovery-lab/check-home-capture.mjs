@@ -22,3 +22,21 @@ assert.match(java,/toggle.setOnClickListener[^}]+putBoolean\("allowSheetScreensh
 assert.match(read(android+'MainActivity.java'),/@JavascriptInterface\s+public void screenshotSettings\(\)/);
 assert.match(read(flow+'AccountScreens.tsx'),/label="Screenshots"/);
 console.log('PASS amount formatting and source checks for balance controls, action placement and screenshot preference');
+
+const balances=Function('live','on',stripTypeScriptTypes(
+  home.slice(home.indexOf('function tarxQty('),home.indexOf('function cleanTokAmount('))+
+  home.slice(home.indexOf('  const sync = live?.portfolio;'),home.indexOf("  const key = live?.shieldedPk || '';"))
+)+';return [publicAmt,shieldedAmt]');
+const live={app:true,shieldedPk:null,publicArx:'1',shielded:'2'};
+assert.deepEqual(balances(live,true),[null,null]);
+live.shieldedPk='key';
+live.portfolio={status:'Syncing balances…'};
+assert.deepEqual(balances(live,true),[null,null]);
+live.portfolio.status='Balance sync delayed';
+assert.deepEqual(balances(live,true),['Offline','Offline']);
+live.portfolio.pair={publicAmount:'0',shieldedAmount:'3'};
+assert.deepEqual(balances(live,true),['0','3']);
+assert.match(home,/publicAmt === null \? <BalanceSkeleton/);
+assert.match(home,/amount \?\? <BalanceSkeleton small/);
+assert.match(home,/pendingBalance \? <BalanceSkeleton/);
+console.log('PASS loading, offline, confirmed zero, and cached Testnet balance states');

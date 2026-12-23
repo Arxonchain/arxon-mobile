@@ -157,6 +157,7 @@ type LiveFrame = {
   setAccountIndex: (index: number) => Promise<void>;
   addAccount: (label?: string) => Promise<{ index: number; label: string }>;
   total: string;
+  balanceLoading?: boolean;
   day: string;
   dayTone: LiveTone;
   privacyPill: string;
@@ -1059,6 +1060,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       return row;
     },
     total: format(totalN),
+    balanceLoading: !!wallet.address && eth.ETH == null && !wallet.rpcError,
     day: weighted == null ? 'Ethereum' : `${weighted > 0 ? '+' : ''}${weighted.toFixed(2)}% Today`,
     dayTone: toneOf(weighted),
     privacyPill: pillText(defaults),

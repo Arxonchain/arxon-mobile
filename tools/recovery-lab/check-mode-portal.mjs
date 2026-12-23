@@ -50,7 +50,12 @@ assert.match(native, /!mainFrame \|\| !PORTAL.equals/);
 assert.doesNotMatch(script, /target\.click\(|stopImmediatePropagation/);
 const local = {after(){},setAttribute(){},dataset:{},style:{},textContent:'Browser wallet'};
 let runs=0, retry, observe;
-const wc = {dataset:{},style:{},closest:()=>scope,onclick:()=>runs++};
+let choose;
+const wc = {dataset:{},style:{},closest:()=>scope,onclick:()=>runs++,addEventListener:(_,fn)=>choose=fn};
+local.parentElement=wc.parentElement={};
+let priority=false;
+local.compareDocumentPosition=()=>priority?2:4;
+local.before=button=>{priority=button===wc};
 const scope = {
   textContent:'Connecting to the WalletConnect relay is taking longer than expected',
   querySelectorAll:()=>[local,wc], querySelector:()=>retry,
@@ -60,7 +65,8 @@ ctx.MutationObserver=class {constructor(fn){observe=fn} observe(){}};
 document.getElementById=id=>id==='wc'?wc:null;
 document.createElement=()=>({dataset:{},style:{},remove(){retry=null}});
 document.dispatchEvent(new Event('DOMContentLoaded'));
-assert.equal(local.textContent,'Connect directly on this phone');
+assert.equal(local.textContent,'Arxon Wallet · Direct');
+assert.equal(priority,true);
 assert.ok(retry);
 wc.onclick();
 assert.equal(runs,1);
@@ -286,3 +292,39 @@ window.dispatchEvent(new Event('pageshow'));
 window.ArxonAccount.onmessage({data:sent.split(':')[1]+':null'});
 assert.equal((await rpc('eth_accounts')).length,0);
 console.log('PASS remembered account reconnect, user gesture for signing, release and denied resume');
+
+// WalletKit sessions outlive the in-memory account during lock and cold start.
+const cleanupBegin=providerSource.indexOf('    // An empty in-memory address');
+const cleanupEnd=providerSource.indexOf('  }, [walletReady, ready',cleanupBegin);
+assert.ok(cleanupBegin>0 && cleanupEnd>cleanupBegin);
+let purges=0;
+const runCleanup=Function('walletReady','ready','locked','address','mnemonic','sessionStore','wcReady','disconnectAll','refreshSessions',providerSource.slice(cleanupBegin,cleanupEnd));
+const checkCleanup=(ready,locked,addr,hasPassword,box)=>runCleanup(true,ready,locked,addr,null,
+  {hasPassword:()=>hasPassword,getBox:()=>box},()=>true,async()=>{purges++},()=>{});
+checkCleanup(true,true,null,true,{});
+checkCleanup(true,false,null,true,{});
+checkCleanup(true,false,null,false,{});
+checkCleanup(false,false,null,false,null);
+checkCleanup(true,false,owner,false,null);
+assert.equal(purges,0);
+checkCleanup(true,false,null,false,null);
+assert.equal(purges,1);
+console.log('PASS WalletKit preservation on lock, boot and account changes, cleanup after wallet removal');
+
+await flush();
+document.readyState='loading';
+window.dispatchEvent(new Event('pageshow'));
+const restoreRead=rpc('eth_accounts');
+const resumeSeq=sent.split(':')[1];
+assert.match(sent,/^resume:/);
+window.ArxonAccount.onmessage({data:resumeSeq+':'+JSON.stringify({address:owner,grant:'new'})});
+assert.equal((await restoreRead)[0],owner);
+const pref = new Map();
+ctx.localStorage = {getItem:k=>pref.get(k), setItem:(k,v)=>pref.set(k,v)};
+choose({isTrusted:true});
+assert.equal(JSON.parse(sent).method,'release');
+window.dispatchEvent(new Event('pageshow'));
+assert.equal((await rpc('eth_accounts')).length,0);
+assert.equal(JSON.parse(sent).method,'release');
+assert.equal(runs,1);
+console.log('PASS early account reads wait for resume and WalletConnect takes precedence');

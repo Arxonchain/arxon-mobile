@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useChainWallet } from './ChainWalletContext';
 import { storage } from './storage';
+import { sessionStore } from './session';
 import {
   approveNamespaces,
   disconnectAll,
@@ -127,10 +128,13 @@ export function WcProvider({ children }: { children: ReactNode }) {
   }, [bindKit]);
 
   useEffect(() => {
-    if (walletReady && !address && wcReady()) {
+    // An empty in-memory address also occurs during startup and auto-lock.
+    // Only purge pairings after the underlying wallet has actually been removed.
+    if (walletReady && ready && !locked && !address && !mnemonic &&
+        !sessionStore.hasPassword() && !sessionStore.getBox() && wcReady()) {
       void disconnectAll().then(refreshSessions);
     }
-  }, [walletReady, address, refreshSessions]);
+  }, [walletReady, ready, locked, address, mnemonic, refreshSessions]);
 
   const setProjectId = useCallback(
     async (id: string) => {
