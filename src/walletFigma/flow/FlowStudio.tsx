@@ -1,6 +1,7 @@
+import { miningVisible } from '@/lib/notificationMode';
 import { miningEntry, walletEntryScreen } from './miningEntry';
 import { watchVaultScreen } from '@/chainWallet/vaultPolling';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { FigmaImg } from '@/walletFigma/icons';
@@ -180,6 +181,14 @@ function initialLiveScreen(app: boolean): string {
 export default function FlowStudio({ app = false }: { app?: boolean }) {
   const live = useLiveFrame();
   const { setShowToggle } = useModeChrome();
+  useLayoutEffect(() => {
+    if (!app || !live?.ready || live.locked || !live.sessionPassword || !live.testnetAdded || !live.address) return;
+    const host = window as Window & { __arxonPublicTestnet?: () => unknown };
+    host.__arxonPublicTestnet = () => miningVisible() ? null : {
+      address: live.address, balance: live.testnetTotal,
+    };
+    return () => { delete host.__arxonPublicTestnet; };
+  }, [app, live?.ready, live?.locked, live?.sessionPassword, live?.testnetAdded, live?.address, live?.testnetTotal]);
   const [requestedId, setId] = useState(() => {
     const initial = initialLiveScreen(app);
     return initial === 'unlock' && live?.app && live.ready && !live.locked &&
@@ -203,6 +212,11 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
   const [phrasePick, setPhrasePick] = useState<string[]>(['', '', '']);
   const [flags, setFlags] = useState([true, true, false, false]);
   const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    const reset = () => setNote(null);
+    window.addEventListener("arxon-app-mode", reset);
+    return () => window.removeEventListener("arxon-app-mode", reset);
+  }, []);
   const [pageSlow, setPageSlow] = useState(false);
   const flightToast = useRef<string | null>(null);
   const [menu, setMenu] = useState(!app);

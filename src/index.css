@@ -214,3 +214,20 @@
 }
 @keyframes arx-payment-up { from {transform:translateY(100%)} to {transform:translateY(0)} }
 @keyframes arx-processing { from {opacity:.32} to {opacity:1} }
+
+/* Keep transaction details neutral even when a shared balance card is reused. */
+.arx-payment-sheet div[style*="radial-gradient"] {
+  background: #191c22 !important;
+  border-color: #2d323a !important;
+  box-shadow: none !important;
+}
+.arx-payment-sheet > .arxon-token-scroll { padding-top: 20px !important; }
+.arx-nexus-review {
+  position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 480px);
+  max-height: 75dvh; overflow: auto; color: #f7f9fc; background: #101216;
+  border: 1px solid #30343c; border-radius: 24px 24px 0 0;
+  padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+.arx-nexus-review::backdrop { background: rgb(0 0 0 / 60%); }
+.arx-nexus-review button { width: 100%; padding: 13px; border-radius: 14px; margin-top: 8px; background: #20242c; }
+.arx-nexus-review button:disabled { opacity: .6; }

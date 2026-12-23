@@ -204,8 +204,8 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
         aria-modal={sheet || undefined} aria-label={sheet ? 'Payment' : undefined}
         className={sheet ? 'arx-payment-sheet' : undefined} style={sheet ? {
           position:'absolute',bottom:0,left:0,right:0,zIndex:21,
-          height:id==='send-review'?'77%':'70%',borderRadius:'28px 28px 0 0',overflow:'hidden',
-          background:'linear-gradient(180deg,#15223a,#080d16 32%,#07090f)',boxShadow:'inset 0 1px #476088',
+          height:id==='send-review'?'66%':'55%',borderRadius:'24px 24px 0 0',overflow:'hidden',
+          background:'#101216',boxShadow:'inset 0 1px #30343c',
         } : {display:'contents'}}>
       {sheet && <div aria-hidden style={{position:'absolute',top:10,left:174,width:42,height:4,borderRadius:8,background:'#7c90b3',zIndex:1}} />}
       {id === 'send-review' && (
@@ -748,16 +748,16 @@ function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: st
     const status = failed ? 'Failed' : going || pending ? 'Pending' : 'Successful';
     return (
       <LiveScroll>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 48 }}>
-          <div style={{ width: 96, height: 96, borderRadius: 48, background: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 24 }}>
+          <div style={{ flexShrink: 0, width: 56, height: 56, borderRadius: 28, background: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {going || pending || failed ? <span role="status" className={going ? 'arx-progress' : undefined}
               style={{color:'#09111e',fontSize:32}}>{failed ? '!' : '···'}</span> :
-              <FigmaImg src={art('check-lg.svg')} width={44} height={44} />}
+              <FigmaImg src={art('check-lg.svg')} width={28} height={28} />}
           </div>
-          <p style={{ margin: '28px 0 0', textAlign: 'center', fontSize: 26, fontWeight: 700 }}>{title}</p>
-          <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 32, fontWeight: 700, color: '#accafe' }}>{amount} {symbol}</p>
+          <p style={{ margin: '16px 0 0', textAlign: 'center', fontSize: 21, fontWeight: 700 }}>{title}</p>
+          <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 25, fontWeight: 700, color: '#accafe' }}>{amount} {symbol}</p>
         </div>
-        <div style={{ marginTop: 24, padding: '8px 14px', ...frostPanel }}>
+        <div style={{ marginTop: 24, padding: '8px 14px', ...frostPanel, background: "#1a1d22", border: "1px solid #2b3038", boxShadow: "none" }}>
           <FrostLine label="To" value={briefAddr(to)} />
           <FrostLine label="Network fee" value={feeLabel} />
           <FrostLine label="Status" value={status} />

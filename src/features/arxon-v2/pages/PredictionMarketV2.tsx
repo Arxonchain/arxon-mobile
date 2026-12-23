@@ -445,6 +445,7 @@ function BattleDetailSide({
         cursor: pressable ? 'pointer' : 'default',
         touchAction: 'manipulation',
         ...frostWash,
+        background: selected ? 'linear-gradient(155deg,#25344e,#151d2d)' : '#15181e',
         border: selected ? '1.5px solid #accafe' : '1px solid rgba(61,109,255,0.32)',
         boxShadow: selected
           ? '0 10px 24px rgba(0,0,0,0.22)'
@@ -1238,7 +1239,7 @@ function LeaderboardTab({
 
 export default function PredictionMarketV2() {
   const { user } = useAuth();
-  const goArena = useGoBack('/arena');
+  const goArena = useGoBack('/mine');
   const { points } = usePoints();
   const { leaderboard, battleHistory, loading, refreshLeaderboard: refreshArenaLb } = useArena();
   const {
@@ -1472,7 +1473,7 @@ export default function PredictionMarketV2() {
             ) : null}
             {battleFilter === 'live' &&
               (liveCt === 0 && !pageWait ? (
-                <><SheetEmpty title="No live battles" />{upcomingCt > 0 && <button type="button" onClick={() => setBattleFilter('upcoming')} style={{padding:14,color:'#accafe'}}>View upcoming ({upcomingCt}) →</button>}</>
+                <><SheetEmpty title="No live battles" />{upcomingCt > 0 && <button type="button" onClick={() => setBattleFilter('upcoming')} style={{display:'block',margin:'10px auto',padding:'12px 18px',borderRadius:16,border:'1px solid #334059',background:'#171e29',color:'#accafe'}}>View upcoming ({upcomingCt}) →</button>}</>
               ) : (
                 liveList.map((b) => (
                   <MineLoad key={b.id} waiting={false} extra={pull.busy} kind="card" radius={16}>

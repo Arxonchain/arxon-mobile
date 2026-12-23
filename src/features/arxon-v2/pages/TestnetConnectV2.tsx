@@ -24,6 +24,7 @@ type Step = 'connecting' | 'setup' | 'unlock' | 'approve' | 'done';
 
 const card: CSSProperties = {
   ...frostWash,
+  background: '#14171c', border: '1px solid #2e343e',
   borderRadius: 22,
   padding: '22px 18px 18px',
   boxSizing: 'border-box',

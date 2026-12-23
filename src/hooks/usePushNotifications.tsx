@@ -1,3 +1,4 @@
+import { miningVisible, walletNotice } from '@/lib/notificationMode';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -132,6 +133,9 @@ export const usePushNotifications = (options?: { listen?: boolean }) => {
     // This is the ONLY tray path for arena_new_battle while the app is open.
     PushNotifications.addListener('pushNotificationReceived', async (notification) => {
       const tag = String(notification.data?.tag || 'arxon');
+      const source = notification.data?.mode || notification.data?.app;
+      const wallet = source === "wallet" || (source !== "mining" && walletNotice(String(notification.data?.notification_type || notification.data?.type || tag)));
+      if (wallet === miningVisible()) return;
       const battleId = notification.data?.battle_id
         ? String(notification.data.battle_id)
         : undefined;

@@ -135,6 +135,14 @@ export default function NexusV2() {
   const problem = nexusProblem(amount, receiver, nexusAddr, balance);
   const canSend = Boolean(user && !sending && !problem);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const sheet = dialog.current;
+    if (!sheet || !review) return;
+    sheet.showModal();
+    return () => sheet.close();
+  }, [review]);
+
   const handleSend = async () => {
     if (!user || !canSend || !review || pending.current) return;
     if (!receiver.trim()) {
@@ -290,11 +298,17 @@ export default function NexusV2() {
               <Field value={receiver} onChange={v => { setReceiver(v); setReview(false); setSent(false); }}
                 placeholder="Receiver Nexus UID" disabled={sending} />
               {problem && !sent && <p role="status" style={{ color: pc.soft, fontSize: 13 }}>{problem}</p>}
-              {review && !problem && <p style={{overflowWrap:'anywhere'}}>Send {amount} ARX-P to {receiver.trim()}?</p>}
-              <PrimaryBtn label={sent ? 'Sent' : sending ? 'Sending…' : review ? 'Confirm and send' : 'Review transfer'}
-                onClick={() => { if (review) void handleSend(); else setReview(true); }}
-                disabled={!canSend} />
-              {review && !sending && <button type="button" onClick={() => setReview(false)} style={{color:'#accafe', width:'100%', padding:14}}>Cancel</button>}
+              <PrimaryBtn label={sent ? 'Sent' : 'Review transfer'} onClick={() => setReview(true)} disabled={!canSend} />
+              {review && <dialog ref={dialog} className="arx-nexus-review" aria-labelledby="nexus-title"
+                onCancel={e => { e.preventDefault(); if (!sending) setReview(false); }}>
+                <h2 id="nexus-title" style={{fontWeight:650,fontSize:18}}>{sending ? 'Sending points' : 'Review transfer'}</h2>
+                <p style={{fontSize:26,fontWeight:700,margin:'12px 0'}}>{amount} ARX-P</p>
+                <p style={{overflowWrap:'anywhere',color:'#c4cbd7',marginBottom:18}}>To {receiver.trim()}</p>
+                {problem && <p role="alert">{problem}</p>}
+                <button type="button" onClick={() => void handleSend()} disabled={!canSend}
+                  style={{background:'#a7c9ff',color:'#0b1018',fontWeight:650}}>{sending ? 'Sending…' : 'Confirm and send'}</button>
+                <button type="button" disabled={sending} onClick={() => setReview(false)}>Cancel</button>
+              </dialog>}
               <button type="submit" hidden disabled={!canSend}>Review</button>
             </form>
 

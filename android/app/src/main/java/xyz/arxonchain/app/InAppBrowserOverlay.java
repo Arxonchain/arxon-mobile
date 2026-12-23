@@ -361,6 +361,7 @@ final class InAppBrowserOverlay {
         return null;
       }
     }
+    if (!incognito) installPortal(tab);
     tab.setBackgroundColor(BG);
     tab.setHorizontalScrollBarEnabled(false);
     tab.setFocusableInTouchMode(true);
@@ -942,6 +943,52 @@ final class InAppBrowserOverlay {
 
   private int dp(int value) {
     return Math.round(value * activity.getResources().getDisplayMetrics().density);
+  }
+
+  private static final String PORTAL = "https://app.arxonchain.org";
+
+  private boolean portalVisible(WebView tab) {
+    String url = tab.getUrl();
+    return open && !suspended && web == tab && !privateNames.containsKey(tab)
+        && homePanel.getVisibility() != View.VISIBLE && url != null
+        && "https".equals(Uri.parse(url).getScheme())
+        && "app.arxonchain.org".equals(Uri.parse(url).getEncodedAuthority());
+  }
+
+  private void installPortal(WebView tab) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+        || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+    java.util.Set<String> origins = java.util.Collections.singleton(PORTAL);
+    try (java.io.InputStream input = activity.getResources().openRawResource(R.raw.arxon_portal);
+         java.util.Scanner scanner = new java.util.Scanner(input, "UTF-8").useDelimiter("\\A")) {
+      String script = scanner.next();
+      WebViewCompat.addWebMessageListener(tab, "ArxonAccount", origins,
+        (source, message, origin, mainFrame, reply) -> {
+          if (!mainFrame || !PORTAL.equals(origin.toString()) || !portalVisible(source)
+              || message.getType() != androidx.webkit.WebMessageCompat.TYPE_STRING) return;
+          String request = message.getData();
+          if (request == null || !request.matches("view:[0-9]{1,10}")) return;
+          String prefix = request.substring(5) + ":";
+          new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
+              .setTitle("View testnet account?")
+              .setMessage("Share your public Arxon Testnet address and displayed balance with app.arxonchain.org for this page. This cannot sign transactions.")
+              .setNegativeButton("Cancel", (dialog, which) -> reply.postMessage(prefix + "cancel"))
+              .setOnCancelListener(dialog -> reply.postMessage(prefix + "cancel"))
+              .setPositiveButton("Share", (dialog, which) -> {
+                Bridge bridge = activity.getBridge();
+                if (!portalVisible(source) || bridge == null || bridge.getWebView() == null) {
+                  reply.postMessage(prefix + "cancel");
+                  return;
+                }
+                bridge.getWebView().evaluateJavascript(
+                    "window.__arxonPublicTestnet?.() || null",
+                    value -> reply.postMessage(prefix + (portalVisible(source) && value != null ? value : "null")));
+              }).show();
+        });
+      WebViewCompat.addDocumentStartJavaScript(tab, script, origins);
+    } catch (java.io.IOException | RuntimeException unavailable) {
+      // Older WebViews retain the Portal's WalletConnect option.
+    }
   }
 
   private void notifyJs(String js) {

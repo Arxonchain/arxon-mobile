@@ -457,11 +457,13 @@ export default function TasksV2() {
                 );
               })}
               {shown.length > LIST_CAP ? (
+                <div style={{ margin: 10, borderRadius: 16, border: "1px solid #303744", background: "#161b23" }}>
                 <TokenRow
                   title={showAll ? 'See less' : 'See more'}
                   sub={showAll ? 'Show the first 5' : `${hiddenCount} more in this list`}
                   onClick={() => setShowAll((v) => !v)}
                 />
+                </div>
               ) : null}
             </GlassSheet>
           )}

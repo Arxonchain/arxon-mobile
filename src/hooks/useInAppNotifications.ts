@@ -1,3 +1,4 @@
+import { walletNotice } from '@/lib/notificationMode';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -53,7 +54,7 @@ export function useInAppNotifications() {
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(50);
-    const list = (data || []).map(row => mapRow(row as DbNotification));
+    const list = (data || []).map(row => mapRow(row as DbNotification)).filter(n => !walletNotice(n.type));
     setNotifications(list);
     setUnread(list.filter(n => !n.read).length);
     setLoading(false);
@@ -71,6 +72,7 @@ export function useInAppNotifications() {
         filter: `user_id=eq.${user.id}`,
       }, (payload) => {
         const n = mapRow(payload.new as DbNotification);
+        if (walletNotice(n.type)) return;
         setNotifications(prev => [n, ...prev]);
         setUnread(u => u + 1);
       }).subscribe();
@@ -88,11 +90,11 @@ export function useInAppNotifications() {
       setUnread(u => Math.max(0, u - 1));
     } else {
       await supabase.from('user_notifications')
-        .update({ read: true }).eq('user_id', user.id).eq('read', false);
+        .update({ read: true }).eq('user_id', user.id).eq('read', false).in('id', notifications.map(n => n.id));
       setNotifications(prev => prev.map(n => ({ ...n, read: true })));
       setUnread(0);
     }
-  }, [user]);
+  }, [user, notifications]);
 
   return { notifications, unread, loading, markRead, reload: load };
 }

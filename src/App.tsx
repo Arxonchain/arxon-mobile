@@ -1,3 +1,4 @@
+import { useMiningVisible } from '@/lib/notificationMode';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -186,6 +187,10 @@ class AppErrorBoundary extends React.Component<
     }
     return this.props.children;
   }
+}
+
+function MiningToaster() {
+  return useMiningVisible() ? <Toaster /> : null;
 }
 
 function PushNotificationInit() {
@@ -496,7 +501,7 @@ function App() {
           <SentryUserSync />
           <PointsProvider>
             <TooltipProvider>
-              <Toaster />
+              <MiningToaster />
               <NetworkOfflineBanner />
               <AppUpdateOverlay />
               <RouterShell>

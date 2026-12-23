@@ -235,14 +235,10 @@ export function VaultScreens({ id, go, back, behind, password }: { id: string; g
   return (
     <div style={{ position: 'relative', width: 390, height: 844, background: '#050505', overflow: 'hidden', fontFamily: font.sans, color: '#fff' }}>
       <style>{`@keyframes vaultspin{to{transform:rotate(360deg)}}${FROST_PLACEHOLDER_CSS}`}</style>
-      {transactionPanel && <div aria-hidden style={{padding:'90px 22px',opacity:.48,background:'linear-gradient(#101c32,#050505)'}}>
-        <span style={{fontSize:15}}>Arxon Testnet · Vault</span>
-        <p style={{fontSize:32,fontWeight:650,marginTop:16}}>{id.startsWith('vault-') ? moveIn : sendAmt} {token}</p>
-      </div>}
       <div role={transactionPanel ? 'dialog' : undefined} aria-modal={transactionPanel || undefined}
         aria-label={transactionPanel ? 'Vault transaction' : undefined}
         className={transactionPanel ? 'arx-payment-sheet' : undefined}
-        style={transactionPanel ? {position:'absolute',bottom:0,width:390,height:'76%',overflowY:'auto',borderRadius:'28px 28px 0 0',background:'linear-gradient(#15223a,#080d16 35%)',boxShadow:'inset 0 1px #476088'} : {display:'contents'}}>
+        style={transactionPanel ? {position:'absolute',bottom:0,width:390,height:id.endsWith('-review')?'66%':'55%',overflowY:'auto',borderRadius:'24px 24px 0 0',background:'#101216',boxShadow:'inset 0 1px #30343c'} : {display:'contents'}}>
       {account ? (
         <Accounts id={id} go={go} made={madeSecond} name={name} setName={setName} onCreate={() => {
           if (live?.app) {
@@ -1205,19 +1201,19 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
       <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box', padding: '0 18px 28px' }}>
         <PhoneStatus />
         {going ? (
-          <div aria-hidden="true" style={{ marginTop: 110, width: 96, height: 96, borderRadius: 48, boxSizing: 'border-box',
+          <div aria-hidden="true" style={{ marginTop: 30, flexShrink: 0, width: 56, height: 56, borderRadius: 28, boxSizing: 'border-box',
             border: '5px solid #1c2a44', borderTopColor: '#accafe', animation: unknown ? 'none' : 'vaultspin 1s linear infinite',
-            display: 'grid', placeItems: 'center', color: '#accafe', fontSize: 32 }}>
+            display: 'grid', placeItems: 'center', color: '#accafe', fontSize: 25 }}>
             {unknown ? '?' : null}
           </div>
         ) : (
-          <div style={{ marginTop: 110, width: 96, height: 96, borderRadius: 48, background: '#accafe', display: 'grid', placeItems: 'center' }}>
-            <FigmaImg src="/wallet-figma/claim/check.svg" width={44} height={44} />
+          <div style={{ marginTop: 30, flexShrink: 0, width: 56, height: 56, borderRadius: 28, background: '#accafe', display: 'grid', placeItems: 'center' }}>
+            <FigmaImg src="/wallet-figma/claim/check.svg" width={28} height={28} />
           </div>
         )}
-        <p style={{ margin: '22px 0 0', fontSize: 22, fontWeight: 700 }}>{title}</p>
-        <p style={{ margin: '8px 0 0', fontSize: 28, fontWeight: 700 }}>{shown}</p>
-        <div style={{ marginTop: 22, width: '100%', padding: '8px 14px', ...frostPanel }}>
+        <p style={{ margin: '14px 0 0', fontSize: 22, fontWeight: 700 }}>{title}</p>
+        <p style={{ margin: '8px 0 0', fontSize: 25, fontWeight: 700 }}>{shown}</p>
+        <div style={{ marginTop: 22, width: '100%', padding: '8px 14px', ...frostPanel, background: "#1a1d22", border: "1px solid #2b3038", boxShadow: "none" }}>
           {rows.map(([label, value]) => <FrostLine key={label} label={label} value={value} />)}
         </div>
         <div role="status" aria-live="polite" style={{ marginTop: 18, width: '100%', textAlign: 'center', fontSize: 13, color: '#b6c4d8', lineHeight: 1.5 }}>

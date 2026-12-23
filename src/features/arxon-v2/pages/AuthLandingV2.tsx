@@ -503,27 +503,7 @@ export default function AuthLandingV2() {
                 <ArrowLeft size={14} />
                 Back to sign in
               </button>
-            ) : (
-              <p style={{ margin: 0, fontSize: 13, color: ink.secondary }}>
-                {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}
-                <button
-                  type="button"
-                  onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-                  style={{
-                    border: 'none',
-                    background: 'none',
-                    padding: 0,
-                    color: ink.accent,
-                    fontFamily: font.sans,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {mode === 'signin' ? 'Sign up' : 'Sign in'}
-                </button>
-              </p>
-            )}
+            ) : null}
           </div>
         </div>
         <p

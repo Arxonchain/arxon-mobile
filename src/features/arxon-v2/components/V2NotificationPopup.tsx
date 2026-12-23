@@ -1,3 +1,4 @@
+import { useMiningVisible } from '@/lib/notificationMode';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,17 +33,26 @@ export default function V2NotificationPopup() {
   const navigate = useNavigate();
   const { notifications, markRead } = useInAppNotifications();
   const [active, setActive] = useState<AppNotification | null>(null);
+  const visible = useMiningVisible();
   const seenRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    if (!visible) {
+      setActive(null);
+      return;
+    }
     const latest = notifications.find((n) => !n.read && !seenRef.current.has(n.id));
     if (!latest) return;
     seenRef.current.add(latest.id);
     setActive(latest);
     // Neon toast only — phone-shade is owned by FCM / usePushNotifications (one shot).
+  }, [notifications, visible]);
+
+  useEffect(() => {
+    if (!active) return;
     const t = setTimeout(() => setActive(null), 7000);
     return () => clearTimeout(t);
-  }, [notifications]);
+  }, [active]);
 
   const dismiss = async () => {
     if (active && !active.read) await markRead(active.id);
@@ -56,6 +66,7 @@ export default function V2NotificationPopup() {
     setActive(null);
   };
 
+  if (!visible) return null;
   const meta = active ? iconFor(active.type) : null;
 
   return (

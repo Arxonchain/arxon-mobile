@@ -727,8 +727,9 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
     try {
       // Do not rewrite an existing encrypted envelope on every unlock.
       // A migration is needed only when legacy records remain.
-      if (!sessionStore.getBox() || await storage.getMnemonic() ||
-          await storage.getShieldedSk() || await storage.getNotes()) {
+      if (!sessionStore.getBox() || (await Promise.all([
+        storage.getMnemonic(), storage.getShieldedSk(), storage.getNotes(),
+      ])).some(Boolean)) {
         await migratePlainSecrets(password, secret);
       }
       const restored = await loadNotes();
@@ -1107,4 +1108,3 @@ export function useChainWallet() {
   if (!ctx) throw new Error('useChainWallet outside ChainWalletProvider');
   return ctx;
 }
-
