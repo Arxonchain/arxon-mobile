@@ -354,7 +354,7 @@ function LiveMainnetHome({
       >
         <PullHint pull={pull.pull} busy={pull.busy} />
         <header style={{ height: 42, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <LiveAvatar photo={photo} accountIndex={live?.accountIndex ?? 0} onOpen={() => setAccountsMode('list')} />
+          <LiveAvatar photo={photo} name={live?.accountLabel || 'Account 01'} onOpen={() => setAccountsMode('list')} />
           <div style={{ display: 'flex', alignItems: 'center', height: 36, borderRadius: 18, overflow: 'hidden', flexShrink: 0, boxSizing: 'border-box', ...headerGlass }}>
             <WalletScanButton home="pill" />
             <button type="button" aria-label="Search" onClick={() => go('search')} style={{ width: 40, height: 36, border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
@@ -755,7 +755,7 @@ function LiveTestnetHome({
       >
         <PullHint pull={pull.pull} busy={pull.busy} />
         <header style={{ height: 42, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <LiveAvatar photo={photo} accountIndex={live?.accountIndex ?? 0} onOpen={() => setAccountsMode('list')} />
+          <LiveAvatar photo={photo} name={live?.accountLabel || 'Account 01'} onOpen={() => setAccountsMode('list')} />
           <div style={{ display: 'flex', alignItems: 'center', height: 36, borderRadius: 18, overflow: 'hidden', flexShrink: 0, boxSizing: 'border-box', ...headerGlass }}>
             <WalletScanButton home="pill" />
             <button type="button" aria-label="Search" onClick={() => go('search')} style={{ width: 40, height: 36, border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
@@ -1251,11 +1251,18 @@ function splitTotal(total: string) {
   return { amount: value, sign, whole: value.slice(0, value.length - fraction.length), fraction };
 }
 
-function LiveAvatar({ photo, accountIndex, onOpen }: { photo: string | null; accountIndex: number; onOpen: () => void }) {
-  if (photo) return <ProfileAvatar size={42} photo={photo} accountIndex={accountIndex} onOpen={onOpen} />;
+function LiveAvatar({ photo, name, onOpen }: { photo: string | null; name: string; onOpen: () => void }) {
   return (
-    <button type="button" aria-label="Accounts" onClick={onOpen} style={{ width: 42, height: 42, borderRadius: 21, padding: 0, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, color: '#fff', ...headerGlass }}>
-      <PersonMark />
+    <button type="button" aria-label={`${name}, switch or add account`} onClick={onOpen}
+      style={{ display:'flex', alignItems:'center', gap:8, minWidth:0, minHeight:44, marginRight:10,
+        padding:0, border:0, background:'transparent', color:'#f8faff', fontFamily:font.sans, cursor:'pointer' }}>
+      <span style={{ ...headerGlass, display:'grid', placeItems:'center', flexShrink:0, width:42, height:42, borderRadius:'50%', overflow:'hidden' }}>
+        {photo ? <img src={photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} /> : <PersonMark />}
+      </span>
+      <span dir="auto" style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', fontSize:16, fontWeight:600 }}>{name}</span>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{flexShrink:0}}>
+        <path d="M3.5 6 8 10.5 12.5 6" stroke="#b3c4dc" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </button>
   );
 }
