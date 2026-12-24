@@ -3,28 +3,19 @@
   if (window !== window.top || location.origin !== 'https://app.arxonchain.org' || !window.ArxonAccount) return;
   let account = null, pending = null, sequence = 0;
   const events = new EventTarget();
-  let restoring = null, suspended = false;
-  const transportKey = 'arxon.portal.connector';
-  function prefer(name) {
-    try { localStorage.setItem(transportKey, name); } catch {}
-  }
-  function walletConnectSelected() {
-    try { return localStorage.getItem(transportKey) === 'wc'; } catch { return false; }
-  }
   const error = (code, message) => Object.assign(new Error(message), {code});
   function clear(forget = true, silent = false) {
-    restoring = null;
     if (account?.grant) window.ArxonAccount.postMessage(JSON.stringify({method:forget ? 'disconnect' : 'release',grant:account.grant}));
     pending?.('cancel');
     account = null;
     if (!silent) events.dispatchEvent(new CustomEvent('accountsChanged', {detail: []}));
   }
-  function requestAccount(resume = false) {
+  function requestAccount() {
     if (account) return Promise.resolve([account.address]);
-    if (pending || (!resume && !navigator.userActivation?.isActive)) throw error(4001, 'Tap Connect to continue.');
+    if (pending || !navigator.userActivation?.isActive) throw error(4001, 'Tap Connect to continue.');
     return new Promise((resolve, reject) => {
       const id = String(++sequence);
-      const timer = setTimeout(() => finish('cancel'), resume ? 3000 : 45000);
+      const timer = setTimeout(() => finish('cancel'), 45000);
       function finish(data) {
         if (pending !== finish) return;
         clearTimeout(timer);
@@ -35,7 +26,6 @@
           reject(error(4001, data === 'cancel' ? 'Connection cancelled' : 'Unlock your wallet and enable Arxon Testnet.'));
           return;
         }
-        if (!resume) prefer("direct");
         account = result;
         const addresses = [account.address];
         events.dispatchEvent(new CustomEvent('accountsChanged', {detail: addresses.slice()}));
@@ -45,7 +35,7 @@
       window.ArxonAccount.onmessage = e => {
         if (e.data.startsWith(id + ':')) pending?.(e.data.slice(id.length + 1));
       };
-      window.ArxonAccount.postMessage((resume ? 'resume:' : 'view:') + id);
+      window.ArxonAccount.postMessage('view:' + id);
     });
   }
   // Only public testnet reads. Never forward arbitrary provider methods or caller URLs.
@@ -112,11 +102,8 @@
         case 'personal_sign':
         case 'eth_sendTransaction': return review(method,params);
         case 'eth_accounts':
-          if (!account && !suspended && document.readyState === 'loading') resumeAccount();
-          if (restoring) await restoring;
           return account ? [account.address] : [];
         case 'eth_requestAccounts':
-          if (restoring) await restoring;
           return requestAccount();
         case 'wallet_revokePermissions': clear(); return null;
         default: throw error(4200, 'Use WalletConnect for signing and other requests.');
@@ -135,31 +122,14 @@
   };
   window.arxon = provider;
   if (!window.ethereum) window.ethereum = provider;
-  function resumeAccount() {
-    if (document.hidden || suspended || pending || account || restoring ||
-        walletConnectSelected() || window.ethereum !== provider) return;
-    const task = requestAccount(true).catch(() => {
-      if (restoring === task) events.dispatchEvent(new CustomEvent('accountsChanged', {detail: []}));
-    }).finally(() => { if (restoring === task) restoring = null; });
-    restoring = task;
+  function releaseAccount() {
+    if (account || pending) clear(false);
   }
-  function pause() {
-    suspended = true;
-    clear(false, true);
-  }
-  function resume() {
-    suspended = false;
-    resumeAccount();
-  }
-  window.addEventListener('pagehide', pause);
-  window.addEventListener('pageshow', resume);
-  window.addEventListener('arxon-resume', () => {
-    if (account) clear(false, true);
-    resume();
-  });
+  window.addEventListener('pagehide', releaseAccount);
+  window.addEventListener('arxon-resume', releaseAccount);
+  window.addEventListener('arxon-account-changed', releaseAccount);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause();
-    else resume();
+    if (document.hidden) releaseAccount();
   });
 
   // Keep the Portal's own handlers so it receives the provider, account and disconnect events.
@@ -327,8 +297,7 @@
       wc.style.cssText = 'display:block;width:100%;min-height:48px;border:0;border-radius:16px;background:linear-gradient(150deg,#dceaff,#99bfff);color:#09111e;font-weight:650;margin:8px 0';
       wc.addEventListener('click', event => {
         if (!event.isTrusted || wc.disabled) return;
-        prefer('wc');
-        if (account || restoring) clear(false, true);
+        releaseAccount();
       }, true);
     }
     if (browser && browser.parentElement && wc.parentElement === browser.parentElement &&

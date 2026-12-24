@@ -174,6 +174,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
+    public void accountChanged() {
+      activity.runOnUiThread(() -> {
+        if (activity.inAppBrowser != null) activity.inAppBrowser.accountChanged();
+      });
+    }
+
+    @JavascriptInterface
     public void walletPrompt(boolean active) {
       activity.runOnUiThread(() -> {
         if (activity.inAppBrowser != null) activity.inAppBrowser.walletPrompt(active);

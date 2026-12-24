@@ -992,11 +992,6 @@ final class InAppBrowserOverlay {
   // A close, outside tap, Back or tab change must resolve the request exactly once.
   private void consent(String title, String site, String detail, String action,
                        Runnable accept, Runnable reject) {
-    consent(title, site, detail, action, accept, reject, null);
-  }
-
-  private void consent(String title, String site, String detail, String action,
-                       Runnable accept, Runnable reject, android.widget.CheckBox remember) {
     if (sheet != null || !open || suspended) { reject.run(); return; }
     LinearLayout body = panel(title);
     android.app.Dialog dialog = sheet;
@@ -1013,7 +1008,6 @@ final class InAppBrowserOverlay {
     description.setPadding(dp(6),dp(14),dp(6),dp(18));
     description.setLineSpacing(dp(3),1f);
     body.addView(description);
-    if (remember != null) body.addView(remember);
     LinearLayout choices = line();
     TextView cancel = label("Cancel",15,Color.WHITE);
     cancel.setGravity(Gravity.CENTER);
@@ -1066,8 +1060,13 @@ final class InAppBrowserOverlay {
     return id != null && id.equals(portalId);
   }
 
-  private android.content.SharedPreferences portalPrefs() {
-    return activity.getSharedPreferences("arxon_portal_testnet", android.content.Context.MODE_PRIVATE);
+  void accountChanged() {
+    revokePortal();
+    for (WebView tab : tabs) {
+      String url = tab.getUrl();
+      if (url != null && url.startsWith(PORTAL + "/"))
+        tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-account-changed'))", null);
+    }
   }
 
   private void revokePortal() {
@@ -1110,8 +1109,6 @@ final class InAppBrowserOverlay {
       if (source != grantedPage || grant == null || !grant.equals(data.optString("grant"))) return;
       String method = data.getString("method");
       if ("disconnect".equals(method) || "release".equals(method)) {
-        if ("disconnect".equals(method) && grantedAddress != null)
-          portalPrefs().edit().remove(grantedAddress.toLowerCase(java.util.Locale.ROOT)).apply();
         revokePortal();
         return;
       }
@@ -1150,15 +1147,19 @@ final class InAppBrowserOverlay {
             portalRequest(source, request, reply);
             return;
           }
-          if (request == null || portalId != null || !request.matches("(view|resume):[0-9]{1,10}")) return;
-          boolean resume = request.startsWith("resume:");
-          boolean lab = activity.getPackageName().equals("xyz.arxonchain.app.recoverya");
+          if (request == null || portalId != null || !request.matches("view:[0-9]{1,10}")) return;
           String prefix = request.substring(request.indexOf(':') + 1) + ":";
-          android.widget.CheckBox remember = new android.widget.CheckBox(activity);
-          remember.setText("Reconnect this account for 24 hours");
-          remember.setChecked(true);
-          remember.setTextColor(0xffc7ddff);
-          remember.setFilterTouchesWhenObscured(true);
+          Bridge initial = activity.getBridge();
+          if (initial == null || initial.getWebView() == null) { reply.postMessage(prefix + "cancel"); return; }
+          initial.getWebView().evaluateJavascript("window.__arxonPublicTestnet?.() || null", snapshot -> {
+          String expected;
+          try {
+            expected = new org.json.JSONObject(snapshot).getString("address");
+            if (!portalVisible(source) || !expected.matches("0x[a-fA-F0-9]{40}")) {
+              reply.postMessage(prefix + "null");
+              return;
+            }
+          } catch (Exception invalid) { reply.postMessage(prefix + "null"); return; }
           Runnable connect = () -> {
                 Bridge bridge = activity.getBridge();
                 if (!portalVisible(source) || bridge == null || bridge.getWebView() == null) {
@@ -1172,19 +1173,7 @@ final class InAppBrowserOverlay {
                         if (portalVisible(source) && value != null && value.startsWith("{")) {
                           org.json.JSONObject result = new org.json.JSONObject(value);
                           String owner = result.getString("address");
-                          if (owner.matches("0x[a-fA-F0-9]{40}")) {
-                            String key = owner.toLowerCase(java.util.Locale.ROOT);
-                            long now = System.currentTimeMillis();
-                            if (resume) {
-                              long until = portalPrefs().getLong(key, 0);
-                              if (!lab || until <= now || until - now > 86400000L) {
-                                reply.postMessage(prefix + "null");
-                                return;
-                              }
-                            } else if (lab) {
-                              if (remember.isChecked()) portalPrefs().edit().putLong(key, now + 86400000L).apply();
-                              else portalPrefs().edit().remove(key).apply();
-                            }
+                          if (expected.equalsIgnoreCase(owner)) {
                             revokePortal();
                             grantedPage = source;
                             grantedAddress = owner;
@@ -1199,10 +1188,10 @@ final class InAppBrowserOverlay {
                       reply.postMessage(prefix + "null");
                     });
               };
-          if (resume) connect.run();
-          else consent("Connect wallet", "app.arxonchain.org  ·  Arxon Testnet",
-              "Share your public address and balance. Every signature or transfer requires separate approval.",
-              "Connect", connect, () -> reply.postMessage(prefix + "cancel"), lab ? remember : null);
+          consent("Connect wallet", "app.arxonchain.org  ·  Arxon Testnet",
+              expected + "\n\nShare this address and balance. Each signature or transfer needs approval.",
+              "Connect", connect, () -> reply.postMessage(prefix + "cancel"));
+          });
         });
       WebViewCompat.addDocumentStartJavaScript(tab, script, origins);
     } catch (java.io.IOException | RuntimeException unavailable) {

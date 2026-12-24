@@ -51,6 +51,13 @@ type WcState = {
 
 const Ctx = createContext<WcState | null>(null);
 
+function obsoletePortal(url: string, accounts: string[], active: string) {
+  try {
+    if (new URL(url).origin !== 'https://app.arxonchain.org') return false;
+  } catch { return false; }
+  return !accounts.some(value => value.toLowerCase() === 'eip155:7171:' + active.toLowerCase());
+}
+
 export function WcProvider({ children }: { children: ReactNode }) {
   const { address, mnemonic, rpcUrl, accountIndex, locked, ready: walletReady } = useChainWallet();
   const defaultProject = import.meta.env.VITE_WC_PROJECT_ID || 'ad97f37c7b1d18d86464a0f3d65c5db2';
@@ -67,6 +74,43 @@ export function WcProvider({ children }: { children: ReactNode }) {
   const refreshSessions = useCallback(() => {
     setSessions(listSessions());
   }, []);
+
+  const previousIndex = useRef(sessionStore.accountIndex());
+  const dropping = useRef(new Set<string>());
+  useEffect(() => {
+    if (!walletReady || locked || !address || accountIndex !== sessionStore.accountIndex()) return;
+    if (previousIndex.current !== accountIndex) {
+      previousIndex.current = accountIndex;
+      const native = window as Window & { ArxonInAppBrowser?: { accountChanged?: () => void } };
+      native.ArxonInAppBrowser?.accountChanged?.();
+      if (proposal && wcReady()) {
+        void getWalletKit().rejectSession({
+          id: proposal.id, reason: getSdkError('USER_REJECTED'),
+        }).catch(() => {});
+      }
+      if (request && wcReady()) {
+        void getWalletKit().respondSessionRequest({
+          topic: request.topic, response: rpcUserReject(request.id),
+        }).catch(() => {});
+      }
+      setProposal(null);
+      setRequest(null);
+    }
+    if (!ready || !wcReady()) return;
+    const retire = () => {
+      for (const item of Object.values(getWalletKit().getActiveSessions())) {
+        const accounts = Object.values(item.namespaces).flatMap(ns => ns.accounts);
+        if (!obsoletePortal(item.peer.metadata.url, accounts, address) || dropping.current.has(item.topic)) continue;
+        dropping.current.add(item.topic);
+        void disconnectTopic(item.topic).then(refreshSessions).catch(() => {
+          setError('Portal disconnect pending. Check your connection.');
+        }).finally(() => dropping.current.delete(item.topic));
+      }
+    };
+    retire();
+    window.addEventListener('online', retire);
+    return () => window.removeEventListener('online', retire);
+  }, [walletReady, locked, address, accountIndex, ready, sessions, refreshSessions, proposal, request]);
 
   const boundId = useRef('');
   const onProposal = useCallback((next: WcProposal) => {
@@ -221,7 +265,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
   const approveProposal = useCallback(async () => {
     if (!proposal) return;
     const addr = deps.current.address;
-    if (!addr) throw new Error('No wallet');
+    if (!addr || deps.current.accountIndex !== sessionStore.accountIndex() || addr !== address) throw new Error('Account changed. Connect again.');
     setBusy(true);
     setError(null);
     try {
@@ -254,7 +298,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [proposal, refreshSessions]);
+  }, [proposal, refreshSessions, address]);
 
   const rejectProposal = useCallback(async () => {
     if (!proposal) return;
@@ -273,7 +317,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
   const approveRequest = useCallback(async () => {
     if (!request) return;
     const { mnemonic: phrase, address: addr, rpcUrl: rpc, accountIndex: index } = deps.current;
-    if (!phrase || !addr) throw new Error('No wallet');
+    if (!phrase || !addr || index !== sessionStore.accountIndex() || addr !== address) throw new Error('Account changed. Connect again.');
     setBusy(true);
     setError(null);
     try {
@@ -303,7 +347,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [request]);
+  }, [request, address]);
 
   const rejectRequest = useCallback(async () => {
     if (!request) return;
