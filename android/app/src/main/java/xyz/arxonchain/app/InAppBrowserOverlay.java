@@ -143,6 +143,10 @@ final class InAppBrowserOverlay {
     }
   }
 
+  void onBrowserTouch() {
+    if (isOpen()) notifyJs("window.dispatchEvent(new Event('arxon:browser-input'))");
+  }
+
   boolean isOpen() {
     return open && !suspended;
   }

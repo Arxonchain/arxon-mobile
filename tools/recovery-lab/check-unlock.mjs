@@ -108,7 +108,7 @@ let expired=true, locks=0, touches=0, refresh=0, stopped=0, mode='5 minutes'
 const env={disposed:false,wallet:{locked:false,lockSession(){locks++},refreshBalance(){refresh++}},
   currentPassword:()=>'fixture',sessionStore:{hasPassword:()=>true,autoLock:()=>mode},
   autoLockDue:()=>expired,document:{hidden:false},touchSession:()=>touches++}
-const gate=Function(...Object.keys(env),stripTypeScriptTypes(frame.slice(start,stop))+'\nreturn {expire,onVis,onMove}')(...Object.values(env))
+const gate=Function(...Object.keys(env),stripTypeScriptTypes(frame.slice(start,stop))+'\nreturn {expire,onVis,onMove,onBrowserInput}')(...Object.values(env))
 const event={isTrusted:true,preventDefault(){},stopImmediatePropagation(){stopped++}}
 gate.onMove(event)
 gate.onVis()
@@ -116,6 +116,9 @@ assert.deepEqual([locks,touches,refresh,stopped],[2,0,0,1])
 expired=false
 gate.onMove(event)
 assert.equal(touches,1)
+gate.onBrowserInput(); assert.equal(touches,2)
+env.document.hidden=true; gate.onBrowserInput(); assert.equal(touches,2)
+env.document.hidden=false; expired=true; gate.onBrowserInput(); assert.equal(touches,2); expired=false
 assert.equal(gate.expire(true),false)
 mode='Immediately'
 assert.equal(gate.expire(true),true)

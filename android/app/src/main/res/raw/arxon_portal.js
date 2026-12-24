@@ -333,7 +333,7 @@
     }
     if (browser && browser.parentElement && wc.parentElement === browser.parentElement &&
         (browser.compareDocumentPosition(wc) & 4)) browser.before(wc);
-    const failed = /relay is taking longer|relay connection failed|relay timed out/i.test(scope.textContent);
+    const failed = /loading the wallet library is taking longer|relay is taking longer|relay connection failed|relay timed out/i.test(scope.textContent);
     const retry = scope.querySelector('[data-arxon-retry]');
     if (!failed) {
       retry?.remove();

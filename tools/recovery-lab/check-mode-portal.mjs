@@ -73,6 +73,7 @@ assert.equal(runs,1);
 scope.textContent='Connected';
 observe();
 assert.equal(retry,null);
+scope.textContent="Loading the wallet library is taking longer than expected"; observe(); assert.ok(retry);
 const ui=read('src/walletFigma/flow/UnlockScreens.tsx');
 assert.doesNotMatch(ui,/0\.0004 ARX|Sent privately · amount hidden/);
 assert.match(ui,/wcReview\?\.params/);
@@ -328,3 +329,22 @@ assert.equal((await rpc('eth_accounts')).length,0);
 assert.equal(JSON.parse(sent).method,'release');
 assert.equal(runs,1);
 console.log('PASS early account reads wait for resume and WalletConnect takes precedence');
+
+const pairBody = providerSource.slice(providerSource.indexOf('  const pair = useCallback'),providerSource.indexOf('  // The native overlay'));
+let fire, boot, scans=0, busy=false;
+const scan=Function('useCallback','window','ready','wcReady','bindKit','projectId','pairWalletLink','setBusy','setError',
+  stripTypeScriptTypes(pairBody)+';return pair')(fn=>fn,{setTimeout(fn,ms){assert.equal(ms,45000);fire=fn},clearTimeout(){}},
+  false,()=>false,()=>new Promise(resolve=>{boot=resolve}),'fixture',async()=>{scans++},value=>{busy=value},()=>{});
+const stalled=scan('wc:test');
+fire();
+await assert.rejects(stalled,/WC_PAIR_TIMEOUT/);
+assert.equal(busy,false);
+boot();
+await Promise.resolve();
+assert.equal(scans,0);
+const fresh=scan('wc:fresh');
+boot();
+await fresh;
+assert.equal(scans,1);
+assert.equal(busy,false);
+console.log('PASS slow WalletKit startup, timeout cleanup and fresh scan');

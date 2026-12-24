@@ -512,7 +512,12 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       }
       if (currentPassword()) touchSession();
     };
+    const onBrowserInput = () => {
+      if (disposed || wallet.locked || document.hidden || expire()) return;
+      if (currentPassword()) touchSession();
+    };
     document.addEventListener('visibilitychange', onVis);
+    if (Capacitor.isNativePlatform()) window.addEventListener('arxon:browser-input', onBrowserInput);
     const inputs = ['pointerdown', 'keydown', 'click'];
     inputs.forEach(type => window.addEventListener(type, onMove, true));
     const t = window.setInterval(() => {
@@ -537,6 +542,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     }
     return () => {
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('arxon:browser-input', onBrowserInput);
       disposed = true;
       inputs.forEach(type => window.removeEventListener(type, onMove, true));
       window.clearInterval(t);

@@ -102,6 +102,14 @@ public class MainActivity extends BridgeActivity {
     super.onDestroy();
   }
 
+  @Override
+  public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+    if (inAppBrowser != null && event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+      inAppBrowser.onBrowserTouch();
+    }
+    return super.dispatchTouchEvent(event);
+  }
+
   public static final class BrowserBridge {
     private final MainActivity activity;
 

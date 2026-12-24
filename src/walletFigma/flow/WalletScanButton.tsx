@@ -59,6 +59,7 @@ export function WalletScanButton({ home }: { home?: 'pill' | 'circle' }) {
       const message = e instanceof Error ? e.message : '';
       setPairing('');
       setNotice(!read ? (message === 'permission' ? 'Allow camera access for Arxon Wallet.' : 'Camera could not start. Try again.')
+        : message === 'WC_PAIR_TIMEOUT' ? 'Pairing timed out. A request may still arrive. Check the dapp name before approving or scan a fresh code. (WC_PAIR_TIMEOUT)'
         : message === 'WC_OFFLINE' ? 'Your phone is offline. Reconnect and scan again.'
         : /expired|already paired|already exists/i.test(message) ? 'This code expired or was used. Generate a new one.'
         : /not ready|not initialized|not started|WC_START/i.test(message) ? 'WalletConnect is not ready. Reopen the wallet and try again.'

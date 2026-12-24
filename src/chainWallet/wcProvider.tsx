@@ -159,14 +159,32 @@ export function WcProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setError(null);
     try {
-      await pairWalletLink(trimmed);
+      let timer: number | undefined;
+      let timedOut = false;
+      const connect = async () => {
+        if (!ready || !wcReady()) await bindKit(projectId);
+        if (!timedOut) await pairWalletLink(trimmed);
+      };
+      try {
+        await Promise.race([
+          connect(),
+          new Promise<never>((_, reject) => {
+            timer = window.setTimeout(() => {
+              timedOut = true;
+              reject(new Error('WC_PAIR_TIMEOUT'));
+            }, 45000);
+          }),
+        ]);
+      } finally {
+        window.clearTimeout(timer);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       throw e;
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [bindKit, projectId, ready]);
 
   // The native overlay forwards only explicit Portal link taps. WalletKit
   // still requires separate approval for the session and every request.
