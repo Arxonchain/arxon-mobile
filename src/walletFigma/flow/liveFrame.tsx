@@ -522,10 +522,10 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     inputs.forEach(type => window.addEventListener(type, onMove, true));
     const t = window.setInterval(() => {
       expire();
-      setTick((n) => n + 1);
+      if (!document.hidden) setTick((n) => n + 1);
     }, 15_000);
     const mainnetT = window.setInterval(() => {
-      if (wallet.mnemonic && !wallet.locked) setBalTick((n) => n + 1);
+      if (!document.hidden && wallet.mnemonic && !wallet.locked) setBalTick((n) => n + 1);
     }, 30_000);
     let appHandle: { remove: () => Promise<void> } | undefined;
     if (Capacitor.isNativePlatform()) {

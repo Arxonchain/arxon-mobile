@@ -26,3 +26,10 @@ assert.doesNotMatch(browser,/addJavascriptInterface|removeAllCookies|deleteAllDa
 assert.match(browser,/if \(incognito && !profilesAvailable\(\)\)[^}]+return null;/);
 assert.match(read('src/index.css'),/prefers-reduced-motion: no-preference/);
 console.log('PASS Nexus validation, referral, browser wiring and motion source checks');
+
+const reopen = browser.slice(browser.indexOf('    if (minimized) {',browser.indexOf('void open(String url)')),browser.indexOf('    urlField.setText(href)'));
+assert.match(reopen,/!privateNames\.containsKey\(candidate\) && target\.equals\(candidate\.getUrl\(\)\)/);
+assert.match(reopen,/resumeTabs\(\);[^}]*selectTab\(candidate\);\s*return;[\s\S]*newTab\(false\)/);
+const frame = read('src/walletFigma/flow/liveFrame.tsx');
+assert.match(frame,/if \(!document.hidden && wallet.mnemonic && !wallet.locked\) setBalTick/);
+console.log('PASS regular tab reuse and hidden balance refresh guards');

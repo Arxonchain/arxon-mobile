@@ -120,6 +120,15 @@ final class InAppBrowserOverlay {
       return;
     }
     if (minimized) {
+      // Reopening a recent site should resume its live regular tab.
+      String target = href.equals(PORTAL) ? PORTAL + "/" : href;
+      for (WebView candidate : tabs) {
+        if (!privateNames.containsKey(candidate) && target.equals(candidate.getUrl())) {
+          resumeTabs();
+          if (web != candidate || homePanel.getVisibility() == View.VISIBLE) selectTab(candidate);
+          return;
+        }
+      }
       resumeTabs();
       if (newTab(false) == null) { tabMenu(); return; }
     }
