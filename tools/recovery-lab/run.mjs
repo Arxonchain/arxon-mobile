@@ -102,6 +102,18 @@ export function stageCandidate(dir, slot) {
   const entry = join(app,'src/main/assets/public/index.html')
   requireThat(read(entry).includes('data-arxon-v2-lab="'+slot+'"'),'Missing staged V2 lab')
   if (slot === 'A') stageBrowserHttp(dir)
+  if (slot === 'A') {
+    const relay = join(root,'tools/recovery-lab/relay')
+    const pkg = join(app,'src/main/java/xyz/arxonchain/app')
+    const activity = join(pkg,'MainActivity.java')
+    cpSync(join(relay,'LabRelayPlugin.java'),join(pkg,'LabRelayPlugin.java'))
+    cpSync(join(relay,'relay.js'),join(app,'src/main/assets/public/lab-relay.js'))
+    writeFileSync(entry,once(read(entry),'<head>','<head><script src="/lab-relay.js"></script>'))
+    writeFileSync(activity,once(read(activity),'registerPlugin(ArxonBiometricPlugin.class);',
+      'registerPlugin(ArxonBiometricPlugin.class);\n    registerPlugin(LabRelayPlugin.class);'))
+    writeFileSync(gradle,once(read(gradle),'dependencies {',
+      'dependencies {\n    releaseImplementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"'))
+  }
   stageReleaseBridge(app,true)
   const flags = slot === 'A' ? 'data-arxon-wallet-v2 data-arxon-candidate' : 'data-arxon-candidate'
   writeFileSync(entry,once(read(entry),'<html ', '<html '+flags+' '))
