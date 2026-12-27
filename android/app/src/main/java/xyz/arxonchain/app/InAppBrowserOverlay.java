@@ -109,7 +109,7 @@ final class InAppBrowserOverlay {
     root.setVisibility(View.VISIBLE);
     root.bringToFront();
     backCallback.setEnabled(true);
-    if (homePanel.getVisibility() != View.VISIBLE) selectTab(web, true);
+    if (homePanel.getVisibility() != View.VISIBLE) selectTab(web);
   }
 
   void open(String url) {
@@ -531,13 +531,12 @@ final class InAppBrowserOverlay {
   }
 
   private void selectTab(WebView tab) {
-    selectTab(tab, false);
-  }
-
-  private void selectTab(WebView tab, boolean returning) {
     if (!tabs.contains(tab)) return;
-    boolean sameDocument = returning && tab == web && tab == grantedPage && grant != null;
-    if (!sameDocument) revokePortal();
+    // Approval belongs to one live document. Switching tabs suspends it.
+    if (portalId != null) portalFinish(portalId, "cancel");
+    validationGeneration++;
+    validatingReturn = false;
+    boolean sameDocument = tab == grantedPage && grant != null;
     homePanel.setVisibility(View.GONE);
     web = tab;
     for (WebView item : tabs) {
@@ -568,6 +567,7 @@ final class InAppBrowserOverlay {
   }
 
   private void destroyTab(WebView tab) {
+    if (tab == grantedPage) revokePortal();
     String profile = privateNames.remove(tab);
     tabs.remove(tab);
     if (tab == web) web = null;

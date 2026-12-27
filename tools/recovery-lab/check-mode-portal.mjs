@@ -330,8 +330,21 @@ for(let i=0;i<3;i++){
 const minimize=native.slice(native.indexOf('private void minimizeTabs()'),native.indexOf('void resumeTabs()'));
 assert.doesNotMatch(minimize,/revokePortal/);
 assert.match(minimize,/portalFinish/);
-assert.match(native,/selectTab\(web, true\)/);
-assert.match(native,/returning && tab == web && tab == grantedPage/);
+assert.match(native,/selectTab\(web\)/);
+const selection=native.slice(native.indexOf('private void selectTab('),native.indexOf('private void destroyTab('));
+assert.doesNotMatch(selection,/revokePortal|grantedPage\s*=[^=]/);
+assert.match(selection,/portalFinish\(portalId, "cancel"\)/);
+assert.match(selection,/validationGeneration\+\+/);
+assert.match(selection,/if \(sameDocument\) validateReturn\(tab\);\s*else if \(portalVisible/);
+assert.match(native,/destroyTab\(WebView tab\) \{\s*if \(tab == grantedPage\) revokePortal/);
+assert.match(native,/if \(view == grantedPage\) revokePortal/);
+const ownsGrant=Function('tab','grantedPage','grant','return '+selection.match(/boolean sameDocument = ([^;]+);/)[1]);
+const portalTab={},playTab={},otherPortal={};
+for(const tab of [portalTab,playTab,otherPortal,playTab,portalTab]){
+  assert.equal(ownsGrant(tab,portalTab,'approval'),tab===portalTab);
+}
+assert.equal(ownsGrant(portalTab,portalTab,null),false);
+console.log('PASS tab selection preserves only the original Portal document and rechecks its account');
 assert.match(native,/grantedAddress.equalsIgnoreCase/);
 console.log('PASS three minimize cycles, hidden request refusal and same document return checks');
 window.dispatchEvent(new Event('arxon-account-changed'));
