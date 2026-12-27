@@ -546,11 +546,7 @@ final class InAppBrowserOverlay {
     tab.onResume();
     if (sameDocument) validateReturn(tab);
     else if (portalVisible(tab)) tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
-    if (Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-      tab.animate().cancel();
-      tab.setAlpha(0.86f);
-      tab.animate().alpha(1f).setDuration(150).start();
-    }
+    // Avoid compositing a translucent full-screen WebView during tab switches.
     urlField.clearFocus();
     tab.requestFocus();
     urlField.setText(tab.getUrl() == null ? "" : tab.getUrl());

@@ -4,12 +4,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { cacheGet, cacheSet, cacheRemove } from '@/lib/localCache';
+import { cacheGet, cacheSet } from '@/lib/localCache';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatPoints, sanitizeUserPoints } from '@/lib/formatPoints';
 
@@ -58,6 +59,18 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
   const rankInFlightRef = useRef(false);
   const lastRankAtRef = useRef(0);
 
+  const scope = useMemo(() => ({ revision: 0, fetchId: 0, active: false }), [user?.id]);
+  useLayoutEffect(() => {
+    scope.active = true;
+    rankInFlightRef.current = false;
+    lastRankAtRef.current = 0;
+    hydratedUserIdRef.current = null;
+    setPoints(null);
+    setRank(null);
+    setLoading(!!user?.id);
+    return () => { scope.active = false; scope.revision++; scope.fetchId++; };
+  }, [scope, user?.id]);
+
   const triggerConfetti = useCallback(() => {
     void import('canvas-confetti').then(({ default: confetti }) => {
       confetti({
@@ -72,7 +85,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
   // Calculate user's actual rank using efficient database function
   // This works for ANY number of users (100k+) without row limits
   const calculateRank = useCallback(async () => {
-    if (!user) return;
+    if (!user || !scope.active) return;
 
     const now = Date.now();
     if (rankInFlightRef.current) return;
@@ -95,7 +108,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
       // The function returns the exact rank (1-indexed)
       const userRank = data as number;
       
-      if (userRank && userRank > 0) {
+      if (scope.active && userRank && userRank > 0) {
         setRank(userRank);
         cacheSet(rankCacheKey(user.id), userRank);
       }
@@ -103,41 +116,22 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
       console.error('Error calculating rank:', error);
       // Keep existing rank on error
     } finally {
-      rankInFlightRef.current = false;
+      if (scope.active) rankInFlightRef.current = false;
     }
-  }, [user]);
+  }, [user, scope]);
 
   const fetchPoints = useCallback(async () => {
-    if (!user) {
-      setPoints(null);
-      setRank(null);
-      setLoading(false);
-      return;
-    }
-
+    if (!user || !scope.active) return;
+    const request = ++scope.fetchId;
+    let revision = ++scope.revision;
+    const current = () => scope.active && scope.revision === revision;
     try {
-      // Credit any mining/task rewards that failed to sync (server-side repair)
-      try {
-        const { data: miningSync } = await supabase.rpc('credit_my_pending_mining' as any);
-        if (miningSync?.success && miningSync?.user_points) {
-          const synced = sanitizeUserPoints(miningSync.user_points) as UserPoints;
-          setPoints(synced);
-          cacheSet(pointsCacheKey(user.id), synced);
-        }
-      } catch {
-        /* RPC may not exist on older DB — ignore */
+      // Repair pending credits, then publish one authoritative balance.
+      for (const rpc of ['credit_my_pending_mining', 'credit_my_pending_tasks']) {
+        try { await supabase.rpc(rpc as any); } catch { /* Older servers can omit repair RPCs. */ }
+        if (!scope.active || request !== scope.fetchId) return;
       }
-
-      try {
-        const { data: taskSync } = await supabase.rpc('credit_my_pending_tasks' as any);
-        if (taskSync?.success && taskSync?.user_points) {
-          const synced = sanitizeUserPoints(taskSync.user_points) as UserPoints;
-          setPoints(synced);
-          cacheSet(pointsCacheKey(user.id), synced);
-        }
-      } catch {
-        /* RPC may not exist on older DB — ignore */
-      }
+      revision = scope.revision;
 
       const { data: pointsData, error: pointsError } = await supabase
         .from('user_points')
@@ -145,6 +139,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
         .eq('user_id', user.id)
         .maybeSingle();
 
+      if (!current()) return;
       if (pointsError) throw pointsError;
 
       let nextPoints = pointsData ? sanitizeUserPoints(pointsData) as UserPoints : null;
@@ -154,6 +149,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
           .from('user_points')
           .upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true });
 
+        if (!current()) return;
         if (ensureError) throw ensureError;
 
         const { data: ensured, error: ensuredError } = await supabase
@@ -162,10 +158,12 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
           .eq('user_id', user.id)
           .maybeSingle();
 
+        if (!current()) return;
         if (ensuredError) throw ensuredError;
         nextPoints = ensured ? sanitizeUserPoints(ensured) as UserPoints : null;
       }
 
+      if (nextPoints && nextPoints.user_id !== user.id) return;
       setPoints(nextPoints);
       if (nextPoints) {
         cacheSet(pointsCacheKey(user.id), nextPoints);
@@ -173,12 +171,11 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
 
       void calculateRank();
     } catch (error) {
-      console.error('Error fetching points:', error);
-      cacheRemove(pointsCacheKey(user.id));
+      if (current()) console.error('Error fetching points:', error);
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [user, calculateRank]);
+  }, [user, calculateRank, scope]);
 
   const addPoints = useCallback(
     async (
@@ -186,14 +183,19 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
       type: 'mining' | 'task' | 'social' | 'referral' | 'game',
       sessionId?: string
     ): Promise<{ success: boolean; points?: number; error?: string }> => {
-      if (!user) return { success: false, error: 'Not authenticated' };
+      if (!user || !scope.active) return { success: false, error: 'Not authenticated' };
 
       // Always round up to whole number (tasks allow up to 10k; others capped at 500)
       const maxAmount = type === 'task' ? 10000 : 500;
       const safeAmount = Math.min(Math.max(Math.ceil(amount), 0), maxAmount);
       if (safeAmount <= 0) return { success: false, error: 'Invalid amount' };
 
+      const startingRevision = scope.revision;
       const applyUserPoints = (userPoints: any) => {
+        if (!scope.active || userPoints?.user_id !== user.id) return;
+        if (startingRevision !== scope.revision) { void fetchPoints(); return; }
+        scope.revision++;
+        setLoading(false);
         const next = sanitizeUserPoints(userPoints) as UserPoints;
         setPoints(next);
         cacheSet(pointsCacheKey(user.id), next);
@@ -204,6 +206,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
       };
 
       const rpcFallback = async (reason?: string) => {
+        if (!scope.active) return { success: false, error: "Account changed" };
         try {
           if (type === 'mining') {
             if (sessionId) {
@@ -236,6 +239,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
       };
 
       const invokeAward = async (attempt = 0): Promise<{ data: any; error: any }> => {
+        if (!scope.active) return { data: null, error: new Error("Account changed") };
         const { data, error } = await supabase.functions.invoke('award-points', {
           body: { type, amount: safeAmount, session_id: sessionId },
         });
@@ -283,7 +287,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
         };
       }
     },
-    [calculateRank, triggerConfetti, user]
+    [calculateRank, triggerConfetti, user, scope, fetchPoints]
   );
 
   // Hydrate instantly from cache on login (so ARX-P shows immediately), then refresh in background
@@ -308,7 +312,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
         maxAgeMs: POINTS_CACHE_MAX_AGE_MS,
       });
 
-      if (cachedPoints?.data) {
+      if (cachedPoints?.data?.user_id === userId) {
         // Sanitize cached points to ensure whole numbers
         const sanitized = sanitizeUserPoints(cachedPoints.data) as UserPoints;
         setPoints(sanitized);
@@ -356,7 +360,9 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
         },
         (payload) => {
           if (payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') {
-            // Sanitize realtime payload to ensure whole numbers
+            if (!scope.active || (payload.new as UserPoints).user_id !== user.id) return;
+            scope.revision++;
+            setLoading(false);
             const next = sanitizeUserPoints(payload.new) as UserPoints;
             setPoints(next);
             cacheSet(pointsCacheKey(user.id), next);
@@ -372,7 +378,7 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, calculateRank]);
+  }, [user, calculateRank, scope]);
 
   const value = useMemo<PointsContextType>(
     () => ({
@@ -396,4 +402,3 @@ export const usePoints = () => {
   }
   return context;
 };
-

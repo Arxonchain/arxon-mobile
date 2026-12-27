@@ -774,39 +774,37 @@ export const useMining = (options?: UseMiningOptions) => {
   useEffect(() => {
     if (!isMining || !sessionId || !sessionStartTimeRef.current) return;
 
-    // Run once immediately
-    recomputeFromStartTime();
-
-    intervalRef.current = setInterval(() => {
-      recomputeFromStartTime();
-    }, tickMs);
-
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+    const stopTimer = () => {
+      if (intervalRef.current !== null) clearInterval(intervalRef.current);
       intervalRef.current = null;
+    };
+    const syncTimer = () => {
+      stopTimer();
+      if (document.hidden) return;
+      recomputeFromStartTime();
+      intervalRef.current = setInterval(recomputeFromStartTime, tickMs);
+    };
+    syncTimer();
+    document.addEventListener('visibilitychange', syncTimer);
+    return () => {
+      document.removeEventListener('visibilitychange', syncTimer);
+      stopTimer();
     };
   }, [isMining, sessionId, recomputeFromStartTime, tickMs]);
 
-  // When the tab wakes up from background throttling, recompute.
+  // An idle screen can discover a session started elsewhere.
   useEffect(() => {
+    if (isMining) return;
     const handleWake = () => {
-      if (document.visibilityState !== 'visible') return;
-
-      recomputeFromStartTime();
-
-      if (!isMining) {
-        void checkActiveSession();
-      }
+      if (document.visibilityState === 'visible') void checkActiveSession();
     };
-
     document.addEventListener('visibilitychange', handleWake);
     window.addEventListener('focus', handleWake);
-
     return () => {
       document.removeEventListener('visibilitychange', handleWake);
       window.removeEventListener('focus', handleWake);
     };
-  }, [recomputeFromStartTime, checkActiveSession, isMining]);
+  }, [checkActiveSession, isMining]);
 
   // Initial fetch
   useEffect(() => {
