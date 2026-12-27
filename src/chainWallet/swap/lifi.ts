@@ -110,6 +110,27 @@ async function lifiGet<T>(path: string): Promise<T> {
   }
 }
 
+export function assertSwapIntent(
+  quote: Pick<LifiQuote, 'action' | 'estimate' | 'transactionRequest'>,
+  { from, to, amount, addrs }: { from: SwapToken; to: SwapToken; amount: string; addrs: Parameters<typeof destAddressFor>[1] },
+) {
+  const { action: a, estimate: e, transactionRequest: tx } = quote;
+  const positive = (s: string) => typeof s === 'string' && /^[1-9]\d*$/.test(s);
+  if (from.id === to.id || !a || !e ||
+      a.fromChainId !== from.lifiChain || a.toChainId !== to.lifiChain ||
+      !sameWalletAddress(a.fromToken?.address, from.address) || a.fromToken.decimals !== from.decimals ||
+      !sameWalletAddress(a.toToken?.address, to.address) || a.toToken.decimals !== to.decimals ||
+      !sameWalletAddress(a.fromAddress, destAddressFor(from, addrs)) ||
+      !sameWalletAddress(a.toAddress, destAddressFor(to, addrs)) ||
+      !positive(a.fromAmount) || a.fromAmount !== toBaseUnits(amount, from.decimals) ||
+      !positive(e.toAmount) || !positive(e.toAmountMin) || BigInt(e.toAmountMin) > BigInt(e.toAmount) ||
+      (a.slippage !== undefined && (!Number.isFinite(a.slippage) || a.slippage < 0 || a.slippage > SLIPPAGE)) ||
+      (from.chain === 'ethereum' && ((tx?.chainId !== undefined && tx.chainId !== from.lifiChain) ||
+        (tx?.from !== undefined && !sameWalletAddress(tx.from, a.fromAddress))))) {
+    throw new Error('Quote does not match the selected swap. Request a fresh quote.');
+  }
+}
+
 export async function quoteSwap(input: {
   from: SwapToken;
   to: SwapToken;
@@ -150,12 +171,7 @@ export async function quoteSwap(input: {
   if (!raw.estimate?.toAmount && !signable) {
     throw new Error('No route for this pair. Try a different amount or pair.');
   }
-  if (raw.action?.toAddress && !sameWalletAddress(raw.action.toAddress, toAddress)) {
-    throw new Error('Quote destination did not match this wallet. Nothing was sent.');
-  }
-  if (raw.action?.fromAddress && !sameWalletAddress(raw.action.fromAddress, fromAddress)) {
-    throw new Error('Quote source did not match this wallet. Nothing was sent.');
-  }
+  assertSwapIntent(raw, input);
   return {
     ...raw,
     fetchedAt: Date.now(),
@@ -172,7 +188,7 @@ async function requestQuote(params: Record<string, string>) {
 }
 
 export function quoteExpired(quote: LifiQuote, now = Date.now()) {
-  return now - quote.fetchedAt > QUOTE_TTL_MS;
+  return !Number.isFinite(quote.fetchedAt) || quote.fetchedAt > now || now - quote.fetchedAt >= QUOTE_TTL_MS;
 }
 
 export type LifiStatus = {
@@ -198,3 +214,4 @@ export async function swapStatus(input: {
   if (input.bridge) q.set('bridge', input.bridge);
   return lifiGet<LifiStatus>(`/status?${q.toString()}`);
 }
+

@@ -1003,6 +1003,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
       const flying = startFlight({ screen: 'swap-review', done: 'swap-success', title: `Swap ${from.symbol}` });
       try {
         const result = await executeQuote({
+          amount,
           quote,
           from,
           to,

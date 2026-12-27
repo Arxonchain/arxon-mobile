@@ -1158,6 +1158,10 @@ final class InAppBrowserOverlay {
       }
       String seq = data.getString("id");
       if (!seq.matches("[0-9]{1,10}")) return;
+      if (!activity.getPackageName().equals("xyz.arxonchain.app.recoverya")) {
+        reply.postMessage(seq + ":unavailable");
+        return;
+      }
       if (validatingReturn || portalId != null || !("personal_sign".equals(method) || "eth_sendTransaction".equals(method))) {
         reply.postMessage(seq + ":cancel");
         return;
@@ -1187,7 +1191,7 @@ final class InAppBrowserOverlay {
           if (!mainFrame || !PORTAL.equals(origin.toString()) || !portalVisible(source)
               || message.getType() != androidx.webkit.WebMessageCompat.TYPE_STRING) return;
           String request = message.getData();
-          if (activity.getPackageName().equals("xyz.arxonchain.app.recoverya") && request != null && request.length() <= 4096 && request.startsWith("{")) {
+          if (request != null && request.length() <= 4096 && request.startsWith("{")) {
             portalRequest(source, request, reply);
             return;
           }

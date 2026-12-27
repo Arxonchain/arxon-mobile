@@ -67,6 +67,7 @@
     } finally { clearTimeout(timer); }
   }
   function review(method,params) {
+    if (account?.labTransfer === false) throw error(4200,'Use WalletConnect for signing in this build.');
     if (!account?.grant || !Array.isArray(params)) throw error(4200,'Reconnect on this phone or use WalletConnect.');
     if (pending || !navigator.userActivation?.isActive) throw error(4001,'Tap the action again to review it.');
     const id=String(++sequence);

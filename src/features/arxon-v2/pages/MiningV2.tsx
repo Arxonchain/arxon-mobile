@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Zap } from 'lucide-react';
 import { useMining } from '@/hooks/useMining';
 import { useAuth } from '@/contexts/AuthContext';
@@ -66,6 +66,13 @@ export default function MiningV2({ preview = false }: { preview?: boolean }) {
     return () => window.clearInterval(id);
   }, [preview, previewMining]);
 
+  const miningBusy = useRef(false);
+  const runMining = useCallback(async (action: () => Promise<unknown>) => {
+    if (miningBusy.current) return;
+    miningBusy.current = true;
+    try { await action(); } finally { miningBusy.current = false; }
+  }, []);
+
   const handleMiningToggle = useCallback(async () => {
     if (preview) {
       setPreviewMining((m) => !m);
@@ -75,10 +82,12 @@ export default function MiningV2({ preview = false }: { preview?: boolean }) {
       setShowAuth(true);
       return;
     }
-    if (sessionMaxed) await mining.claimPoints();
-    else if (isMining) await mining.stopMining();
-    else await mining.startMining();
-  }, [preview, user, sessionMaxed, isMining, mining]);
+    await runMining(async () => {
+      if (sessionMaxed) await mining.claimPoints();
+      else if (isMining) await mining.stopMining();
+      else await mining.startMining();
+    });
+  }, [preview, user, sessionMaxed, isMining, mining, runMining]);
 
   const handleClaim = async () => {
     if (preview) {
@@ -89,7 +98,7 @@ export default function MiningV2({ preview = false }: { preview?: boolean }) {
       setShowAuth(true);
       return;
     }
-    if (earnedPoints >= MIN_CLAIM_ARX) await mining.claimPoints();
+    if (earnedPoints >= MIN_CLAIM_ARX) await runMining(async () => mining.claimPoints());
   };
 
   const copyRef = async () => {
@@ -233,3 +242,4 @@ export default function MiningV2({ preview = false }: { preview?: boolean }) {
     </V2Page>
   );
 }
+

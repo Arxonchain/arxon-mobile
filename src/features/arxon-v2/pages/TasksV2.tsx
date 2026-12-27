@@ -183,8 +183,10 @@ export default function TasksV2() {
     }
   };
 
+  const claimBusy = useRef(false);
   const confirmComplete = async (task: Task) => {
-    if (!user) return;
+    if (!user || claimBusy.current) return;
+    claimBusy.current = true;
     setPendingConfirm(null);
     setCompleting(task.id);
     try {
@@ -196,7 +198,13 @@ export default function TasksV2() {
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || 'Failed to credit points');
 
-      const awarded = Math.ceil(Number(data?.points ?? 0));
+      const awarded = Number(data?.points ?? 0);
+      if (!Number.isFinite(awarded) || awarded < 0) throw new Error('Invalid reward response');
+      if (awarded === 0) {
+        await Promise.all([fetchUserTasks(), refreshPoints()]);
+        toast({ title: 'Already completed', description: 'Points were already credited for this task.' });
+        return;
+      }
       await refreshPoints();
       setUserTasks((prev) => {
         const next = new Map(prev);
@@ -204,21 +212,18 @@ export default function TasksV2() {
           id: task.id,
           task_id: task.id,
           status: 'completed',
-          points_awarded: task.points_reward,
+          points_awarded: awarded,
           completed_at: new Date().toISOString(),
         });
         return next;
       });
-      if (awarded > 0) {
-        triggerConfetti();
-        window.dispatchEvent(new CustomEvent('arxon-tour-task-claimed'));
-        toast({ title: 'Task completed', description: `+${awarded.toLocaleString()} ARX-P` });
-      } else {
-        toast({ title: 'Already completed', description: 'Points were already credited for this task.' });
-      }
+      triggerConfetti();
+      window.dispatchEvent(new CustomEvent('arxon-tour-task-claimed'));
+      toast({ title: 'Task completed', description: `+${awarded.toLocaleString()} ARX-P` });
     } catch (err: unknown) {
       toast(publicErrorToast(err, 'claim'));
     } finally {
+      claimBusy.current = false;
       setCompleting(null);
     }
   };

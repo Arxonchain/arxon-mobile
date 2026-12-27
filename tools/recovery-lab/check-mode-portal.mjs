@@ -121,8 +121,9 @@ ctx.fetch=async (url, options)=>{
 const balance=a=>window.ethereum.request({method:'eth_getBalance',params:[a,'latest']});
 await assert.rejects(balance(address),{code:4100});
 const direct=rpc('eth_requestAccounts');
-window.ArxonAccount.onmessage({data:'3:'+JSON.stringify({address})});
+window.ArxonAccount.onmessage({data:'3:'+JSON.stringify({address,grant:'public',labTransfer:false})});
 assert.equal((await direct)[0],address);
+await assert.rejects(window.ethereum.request({method:'personal_sign',params:['gm',address]}),{code:4200});
 assert.equal(await balance(address),'0x42');
 assert.equal(await rpc('eth_blockNumber'),'0x42');
 assert.equal(await rpc('eth_gasPrice'),'0x42');

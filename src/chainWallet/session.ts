@@ -306,6 +306,9 @@ export async function unlockWithPassword(password: string): Promise<string | nul
       if (opened.notes?.length && localStorage.getItem('arxon.notesBox') === null && !(await storage.getNotes())) {
         await saveNotes(opened.notes);
       }
+      if (opened.accounts && localStorage.getItem('arxon.hdAccounts') === null) {
+        sessionStore.setAccounts(opened.accounts);
+      }
       return opened.mnemonic;
     } catch {
       if (currentPassword() === password) rememberPassword(previous);
