@@ -161,3 +161,49 @@ data.set('arxon.passHash',verifier)
 assert.equal(await unlockWithPassword(pass),null)
 assert.equal(currentPassword(),null)
 console.log('PASS legacy migration, encrypted reopen and failed unlock isolation')
+
+reset()
+const {openSecret}=await import('../../src/chainWallet/cryptoBox.ts')
+session.sessionStore.setAccounts([{index:0,label:'One'},{index:1,label:'Two'}])
+const replacement='New-Fixture-987'
+await finishNewWallet(pass,legacyPhrase)
+const vault='vault-fixture-only'
+const notes='[{"fixture":1}]'
+session.sessionStore.setSkBox(await sealSecret(pass,vault))
+session.sessionStore.setNotesBox(await sealSecret(pass,notes))
+data.set('arxon.deviceBackup','unchanged')
+const before=new Map(data)
+await assert.rejects(session.setUnlockPassword(replacement))
+await assert.rejects(session.changeWalletPassword('weak'))
+for(const key of ['arxon.pendingPasswordChange','arxon.shieldedSkBox','arxon.notesBox','arxon.passHash']){
+  rejectWrite=key
+  await assert.rejects(session.changeWalletPassword(replacement),/fixture quota/)
+  assert.deepEqual(data,before)
+  assert.equal(currentPassword(),pass)
+}
+rejectWrite=''
+const work=session.changeWalletPassword(replacement)
+await assert.rejects(session.changeWalletPassword(replacement))
+await work
+rememberPassword(null)
+assert.equal(await unlockWithPassword(pass),null)
+assert.equal(await unlockWithPassword(replacement),legacyPhrase)
+assert.equal(await openSecret(replacement,session.sessionStore.getSkBox()),vault)
+assert.equal(await openSecret(replacement,session.sessionStore.getNotesBox()),notes)
+assert.equal(data.get('arxon.deviceBackup'),'unchanged')
+assert.equal(data.has('arxon.pendingPasswordChange'),false)
+console.log('PASS password change, duplicate tap, write rollback, cold unlock, private records and backup preservation')
+const fields=['arxon.mnemonicBox','arxon.shieldedSkBox','arxon.notesBox','arxon.passHash']
+data.set('arxon.pendingPasswordChange',JSON.stringify(fields.map(key=>before.get(key))))
+rememberPassword(null)
+const {readFileSync:readRotation}=await import('node:fs')
+const {stripTypeScriptTypes:stripRotation}=await import('node:module')
+const srcRotation=readRotation(new URL('session.ts',base),'utf8')
+Function(stripRotation(srcRotation.slice(srcRotation.indexOf('const rotationKey'),srcRotation.indexOf('export async function changeWalletPassword'))))()
+assert.deepEqual(data,before)
+assert.equal(await unlockWithPassword(pass),legacyPhrase)
+const interrupted=session.changeWalletPassword(replacement)
+rememberPassword(null)
+await assert.rejects(interrupted)
+assert.deepEqual(data,before)
+console.log('PASS interrupted rotation restores original records and session lock cancels pending change')

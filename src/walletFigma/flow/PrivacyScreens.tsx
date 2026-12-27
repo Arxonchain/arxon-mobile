@@ -422,7 +422,10 @@ function Change({ expected, onSave, persist, unlock, onBack, onDone }: { expecte
   const [error, setError] = useState(false);
   const strength = next.length === 0 ? '' : next.length < 6 ? 'Weak' : next.length < 10 ? 'Okay' : 'Strong';
   const bars = strength === 'Strong' ? 3 : strength === 'Okay' ? 2 : strength === 'Weak' ? 1 : 0;
-  const ready = current.length > 0 && next.length > 0 && next === confirm;
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState(false);
+  const ready = !saving && current.length > 0 && current !== next && next.length >= 8 &&
+    /\d/.test(next) && /[^A-Za-z0-9]/.test(next) && next === confirm;
   return (
     <>
       <div style={scrollAboveButton}>
@@ -437,23 +440,29 @@ function Change({ expected, onSave, persist, unlock, onBack, onDone }: { expecte
             <span style={{ marginLeft: 'auto', fontSize: 12, color: strength === 'Strong' ? '#3ddb85' : '#8b9097' }}>{strength}</span>
           </div>
           <Field label="Confirm new password" value={confirm} setValue={setConfirm} show={show[2]} toggle={() => setShow([show[0], show[1], !show[2]])} />
-          <p style={note}>Your password can’t be recovered. Keep your recovery phrase safe.</p>
+          <p style={note}>Use a different password with at least 8 characters, a number and a symbol. Existing backups keep their original password.</p>
+          {failure && <p role="alert" style={note}>Could not complete the change. Keep your wallet data and both passwords. Check device storage.</p>}
         </div>
       </div>
       <button
         type="button"
         disabled={!ready}
-        onClick={() => {
-          if (unlock) {
-            void unlock(current).then((ok) => {
-              if (!ok) { setError(true); return; }
-              void (persist ? persist(next) : Promise.resolve()).then(() => { onSave(next); onDone(); });
-            });
-            return;
+        onClick={async () => {
+          if (!ready) return;
+          setSaving(true);
+          setError(false);
+          setFailure(false);
+          try {
+            if (unlock ? !(await unlock(current)) : current !== expected) { setError(true); return; }
+            if (unlock && !persist) throw Error('Missing password handler');
+            if (persist) await persist(next);
+            onSave(next);
+            onDone();
+          } catch {
+            setFailure(true);
+          } finally {
+            setSaving(false);
           }
-          if (current !== expected) { setError(true); return; }
-          onSave(next);
-          onDone();
         }}
         style={{ ...primary, background: ready ? '#accafe' : '#0b0b0c', color: ready ? '#0c1018' : '#5c5f64' }}
       >

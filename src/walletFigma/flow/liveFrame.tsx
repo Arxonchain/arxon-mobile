@@ -35,7 +35,7 @@ import {
   checkUnlockPassword,
   currentPassword,
   sessionStore,
-  setUnlockPassword,
+  changeWalletPassword,
   touchSession,
 } from '@/chainWallet/session';
 import { createDisclosureCode, listDisclosureCodes } from '@/chainWallet/disclosure';
@@ -1233,11 +1233,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    persistPassword: async (password: string) => {
-      await setUnlockPassword(password);
-      if (labV2 && wallet.mnemonic && !wallet.locked && !wallet.receivingKey)
-        await wallet.refreshKeys();
-    },
+    persistPassword: changeWalletPassword,
     addToken: async (raw: string) => {
       const token = await addListedToken(wallet.rpcUrl, raw);
       setListed(await loadListedTokens());

@@ -18,6 +18,7 @@ function once(source, old, replacement) {
   requireThat(source.split(old).length === 2, 'Unexpected Android template near ' + old)
   return source.replace(old, () => replacement)
 }
+const restoreLab = slot => slot === 'I' || slot === 'J'
 const isV2 = slot => ['G','H','I','J'].includes(slot)
 function identity(slot) {
   requireThat(['A','B','C','D','E','F','G','H','I','J'].includes(slot),'Choose a lab from A through J')
@@ -95,13 +96,13 @@ export function stage(dir, slot, libDir = join(root,'android/build/arxon-v2'), o
 
 // Only modify the disposable lab tree. Keep the existing lab signing identity for in-place updates.
 export function stageCandidate(dir, slot) {
-  requireThat(['A','G','H'].includes(slot), 'Candidate requires existing Lab A, G or H')
+  requireThat(['A','G','H','I','J'].includes(slot), 'Candidate requires Lab A, G, H, I or J')
   const app = join(dir,'app')
   const gradle = join(app,'build.gradle')
   requireThat(read(gradle).includes('applicationId "'+identity(slot).id+'"'), 'Stage the isolated lab first')
   const entry = join(app,'src/main/assets/public/index.html')
   requireThat(read(entry).includes('data-arxon-v2-lab="'+slot+'"'),'Missing staged V2 lab')
-  if (slot === 'A') stageBrowserHttp(dir)
+  if (slot === 'A' || restoreLab(slot)) stageBrowserHttp(dir,slot)
   if (slot === 'A') {
     const relay = join(root,'tools/recovery-lab/relay')
     const pkg = join(app,'src/main/java/xyz/arxonchain/app')
@@ -115,7 +116,7 @@ export function stageCandidate(dir, slot) {
       'dependencies {\n    releaseImplementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"'))
   }
   stageReleaseBridge(app,true)
-  const flags = slot === 'A' ? 'data-arxon-wallet-v2 data-arxon-candidate' : 'data-arxon-candidate'
+  const flags = slot === 'A' || restoreLab(slot) ? 'data-arxon-wallet-v2 data-arxon-candidate' : 'data-arxon-candidate'
   writeFileSync(entry,once(read(entry),'<html ', '<html '+flags+' '))
 }
 
@@ -222,10 +223,10 @@ function useBrowserHttp(config) {
   config.plugins.CapacitorHttp = {...config.plugins.CapacitorHttp, enabled:false}
 }
 
-export function stageBrowserHttp(dir) {
+export function stageBrowserHttp(dir,slot='A') {
   const path = join(dir,'app/src/main/assets/capacitor.config.json')
   const config = JSON.parse(read(path))
-  requireThat(config.appId === identity('A').id && config.plugins?.CapacitorUpdater?.autoUpdate === false &&
+  requireThat((slot === 'A' || restoreLab(slot)) && config.appId === identity(slot).id && config.plugins?.CapacitorUpdater?.autoUpdate === false &&
     config.server?.hostname === 'localhost' && !config.server.url && config.server.androidScheme === 'https', 'Expected isolated Lab A')
   useBrowserHttp(config)
   writeFileSync(path,JSON.stringify(config))
@@ -234,7 +235,8 @@ export function stageBrowserHttp(dir) {
 function build(slot, apk, candidate=false, browserHttp=false) {
   withAndroidCopy(dir=>{
     const onboarding = candidate && slot === 'A'
-    if (onboarding) rebuildWeb(dir,join(dir,'app/src/main/assets/public'))
+    const bundled = onboarding || (candidate && restoreLab(slot))
+    if (bundled) rebuildWeb(dir,join(dir,'app/src/main/assets/public'))
     stage(dir,slot,undefined,onboarding)
     if (candidate) stageCandidate(dir,slot)
     if (browserHttp) requireThat(onboarding, 'Browser HTTP test requires Lab A')
@@ -243,12 +245,12 @@ function build(slot, apk, candidate=false, browserHttp=false) {
     const variant = candidate ? 'release' : 'debug'
     const built = join(dir,'app/build/outputs/apk',variant,'app-'+variant+'.apk')
     inspect(slot,built,candidate)
-    if (onboarding) {
+    if (bundled) {
       const entry = 'assets/capacitor.config.json'
       const jar = process.env.JAVA_HOME ? join(process.env.JAVA_HOME,'bin/jar.exe') : 'jar.exe'
       execFileSync(jar,['xf',built,entry],{cwd:dir})
       requireThat(digest(join(dir,entry)) === digest(join(dir,'app/src/main',entry)), 'Packaged HTTP config differs')
-      console.log('PASS Lab A packaged with WebView HTTP, native patching off')
+      console.log('PASS Lab '+slot+' packaged with WebView HTTP, native patching off')
     }
     cpSync(built,apk)
     if (candidate || isV2(slot)) writeFileSync(apk+".sha256",digest(apk))
@@ -348,8 +350,11 @@ function main() {
   const output = join(root,'android/build/recovery-lab')
   const browserHttp = mode === '--browser-http' || mode === '--update-browser-http'
   if (browserHttp) requireThat(slot === 'A', 'Browser HTTP test requires Lab A')
-  const candidate = browserHttp || mode === '--candidate' || mode === '--update-candidate'
-  if (candidate) requireThat(['A','G','H'].includes(slot),'Candidate requires Lab A, G or H')
+  const fresh = mode === '--install-candidate'
+  if (fresh) requireThat(restoreLab(slot),'Fresh candidate install requires Lab I or J')
+  if (mode === '--update-candidate' && restoreLab(slot)) throw Error('Recovery test requires an unused lab')
+  const candidate = fresh || browserHttp || mode === '--candidate' || mode === '--update-candidate'
+  if (candidate) requireThat(['A','G','H','I','J'].includes(slot),'Candidate requires Lab A, G, H, I or J')
   const apk = s => join(output,(browserHttp?'browser-http-':candidate?'candidate-':'lab-')+s+'.apk')
   if (mode === '--candidate' || mode === '--browser-http') {
     mkdirSync(output,{recursive:true})
@@ -371,12 +376,12 @@ function main() {
     return
   }
   const update = mode === '--update-browser-http' || mode === '--update' || mode === '--update-candidate'
-  requireThat(update || mode === '--install','Use --build [slot], --install slot or --update slot (A through J)')
+  requireThat(fresh || update || mode === '--install','Use --build [slot], --install slot or --update slot (A through J)')
   const {id} = identity(slot)
   const adb = join(sdk,'platform-tools/adb.exe')
   if (candidate || isV2(slot)) requireThat(digest(apk(slot))===read(apk(slot)+".sha256"),"Lab APK checksum mismatch")
   inspect(slot,apk(slot),candidate)
-  const target = candidate && slot === 'A' ? ['-d'] : []
+  const target = candidate && (slot === 'A' || fresh) ? ['-d'] : []
   const installed = query(adb,[...target,'shell','pm','list','packages','-u','--user','0',id])
   if (update) {
     const current = query(adb,[...target,'shell','pm','list','packages','--user','0',id])

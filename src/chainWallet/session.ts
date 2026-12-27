@@ -179,7 +179,74 @@ export async function finishNewWallet(password: string, secret: string) {
   await storage.clearMnemonic();
 }
 
+const rotationKey = 'arxon.pendingPasswordChange';
+const rotationFields = ['arxon.mnemonicBox', 'arxon.shieldedSkBox', 'arxon.notesBox', 'arxon.passHash'];
+let changingPassword = false;
+
+// Keep only the original encrypted records until the synchronous commit finishes.
+function undoInterruptedChange() {
+  const raw = localStorage.getItem(rotationKey);
+  if (raw === null) return;
+  const old = JSON.parse(raw);
+  if (!Array.isArray(old) || old.length !== rotationFields.length ||
+      old.some(v => v !== null && typeof v !== 'string') || !old[0] || !old[3])
+    throw Error('Incomplete password change. Keep wallet data intact.');
+  rotationFields.forEach((key, i) => {
+    if (old[i] !== null && localStorage.getItem(key) !== old[i]) localStorage.setItem(key, old[i]);
+  });
+  localStorage.removeItem(rotationKey);
+}
+if (typeof localStorage !== 'undefined') undoInterruptedChange();
+
+export async function changeWalletPassword(password: string) {
+  if (changingPassword || localStorage.getItem(rotationKey) !== null) throw Error('Password change pending.');
+  const previous = currentPassword();
+  if (!previous || previous === password || password.length < 8 || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password))
+    throw Error('Choose a different valid password.');
+  changingPassword = true;
+  try {
+    const old = rotationFields.map(key => localStorage.getItem(key));
+    if (!old[0] || !old[3] || !(await checkUnlockPassword(previous))) throw Error('Unlock first.');
+    const replacements = new Map<string,string>();
+    for (const [i, key] of rotationFields.slice(0, 3).entries()) {
+      const raw = old[i];
+      if (raw === null) continue;
+      const plain = await openSecret(previous, JSON.parse(raw));
+      if (i === 0) parseWalletSecret(plain);
+      const box = await sealSecret(password, plain);
+      if (await openSecret(password, box) !== plain) throw Error('Verification failed.');
+      replacements.set(key, JSON.stringify(box));
+    }
+    const record = await hashPassword(password);
+    if (!(await verifyPassword(password, record))) throw Error('Verification failed.');
+    replacements.set('arxon.passHash', JSON.stringify(record));
+    if (currentPassword() !== previous || rotationFields.some((key,i) => localStorage.getItem(key) !== old[i]))
+      throw Error('Wallet changed. Retry after unlocking.');
+    localStorage.setItem(rotationKey, JSON.stringify(old));
+    try {
+      replacements.forEach((value,key) => localStorage.setItem(key,value));
+      localStorage.removeItem(rotationKey);
+    } catch (error) {
+      undoInterruptedChange();
+      throw error;
+    }
+    rememberPassword(password);
+    if (sessionStore.biometrics()) {
+      try {
+        const {saveBiometricSecret} = await import('./biometrics');
+        await saveBiometricSecret(password);
+      } catch {
+        sessionStore.setBiometrics(false);
+      }
+    }
+  } finally {
+    changingPassword = false;
+  }
+}
+
 export async function setUnlockPassword(password: string) {
+  if (localStorage.getItem('arxon.passHash') !== null || localStorage.getItem('arxon.mnemonicBox') !== null)
+    throw Error('Unlock the existing wallet to change its password.');
   sessionStore.setPass(await hashPassword(password));
   rememberPassword(password);
   const mnemonic = await storage.getMnemonic();

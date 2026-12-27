@@ -64,18 +64,19 @@ for (const test of ['A','B','C','D','E','F','G','H','I','J','onboarding']) {
     assert.throws(()=>verify(slot,badge,tree,''),/Missing/)
     const webkit = 'releaseImplementation "androidx.webkit:webkit:${rootProject.ext.androidxWebkitVersion}"'
     assert.ok(!read('build.gradle').includes(webkit))
-    if (onboarding || slot === 'G' || slot === 'H') {
+    const bundled = onboarding || slot === 'I' || slot === 'J'
+    if (bundled || slot === 'G' || slot === 'H') {
       assert.ok(read(plugin).includes('import androidx.webkit.WebViewCompat;'))
       stageCandidate(dir,slot)
       assert.equal(config.plugins.CapacitorHttp.enabled,true)
-      if (onboarding) {
+      if (bundled) {
         config.plugins.CapacitorHttp.enabled = false
         assert.deepEqual(JSON.parse(read(assets+'capacitor.config.json')),config)
       } else {
         assert.deepEqual(JSON.parse(read(assets+'capacitor.config.json')),config)
         assert.throws(()=>stageBrowserHttp(dir),/isolated Lab A/)
       }
-      assert.equal(read(assets+"public/index.html").includes("data-arxon-wallet-v2"),onboarding)
+      assert.equal(read(assets+"public/index.html").includes("data-arxon-wallet-v2"),bundled)
       assert.equal(read('build.gradle').split(webkit).length,2)
       assert.ok(read('build.gradle').includes('dependencies {\n    '+webkit))
       assert.ok(read('build.gradle').includes('debuggable false'))
