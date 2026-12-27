@@ -91,7 +91,8 @@ final class InAppBrowserOverlay {
   private void minimizeTabs() {
     if (!open || suspended || web == null) return;
     hideSheet();
-    revokePortal();
+    // Suspend this document without carrying a pending review into the wallet.
+    if (portalId != null) portalFinish(portalId, "cancel");
     minimized = true;
     open = false;
     web.onPause();
@@ -108,7 +109,7 @@ final class InAppBrowserOverlay {
     root.setVisibility(View.VISIBLE);
     root.bringToFront();
     backCallback.setEnabled(true);
-    if (homePanel.getVisibility() != View.VISIBLE) selectTab(web);
+    if (homePanel.getVisibility() != View.VISIBLE) selectTab(web, true);
   }
 
   void open(String url) {
@@ -122,6 +123,11 @@ final class InAppBrowserOverlay {
     if (minimized) {
       // Reopening a recent site should resume its live regular tab.
       String target = href.equals(PORTAL) ? PORTAL + "/" : href;
+      if (web != null && !privateNames.containsKey(web) && target.equals(web.getUrl())
+          && homePanel.getVisibility() != View.VISIBLE) {
+        resumeTabs();
+        return;
+      }
       for (WebView candidate : tabs) {
         if (!privateNames.containsKey(candidate) && target.equals(candidate.getUrl())) {
           resumeTabs();
@@ -436,8 +442,8 @@ final class InAppBrowserOverlay {
 
       @Override
       public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+        if (view == grantedPage) revokePortal();
         if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
-        revokePortal();
         hideSheet();
         if (!urlField.hasFocus()) { urlField.setText(url == null ? "" : url); urlField.setSelection(0); }
         progress.setProgress(8);
@@ -525,8 +531,13 @@ final class InAppBrowserOverlay {
   }
 
   private void selectTab(WebView tab) {
-    revokePortal();
+    selectTab(tab, false);
+  }
+
+  private void selectTab(WebView tab, boolean returning) {
     if (!tabs.contains(tab)) return;
+    boolean sameDocument = returning && tab == web && tab == grantedPage && grant != null;
+    if (!sameDocument) revokePortal();
     homePanel.setVisibility(View.GONE);
     web = tab;
     for (WebView item : tabs) {
@@ -534,7 +545,8 @@ final class InAppBrowserOverlay {
       if (item != tab) item.onPause();
     }
     tab.onResume();
-    if (portalVisible(tab)) tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
+    if (sameDocument) validateReturn(tab);
+    else if (portalVisible(tab)) tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
     if (Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
       tab.animate().cancel();
       tab.setAlpha(0.86f);
@@ -1060,6 +1072,36 @@ final class InAppBrowserOverlay {
     return id != null && id.equals(portalId);
   }
 
+  private int validationGeneration;
+  private boolean validatingReturn;
+
+  private void validateReturn(WebView tab) {
+    int generation = ++validationGeneration;
+    validatingReturn = true;
+    String previous = grant;
+    Bridge bridge = activity.getBridge();
+    Runnable expire = () -> {
+      if (generation != validationGeneration || tab != grantedPage || !previous.equals(grant)) return;
+      revokePortal();
+      if (portalVisible(tab))
+        tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
+    };
+    if (!portalVisible(tab) || bridge == null || bridge.getWebView() == null) {
+      expire.run();
+      return;
+    }
+    bridge.getWebView().evaluateJavascript("window.__arxonPublicTestnet?.() || null", snapshot -> {
+      if (generation != validationGeneration || tab != grantedPage || !previous.equals(grant) || !portalVisible(tab)) return;
+      try {
+        if (grantedAddress.equalsIgnoreCase(new org.json.JSONObject(snapshot).getString("address"))) {
+          validatingReturn = false;
+          return;
+        }
+      } catch (Exception invalid) { /* Locked or missing wallet. */ }
+      expire.run();
+    });
+  }
+
   void accountChanged() {
     revokePortal();
     for (WebView tab : tabs) {
@@ -1070,6 +1112,8 @@ final class InAppBrowserOverlay {
   }
 
   private void revokePortal() {
+    validationGeneration++;
+    validatingReturn = false;
     if (portalId != null) portalFinish(portalId,"cancel");
     grantedPage = null;
     grant = grantedAddress = null;
@@ -1114,7 +1158,7 @@ final class InAppBrowserOverlay {
       }
       String seq = data.getString("id");
       if (!seq.matches("[0-9]{1,10}")) return;
-      if (portalId != null || !("personal_sign".equals(method) || "eth_sendTransaction".equals(method))) {
+      if (validatingReturn || portalId != null || !("personal_sign".equals(method) || "eth_sendTransaction".equals(method))) {
         reply.postMessage(seq + ":cancel");
         return;
       }

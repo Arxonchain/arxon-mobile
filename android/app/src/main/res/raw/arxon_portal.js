@@ -93,6 +93,10 @@
   const provider = {
     isArxon: true, chainId: '0x1c03',
     async request({method, params}) {
+      if (document.hidden && method !== 'eth_chainId' && method !== 'net_version') {
+        if (method === 'eth_accounts') return [];
+        throw error(4100, 'Return to the active Portal tab first.');
+      }
       switch (method) {
         case 'eth_chainId': return '0x1c03';
         case 'net_version': return '7171';
@@ -129,7 +133,8 @@
   window.addEventListener('arxon-resume', releaseAccount);
   window.addEventListener('arxon-account-changed', releaseAccount);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) releaseAccount();
+    // A minimized WebView still owns its current document. Never keep a review pending.
+    if (document.hidden) pending?.('cancel');
   });
 
   // Keep the Portal's own handlers so it receives the provider, account and disconnect events.

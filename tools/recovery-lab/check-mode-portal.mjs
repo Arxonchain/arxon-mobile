@@ -315,6 +315,24 @@ const manual=rpc('eth_requestAccounts');
 const seq=sent.split(':')[1];
 window.ArxonAccount.onmessage({data:seq+':'+JSON.stringify({address:owner,grant:'new'})});
 await manual;
+const beforeMinimize=sent;
+for(let i=0;i<3;i++){
+  document.hidden=true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal((await rpc('eth_accounts')).length,0);
+  await assert.rejects(rpc('personal_sign'),{code:4100});
+  document.hidden=false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal((await rpc('eth_accounts'))[0],owner);
+  assert.equal(sent,beforeMinimize);
+}
+const minimize=native.slice(native.indexOf('private void minimizeTabs()'),native.indexOf('void resumeTabs()'));
+assert.doesNotMatch(minimize,/revokePortal/);
+assert.match(minimize,/portalFinish/);
+assert.match(native,/selectTab\(web, true\)/);
+assert.match(native,/returning && tab == web && tab == grantedPage/);
+assert.match(native,/grantedAddress.equalsIgnoreCase/);
+console.log('PASS three minimize cycles, hidden request refusal and same document return checks');
 window.dispatchEvent(new Event('arxon-account-changed'));
 assert.equal(JSON.parse(sent).method,'release');
 assert.equal((await rpc('eth_accounts')).length,0);
