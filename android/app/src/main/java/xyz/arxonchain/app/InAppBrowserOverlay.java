@@ -96,6 +96,7 @@ final class InAppBrowserOverlay {
     minimized = true;
     open = false;
     web.onPause();
+    detachSurface(web);
     urlField.clearFocus();
     root.setVisibility(View.GONE);
     backCallback.setEnabled(false);
@@ -525,9 +526,15 @@ final class InAppBrowserOverlay {
     });
 
     tabs.add(tab);
-    pages.addView(tab, new FrameLayout.LayoutParams(-1, -1));
     selectTab(tab);
     return tab;
+  }
+
+  // Keep the document and its permission identity, but detach hidden views
+  // from the window so their drawing resources can be released.
+  private void detachSurface(WebView tab) {
+    tab.setVisibility(View.GONE);
+    if (tab.getParent() == pages) pages.removeView(tab);
   }
 
   private void selectTab(WebView tab) {
@@ -540,9 +547,13 @@ final class InAppBrowserOverlay {
     homePanel.setVisibility(View.GONE);
     web = tab;
     for (WebView item : tabs) {
-      item.setVisibility(item == tab ? View.VISIBLE : View.GONE);
-      if (item != tab) item.onPause();
+      if (item != tab && item.getParent() == pages) {
+        item.onPause();
+        detachSurface(item);
+      }
     }
+    if (tab.getParent() == null) pages.addView(tab, new FrameLayout.LayoutParams(-1, -1));
+    tab.setVisibility(View.VISIBLE);
     tab.onResume();
     if (sameDocument) validateReturn(tab);
     else if (portalVisible(tab)) tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
@@ -741,7 +752,7 @@ final class InAppBrowserOverlay {
         activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
     if (ime != null) ime.hideSoftInputFromWindow(urlField.getWindowToken(),0);
     web.onPause();
-    web.setVisibility(View.GONE);
+    detachSurface(web);
     homePanel.bringToFront();
     urlField.setText("");
     progress.setProgress(0);

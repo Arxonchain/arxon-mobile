@@ -49,11 +49,17 @@ export async function collect(pid,read=shell,pause=sleep){
     }
   }
 }
+export function pressure(info,score){
+  const kb=name=>Number(info.match(new RegExp('^'+name+':\\s*(\\d+)','m'))?.[1]??NaN)
+  const delta=kb('SwapTotal')-kb('SwapFree')
+  return [kb('MemAvailable'),delta,/^-?\d+$/.test(score)?Number(score):NaN]
+    .map(n=>Number.isFinite(n)?n:'NA').join(',')
+}
 async function main(){
   if(process.argv[2]==='--exit-info')return console.log(diagnose(process.argv[3]))
   const pid=current(shell)
   if(!pid)throw Error('Open Lab A first')
-  console.log('time,pid,pssKB,rssKB,swapPssKB,graphicsKB,webViews,activities,batteryPercent,tempTenthsC')
+  console.log('time,pid,pssKB,rssKB,swapPssKB,graphicsKB,webViews,activities,batteryPercent,tempTenthsC,availableKB,systemSwapUsedKB,oomScoreAdj')
   for(let i=0;i<=20;i++){
     if(i)await sleep(30000)
     let row
@@ -66,7 +72,10 @@ async function main(){
     }
     let battery=''
     try{battery=shell('dumpsys','battery')}catch{console.error('Battery report unavailable')}
-    console.log([new Date().toISOString(),row,battery.match(/level:\s*(\d+)/)?.[1]??'NA',battery.match(/temperature:\s*(\d+)/)?.[1]??'NA'].join(','))
+    let info='',score=''
+    try{info=shell('cat','/proc/meminfo')}catch{}
+    try{score=shell('cat','/proc/'+pid+'/oom_score_adj','2>/dev/null','||','true')}catch{}
+    console.log([new Date().toISOString(),row,battery.match(/level:\s*(\d+)/)?.[1]??'NA',battery.match(/temperature:\s*(\d+)/)?.[1]??'NA',pressure(info,score)].join(','))
   }
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){

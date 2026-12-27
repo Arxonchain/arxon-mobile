@@ -3,34 +3,25 @@ import { font } from '@/walletFigma/tokens';
 
 /** Dark page with faint scattered blue — Testnet home, used on every live screen except welcome. */
 export function AppGloss() {
-  const blob = (extra: CSSProperties): CSSProperties => ({
-    position: 'absolute',
-    borderRadius: '50%',
-    filter: 'blur(78px)',
-    pointerEvents: 'none',
-    ...extra,
-  });
-  return (
-    <div
-      aria-hidden
-      style={{
-        position: 'absolute',
-        inset: 0,
-        overflow: 'hidden',
-        pointerEvents: 'none',
-        zIndex: 0,
-        backgroundColor: '#050505',
-        backgroundImage: 'radial-gradient(ellipse 120% 70% at 50% -10%, rgba(61,109,255,0.10) 0%, rgba(26,61,158,0.04) 38%, transparent 70%)',
-      }}
-    >
-      <span style={blob({ width: 320, height: 230, left: -110, top: -70, background: 'rgba(61,109,255,0.13)' })} />
-      <span style={blob({ width: 250, height: 200, right: -100, top: 150, background: 'rgba(61,109,255,0.09)' })} />
-      <span style={blob({ width: 280, height: 220, left: -90, top: 380, background: 'rgba(33,62,115,0.18)' })} />
-      <span style={blob({ width: 300, height: 240, right: -80, bottom: 40, background: 'rgba(61,109,255,0.10)' })} />
-      <span style={blob({ width: 210, height: 170, left: 90, bottom: -50, background: 'rgba(172,202,254,0.05)' })} />
-    </div>
-  );
+  return <div aria-hidden style={glossBackground} />;
 }
+
+// Paint the ambient glow in one background without separate blurred layers.
+const glossBackground: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  pointerEvents: 'none',
+  zIndex: 0,
+  backgroundColor: '#050505',
+  backgroundImage: [
+    'radial-gradient(ellipse 120% 70% at 50% -10%, rgba(61,109,255,0.10), rgba(26,61,158,0.04) 38%, transparent 70%)',
+    'radial-gradient(ellipse 255px 215px at 50px 45px, rgba(61,109,255,0.10), transparent)',
+    'radial-gradient(ellipse 215px 190px at 94% 250px, rgba(61,109,255,0.065), transparent)',
+    'radial-gradient(ellipse 235px 210px at 50px 490px, rgba(33,62,115,0.13), transparent)',
+    'radial-gradient(ellipse 250px 220px at 82% calc(100% - 160px), rgba(61,109,255,0.075), transparent)',
+    'radial-gradient(ellipse 190px 175px at 50% calc(100% - 35px), rgba(172,202,254,0.035), transparent)',
+  ].join(','),
+};
 
 export const frostWash: CSSProperties = {
   color: '#f6f9ff',
