@@ -339,7 +339,7 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
 
   return (
     <NeonPage pull={preview ? undefined : pull}>
-      <motion.div variants={stagger} initial="hidden" animate="show">
+      <motion.div variants={stagger} initial={preview ? "hidden" : false} animate="show">
         <div
           style={{
             position: 'sticky',

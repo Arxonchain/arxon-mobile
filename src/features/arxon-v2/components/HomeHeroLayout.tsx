@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Target, Trophy, Users, Send, Play, Square } from 'lucide-react';
 import { neon } from '@/features/arxon-v2/design/neonTokens';
@@ -179,30 +179,19 @@ function segmentPaths(cx: number, cy: number, r: number) {
     const span = share * usable;
     const start = angle;
     angle += span + gapDeg;
-    return { d: arcPath(cx, cy, r, start, start + span), span };
+    return { d: arcPath(cx, cy, r, start, start + span), offset: start * Math.PI * r / 180 };
   });
 }
 
 function MineRing({ mining }: { mining: boolean }) {
-  const uid = useId().replace(/:/g, '');
   const cx = RING / 2;
   const cy = RING / 2;
   const r = (RING - STROKE) / 2;
   const c = 2 * Math.PI * r;
   const paths = segmentPaths(cx, cy, r);
   const whiteLen = (SHARES[0] * (360 - SEGMENTS * ((VISUAL_GAP / c) * 360)) / 360) * c;
-  const maskId = `mine-seg-${uid}`;
-
   return (
     <svg width={RING} height={RING} viewBox={`0 0 ${RING} ${RING}`} aria-hidden>
-      <defs>
-        <mask id={maskId}>
-          <rect width={RING} height={RING} fill="#000" />
-          {paths.map((p, i) => (
-            <path key={i} d={p.d} fill="none" stroke="#fff" strokeWidth={STROKE} strokeLinecap="butt" />
-          ))}
-        </mask>
-      </defs>
       {paths.map((p, i) => (
         <path
           key={i}
@@ -213,30 +202,14 @@ function MineRing({ mining }: { mining: boolean }) {
           strokeLinecap="butt"
         />
       ))}
-      {mining && (
-        <g mask={`url(#${maskId})`}>
-          <g>
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              from={`0 ${cx} ${cy}`}
-              to={`360 ${cx} ${cy}`}
-              dur="2.8s"
-              repeatCount="indefinite"
-            />
-            <circle
-              cx={cx}
-              cy={cy}
-              r={r}
-              fill="none"
-              stroke={neon.cyan}
-              strokeWidth={STROKE}
-              strokeLinecap="butt"
-              strokeDasharray={`${whiteLen} ${Math.max(1, c - whiteLen)}`}
-            />
-          </g>
-        </g>
-      )}
+      {/* Share one moving dash across the arcs without an animated mask surface. */}
+      {mining && paths.map(({ d, offset }, i) => (
+        <path key={`lit-${i}`} d={d} fill="none" stroke={neon.cyan} strokeWidth={STROKE}
+          strokeLinecap="butt" strokeDasharray={`${whiteLen} ${c - whiteLen}`} strokeDashoffset={offset}>
+          <animate attributeName="stroke-dashoffset" from={offset} to={offset - c}
+            dur="2.8s" repeatCount="indefinite" />
+        </path>
+      ))}
     </svg>
   );
 }

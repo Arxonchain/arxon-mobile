@@ -78,11 +78,9 @@ export function WalletTabs({ active, onSelect }: { active: WalletTabName | null;
         height: 64,
         padding: '4px 2px',
         borderRadius: 32,
-        background: 'rgba(10,12,16,0.88)',
+        background: '#0a0c10',
         border: '1px solid rgba(255,255,255,0.1)',
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
         boxSizing: 'border-box',
       }}>
         {TABS.map((tab) => {

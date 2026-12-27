@@ -75,6 +75,7 @@
   }
   /* Wallet shell (native + VITE_WALLET_SHELL): the document never scrolls or bounces; only inner scrollers move. */
   html.arxon-shell {
+    color-scheme: dark;
     height:100%;
     height:100dvh;
     min-height:100dvh;
@@ -82,9 +83,10 @@
     overscroll-behavior:none;
     background:#050505;
   }
+  html.arxon-shell body { position: fixed; }
+  html.arxon-shell #root { position: absolute; }
   html.arxon-shell body,
   html.arxon-shell #root {
-    position:fixed;
     inset:0;
     width:100%;
     height:100%;

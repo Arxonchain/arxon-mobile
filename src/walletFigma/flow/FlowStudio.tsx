@@ -74,7 +74,7 @@ const HIDE_SCROLLBARS_CSS = `
 `;
 
 const APP_SCROLL_CSS = `
-.arxon-app-frame { transform: translateZ(0); }
+.arxon-app-frame { background-color: #050505; }
 .arxon-app-frame > .arxon-app-scroll > div {
   min-height: 100% !important;
   height: 100% !important;

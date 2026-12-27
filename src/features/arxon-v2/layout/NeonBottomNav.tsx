@@ -131,9 +131,7 @@ export default function NeonBottomNav({
           gap: 2,
           padding: 5,
           borderRadius: 28,
-          background: 'rgba(10,12,16,0.92)',
-          backdropFilter: 'blur(22px)',
-          WebkitBackdropFilter: 'blur(22px)',
+          background: '#0a0c10',
           border: `1.5px solid ${neon.cyan}`,
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
         }}
