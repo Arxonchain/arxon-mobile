@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { font } from '@/walletFigma/tokens';
 import { bioVerb, biometricsCaps, enableBiometrics } from '@/chainWallet/biometrics';
-import { sessionStore } from '@/chainWallet/session';
+import { repairPasswordChange, sessionStore } from '@/chainWallet/session';
 import { useLiveFrame } from './liveFrame';
 import { useAppHidesFigmaChrome } from './appChrome';
 import { FaceScanMark } from './BioMark';
@@ -37,6 +37,8 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
   const [finger, setFinger] = useState(false);
   const [face, setFace] = useState(!live?.app);
   const expected = password || 'Arxon123!';
+  const [repair, setRepair] = useState(false);
+  const [repaired, setRepaired] = useState(false);
 
   useEffect(() => {
     if (!live?.app) {
@@ -116,12 +118,20 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
     else go('home-funded');
   }
 
+  if (repair) return <RepairChange close={(done) => {
+    setRepair(false);
+    setRepaired(done);
+    setIssue('');
+    setValue('');
+  }} />;
+
   return (
     <Screen>
       <Mark />
       <h1 style={{ ...center, top: 262, width: 340, left: 25, fontSize: 30, fontWeight: 700, color: '#fff' }}>Welcome back</h1>
       <p style={{ ...center, top: 308, width: 320, left: 35, fontSize: 15, color: '#8b9097' }}>Enter your password to unlock Arxon.</p>
-      {(wrong || issue) && <p style={{ position: 'absolute', left: 25, top: 341, margin: 0, color: '#f55c5c', fontWeight: 500, fontSize: 13 }}>{issue || 'Incorrect password. Try again.'}</p>}
+      {repaired && !issue && <p style={{...center, top:341, width:390, color:'#accafe', fontSize:13}}>Repair complete. Enter your new password.</p>}
+      {(!repaired && wrong || issue) && <p style={{ position: 'absolute', left: 25, top: 341, margin: 0, color: '#f55c5c', fontWeight: 500, fontSize: 13 }}>{issue || 'Incorrect password. Try again.'}</p>}
       <label style={{ position: 'absolute', left: 18, top: 372, width: 354, height: 56, boxSizing: 'border-box', background: '#1c2025', border: wrong ? '1px solid #f55c5c' : '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 8 }}>
         <input
           type={show ? 'text' : 'password'}
@@ -155,8 +165,41 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
       <button type="button" disabled={busy} onClick={() => go('import')} style={{ position: 'absolute', left: 107, top: finger || face ? 580 : 512, width: 176, minHeight: 44, borderRadius:18, border:'none', background:'transparent', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 14, cursor: 'pointer', textAlign: 'center' }}>
         Forgot password?
       </button>
+      {live?.app && live.locked && document.documentElement.getAttribute('data-arxon-v2-lab') === 'A' &&
+        <button type="button" disabled={busy || !live.ready} onClick={() => {
+          setValue(''); setShow(false); setRepair(true);
+        }} style={{...unlockBtn,top:636,height:48,background:'#17253a',color:'#accafe',borderRadius:16}}>
+          Repair password change
+        </button>}
     </Screen>
   );
+}
+
+function RepairChange({close}: {close: (done: boolean) => void}) {
+  const [old, setOld] = useState('');
+  const [next, setNext] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const field: CSSProperties = {width:'100%',height:52,boxSizing:'border-box',padding:14,background:'#191e28',color:'white',border:'1px solid #303947',borderRadius:14,fontSize:16};
+  return <Screen>
+    <div style={{padding:'86px 22px 0',display:'grid',gap:14}}>
+      <h1 style={{fontSize:24,margin:0}}>Repair password change</h1>
+      <div style={{fontSize:14,lineHeight:1.5,color:'#bcc7d9'}}>Lab A only. Both passwords are checked on this phone. If they match the interrupted change, your wallet will use the new password. Existing backups stay unchanged.</div>
+      <input aria-label="Previous password" style={field} type="password" autoComplete="off" disabled={busy} placeholder="Previous password" value={old} onChange={e=>setOld(e.target.value)} />
+      <input aria-label="New password already chosen" style={field} type="password" autoComplete="off" disabled={busy} placeholder="New password already chosen" value={next} onChange={e=>setNext(e.target.value)} />
+      <button type="button" style={{...field,background:'#accafe',color:'#091320',fontWeight:600}} disabled={busy || !old || !next || old===next} onClick={async()=>{
+        setBusy(true); setFailed(false);
+        try {
+          await repairPasswordChange(old,next);
+          close(true);
+        } catch {
+          setFailed(true); setBusy(false); setOld(''); setNext('');
+        }
+      }}>{busy ? 'Checking wallet…' : 'Verify and repair'}</button>
+      {failed && <div role="alert" style={{color:'#ff9393'}}>Repair could not finish. Keep the app and data intact. (R1)</div>}
+      <button type="button" disabled={busy} style={{...field,background:'transparent'}} onClick={()=>close(false)}>Back to unlock</button>
+    </div>
+  </Screen>;
 }
 
 function Request({ id, go, back }: { id: string; go: Go; back?: () => void }) {

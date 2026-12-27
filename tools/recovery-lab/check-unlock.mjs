@@ -5,7 +5,7 @@ const src=readFileSync(new URL('../../src/walletFigma/flow/UnlockScreens.tsx',im
 function extract(source) {
   const normalized=source.replace(/\r\n?/g,'\n')
   const start=normalized.indexOf('  const active = useRef(false)')
-  const end=normalized.indexOf('  return (\n    <Screen>',start)
+  const end=normalized.indexOf('  if (repair) return <RepairChange',start)
   assert.ok(start>=0 && end>start,'Cannot locate the unlock handlers before JSX')
   return normalized.slice(start,end)
 }

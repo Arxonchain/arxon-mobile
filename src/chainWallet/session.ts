@@ -199,28 +199,43 @@ function undoInterruptedChange() {
 if (typeof localStorage !== 'undefined') undoInterruptedChange();
 
 export async function changeWalletPassword(password: string) {
-  if (changingPassword || localStorage.getItem(rotationKey) !== null) throw Error('Password change pending.');
   const previous = currentPassword();
   if (!previous || previous === password || password.length < 8 || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password))
     throw Error('Choose a different valid password.');
+  await rotateRecords(previous, password, false);
+}
+
+// Legacy Lab A could update the verifier without rotating the encrypted wallet.
+// Require the current verifier AND authenticated decryption with the previous password.
+export async function repairPasswordChange(previous: string, password: string) {
+  if (!previous || !password || previous === password || currentPassword() !== null)
+    throw Error('Repair unavailable.');
+  await rotateRecords(previous, password, true);
+}
+
+async function rotateRecords(previous: string, password: string, repair: boolean) {
+  if (changingPassword || localStorage.getItem(rotationKey) !== null) throw Error('Password change pending.');
   changingPassword = true;
   try {
     const old = rotationFields.map(key => localStorage.getItem(key));
-    if (!old[0] || !old[3] || !(await checkUnlockPassword(previous))) throw Error('Unlock first.');
+    if (!old[0] || !old[3] || !(await checkUnlockPassword(repair ? password : previous))) throw Error('Unlock first.');
     const replacements = new Map<string,string>();
     for (const [i, key] of rotationFields.slice(0, 3).entries()) {
       const raw = old[i];
       if (raw === null) continue;
       const plain = await openSecret(previous, JSON.parse(raw));
       if (i === 0) parseWalletSecret(plain);
+      if (repair && i === 2 && !Array.isArray(JSON.parse(plain))) throw Error('Invalid notes.');
       const box = await sealSecret(password, plain);
       if (await openSecret(password, box) !== plain) throw Error('Verification failed.');
       replacements.set(key, JSON.stringify(box));
     }
-    const record = await hashPassword(password);
-    if (!(await verifyPassword(password, record))) throw Error('Verification failed.');
-    replacements.set('arxon.passHash', JSON.stringify(record));
-    if (currentPassword() !== previous || rotationFields.some((key,i) => localStorage.getItem(key) !== old[i]))
+    if (!repair) {
+      const record = await hashPassword(password);
+      if (!(await verifyPassword(password, record))) throw Error('Verification failed.');
+      replacements.set('arxon.passHash', JSON.stringify(record));
+    }
+    if (currentPassword() !== (repair ? null : previous) || rotationFields.some((key,i) => localStorage.getItem(key) !== old[i]))
       throw Error('Wallet changed. Retry after unlocking.');
     localStorage.setItem(rotationKey, JSON.stringify(old));
     try {
@@ -230,6 +245,7 @@ export async function changeWalletPassword(password: string) {
       undoInterruptedChange();
       throw error;
     }
+    if (repair) return; // Remain locked until normal password unlock.
     rememberPassword(password);
     if (sessionStore.biometrics()) {
       try {

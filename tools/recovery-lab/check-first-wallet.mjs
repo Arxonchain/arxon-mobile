@@ -207,3 +207,31 @@ rememberPassword(null)
 await assert.rejects(interrupted)
 assert.deepEqual(data,before)
 console.log('PASS interrupted rotation restores original records and session lock cancels pending change')
+
+// Reproduce the earlier setter updating only the verifier on an encrypted wallet.
+session.sessionStore.setPass(await hashPassword(replacement))
+const mismatch=new Map(data)
+assert.equal(await unlockWithPassword(pass),null)
+assert.equal(await unlockWithPassword(replacement),null)
+for(const pair of [['wrong',replacement],[pass,'wrong'],[replacement,replacement]]){
+  await assert.rejects(session.repairPasswordChange(...pair))
+  assert.deepEqual(data,mismatch)
+}
+rejectWrite='arxon.notesBox'
+await assert.rejects(session.repairPasswordChange(pass,replacement),/fixture quota/)
+assert.deepEqual(data,mismatch)
+rejectWrite=''
+await session.repairPasswordChange(pass,replacement)
+assert.equal(currentPassword(),null)
+assert.equal(data.get('arxon.passHash'),mismatch.get('arxon.passHash'))
+assert.equal(data.get('arxon.deviceBackup'),mismatch.get('arxon.deviceBackup'))
+assert.equal(data.get('arxon.hdAccounts'),mismatch.get('arxon.hdAccounts'))
+assert.equal(await unlockWithPassword(pass),null)
+assert.equal(await unlockWithPassword(replacement),legacyPhrase)
+assert.equal(await openSecret(replacement,session.sessionStore.getSkBox()),vault)
+assert.equal(await openSecret(replacement,session.sessionStore.getNotesBox()),notes)
+rememberPassword(null)
+const fixed=new Map(data)
+await assert.rejects(session.repairPasswordChange(pass,replacement))
+assert.deepEqual(data,fixed)
+console.log('PASS reproduced dual rejection, required both passwords, rollback, retained lock and normal new password unlock')
