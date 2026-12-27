@@ -90,10 +90,17 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onStart() {
     super.onStart();
+    if (inAppBrowser != null) inAppBrowser.setHostStopped(false);
     Bridge bridge = getBridge();
     if (bridge != null) {
       disableWebViewOverscroll(bridge.getWebView());
     }
+  }
+
+  @Override
+  public void onStop() {
+    if (inAppBrowser != null) inAppBrowser.setHostStopped(true);
+    super.onStop();
   }
 
   @Override

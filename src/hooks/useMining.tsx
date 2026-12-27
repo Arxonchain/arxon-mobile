@@ -566,6 +566,7 @@ export const useMining = (options?: UseMiningOptions) => {
       endingRef.current = false;
 
       toast({
+        style: { background: '#101722', color: '#f6f9ff', animation: 'none', transition: 'none' },
         title: 'Mining Started! ⛏️',
         description: "You're now earning ARX-P points",
       });
@@ -698,6 +699,7 @@ export const useMining = (options?: UseMiningOptions) => {
 
       if (creditedPoints > 0) {
         toast({
+          style: { background: '#101722', color: '#f6f9ff', animation: 'none', transition: 'none' },
           title: 'Points Claimed! 🎉',
           description: `+${Math.floor(creditedPoints)} ARX-P added to your balance`,
         });

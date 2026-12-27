@@ -87,6 +87,21 @@ final class InAppBrowserOverlay {
   }
 
   private boolean minimized;
+  private boolean hostStopped;
+
+  // Only the selected browser document is attached. Leave wallet timers alone.
+  void setHostStopped(boolean stopped) {
+    if (hostStopped == stopped) return;
+    hostStopped = stopped;
+    if (!open || web == null || pages == null || web.getParent() != pages) return;
+    if (stopped) {
+      web.onPause();
+      web.setVisibility(View.GONE);
+    } else {
+      web.setVisibility(View.VISIBLE);
+      web.onResume();
+    }
+  }
 
   private void minimizeTabs() {
     if (!open || suspended || web == null) return;
@@ -553,8 +568,13 @@ final class InAppBrowserOverlay {
       }
     }
     if (tab.getParent() == null) pages.addView(tab, new FrameLayout.LayoutParams(-1, -1));
-    tab.setVisibility(View.VISIBLE);
-    tab.onResume();
+    if (hostStopped) {
+      tab.onPause();
+      tab.setVisibility(View.GONE);
+    } else {
+      tab.setVisibility(View.VISIBLE);
+      tab.onResume();
+    }
     if (sameDocument) validateReturn(tab);
     else if (portalVisible(tab)) tab.evaluateJavascript("window.dispatchEvent(new Event('arxon-resume'))", null);
     // Avoid compositing a translucent full-screen WebView during tab switches.

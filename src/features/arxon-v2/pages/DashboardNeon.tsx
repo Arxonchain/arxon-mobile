@@ -92,8 +92,6 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
   const [todayPts, setTodayPts] = useState(preview ? 420 : 0);
   const [weekPts, setWeekPts] = useState(preview ? 2840 : 0);
   const [prevWeekPts, setPrevWeekPts] = useState(preview ? 2240 : 0);
-  const [liveEarn, setLiveEarn] = useState(preview ? 127.5 : 0);
-  const [liveTodayBoost, setLiveTodayBoost] = useState(0);
   const [recentActivity, setRecentActivity] = useState<ActivityFeedItem[]>(preview ? [
     { id: 'p1', kind: 'mining', label: 'Mining session', sub: '2h ago', val: '+127', accent: neon.teal, time: new Date(Date.now() - 7200000).toISOString(), isCredit: true },
     { id: 'p2', kind: 'task', label: 'Daily task completed', sub: '5h ago', val: '+5,000', accent: neon.gold, time: new Date(Date.now() - 18000000).toISOString(), isCredit: true },
@@ -249,10 +247,25 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
   }, [fetchActivityData, fetchDashBattles]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      void fetchDashBattles();
-    }, 60_000);
-    return () => clearInterval(interval);
+    const period = 60_000;
+    let lastRefresh = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const now = Date.now();
+      if (now - lastRefresh >= period || now < lastRefresh) {
+        lastRefresh = now;
+        void fetchDashBattles();
+      }
+      timer = setTimeout(schedule, period - (now - lastRefresh));
+    };
+    document.addEventListener('visibilitychange', schedule);
+    schedule();
+    return () => {
+      document.removeEventListener('visibilitychange', schedule);
+      clearTimeout(timer);
+    };
   }, [fetchDashBattles]);
 
   useEffect(() => {
@@ -277,19 +290,6 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
       setPendingTasks((activeTasks || []).filter((t: any) => !done.has(t.id)).length);
     })();
   }, [user, preview]);
-
-  useEffect(() => {
-    if (preview || !user || !mining.isMining) {
-      if (!preview) { setLiveEarn(0); setLiveTodayBoost(0); }
-      return;
-    }
-    setLiveEarn(mining.earnedPoints);
-    setLiveTodayBoost(Math.max(0, mining.earnedPoints - Math.floor(mining.earnedPoints)));
-    const t = setInterval(() => {
-      setLiveEarn(mining.earnedPoints);
-    }, 4000);
-    return () => clearInterval(t);
-  }, [user, mining.isMining, mining.earnedPoints, preview]);
 
   useEffect(() => {
     if (!preview || !previewMining) return;

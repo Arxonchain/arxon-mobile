@@ -72,6 +72,8 @@ export const PointsProvider = ({ children }: { children: ReactNode }) => {
   }, [scope, user?.id]);
 
   const triggerConfetti = useCallback(() => {
+    // Wallet and Mining share a WebView. Keep full-screen canvas layers out of it.
+    if (document.documentElement.classList.contains('arxon-shell')) return;
     void import('canvas-confetti').then(({ default: confetti }) => {
       confetti({
         particleCount: 100,
