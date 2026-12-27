@@ -168,7 +168,7 @@ export async function checkDeposits(address: string, pk: string, rpc: string, re
     if (readBoundKey() !== sk || !active()) return;
     if (updates.length || incoming.length) await saveNotes([...updates, ...incoming]);
     if (rows.size !== leaves.length) throw Error('Vault history incomplete');
-    const history = { owned, spentValues, used, ownInputs };
+    const history = { address, owned, spentValues, used, ownInputs };
     if (!active()) return;
     if (!found.length) return history;
     const missing = found;

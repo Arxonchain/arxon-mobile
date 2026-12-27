@@ -6,6 +6,7 @@ import { SUBMIT_ABI } from './submit801';
 import { field } from './vaultHash';
 
 export type Evidence = {
+  address: string;
   owned: Map<Hex, bigint>;
   spentValues: Map<bigint, bigint>;
   used: Set<bigint>;
@@ -102,6 +103,12 @@ function project(c: Call, e: Evidence): ActivityItem | null {
   const ours = c.inputs.filter((n) => e.spentValues.has(n));
   if (c.kind === 'private' && credit > 0n && !c.inputs.some((n) => e.ownInputs.has(n)))
     return { ...base, kind: 'receive', amount: formatEther(credit) };
+  // Unshield pays the decoded public recipient, not the outer transaction target.
+  // Self withdrawals stay a single vault entry. Never infer a private sender.
+  if (c.kind === 'unshield' && c.wei > 0n && c.to.toLowerCase() === e.address.toLowerCase() &&
+      !ours.length && !c.inputs.some(n => e.ownInputs.has(n))) {
+    return { ...base, kind: 'receive', amount: formatEther(c.wei), to: c.to, from: PRECOMPILE.submit };
+  }
   if (ours.length !== c.inputs.length) return null;
   const debit = ours.reduce((v, n) => v + e.spentValues.get(n)!, 0n) - credit;
   if (debit <= 0n) return null;
@@ -161,4 +168,3 @@ export async function recoverHistory(e: Evidence, active: () => boolean, publish
   }
   return { items: items.sort((a, b) => b.at - a.at), incomplete };
 }
-
