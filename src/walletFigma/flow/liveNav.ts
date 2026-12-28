@@ -102,7 +102,10 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
     }
     await setUnlockPassword(password);
     if (!wallet.mnemonic) await wallet.createWallet();
-    if (to === 'ready-skip') sessionStore.setSetupPath(null);
+    if (to === 'ready-skip') {
+      sessionStore.setSetupPath(null);
+      return { replace: 'face' };
+    }
     return {};
   }
 
@@ -142,7 +145,7 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
   }
 
   if (from === 'face' && to === 'ready-skip') {
-    if (!wallet.mnemonic) await wallet.createWallet();
+    if (!wallet.mnemonic) return { block: true, note: 'Unlock your wallet to continue.' };
     if (!sessionStore.hasPassword()) return { replace: 'create' };
     return {};
   }
@@ -152,7 +155,7 @@ export async function beforeGo(input: LiveNavInput): Promise<NavDecision> {
     if (!wallet.mnemonic) await wallet.createWallet();
     if (!sessionStore.hasPassword()) return { replace: 'create' };
     sessionStore.setSetupPath(null);
-    return to === 'phrase-done' ? { replace: 'create' } : {};
+    return { replace: to === 'phrase-done' ? 'create' : 'face' };
   }
 
   if (to === 'swap' || to === 'swap-vault' || to === 'swap-token' || to === 'swap-review' || to === 'swap-success') {
