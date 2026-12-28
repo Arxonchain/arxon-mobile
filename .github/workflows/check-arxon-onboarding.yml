@@ -24,6 +24,11 @@ jobs:
           java-version: '21'
       - run: npm ci --legacy-peer-deps
       - run: npm run build
+        env:
+          VITE_WALLET_SHELL: 'true'
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       - run: npx --no-install cap sync android
       - name: Check bundled UI
         run: |
