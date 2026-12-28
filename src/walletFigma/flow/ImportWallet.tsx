@@ -1,3 +1,4 @@
+import { CheckAction } from './Intro';
 import { useRef, useState, type CSSProperties } from 'react';
 import { isValidMnemonic, looksLikePrivateKey } from '@/chainWallet/keys';
 import { clipboardEventText, onPasteTap } from '@/lib/readClipboard';
@@ -122,9 +123,7 @@ export function ImportWalletScreen({ go, back }: { go: Go; back?: () => void }) 
         </p>
       </div>
       {err ? <p style={{ position: 'absolute', left: 22, top: 670, width: 346, margin: 0, color: '#f25252', fontSize: 12 }}>{err}</p> : null}
-      <button type="button" disabled={!ready} onClick={() => { if (ready) void importWallet(); }} style={{ ...importBtn, background: ready ? '#accafe' : '#1c2025', color: ready ? '#0c1018' : '#5c5f64', cursor: ready ? 'pointer' : 'default' }}>
-        {busy ? 'Importing…' : 'Import wallet'}
-      </button>
+      <CheckAction disabled={!ready} onClick={() => { if (ready) void importWallet(); }} label={busy ? 'Importing…' : 'Import wallet'} />
       {hideChrome ? null : (
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 8, display: 'flex', justifyContent: 'center', opacity: 0.25 }}>
         <div style={{ width: 134, height: 5, borderRadius: 100, background: '#fff' }} />
@@ -145,4 +144,4 @@ function Segment({ on, onClick, children }: { on: boolean; onClick: () => void; 
 const backBtn: CSSProperties = { position: 'absolute', left: 18, top: 56, width: 40, height: 40, borderRadius: 20, border: 'none', background: '#1c2025', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 2 };
 const field: CSSProperties = { position: 'absolute', left: 16, top: 16, width: 322, height: 120, resize: 'none', border: 'none', outline: 'none', background: 'transparent', color: '#fff', fontFamily: font.sans, fontWeight: 400, fontSize: 15, lineHeight: 'normal' };
 const pasteBtn: CSSProperties = { position: 'absolute', left: 246, top: 140, minHeight: 40, border: 'none', borderRadius: 18, background: '#2a3447', color: '#accafe', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px 8px 12px', fontFamily: font.sans, fontWeight: 600, fontSize: 13, cursor: 'pointer', zIndex: 3, pointerEvents: 'auto' };
-const importBtn: CSSProperties = { position: 'absolute', left: 19, top: 712, width: 353, height: 55, border: 'none', borderRadius: 8, fontFamily: font.sans, fontWeight: 600, fontSize: 16 };
+
