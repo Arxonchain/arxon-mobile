@@ -1,3 +1,4 @@
+import { CheckAction } from './Intro';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { font } from '@/walletFigma/tokens';
 import { useLiveFrame } from './liveFrame';
@@ -202,36 +203,23 @@ function Phrase({
           </div>
         ))}
       </div>
-      {!revealed && (
-        <button type="button" disabled={!canReveal} onClick={onReveal} style={{ ...veil, cursor: canReveal ? 'pointer' : 'default' }}>
-          <span style={{ width: 56, height: 56, borderRadius: 28, background: '#1c2025', border: '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <img src={art('lock.svg')} alt="" width={26} height={26} />
-          </span>
-          <span style={{ color: '#fff', fontWeight: 600, fontSize: 15 }}>
-            {loading ? 'Loading your phrase…' : error ? error : canReveal ? 'Tap to reveal your phrase' : 'Recovery phrase not ready'}
-          </span>
-          {error ? (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => { e.stopPropagation(); onRetry(); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRetry(); } }}
-              style={{ color: '#accafe', fontWeight: 600, fontSize: 14 }}
-            >
-              Try again
-            </span>
-          ) : null}
-        </button>
-      )}
+      {!revealed && !canReveal && <div style={{...veil, color:'#fff'}} role="status">
+        {loading ? 'Loading your phrase…' : error || 'Recovery phrase not ready'}
+        {error && <button type="button" onClick={onRetry} style={{color:'#accafe'}}>Try again</button>}
+      </div>}
       {revealed && (
         <button type="button" onClick={onHide} style={hideBtn}>
           <img src={art('eye-off-sm.svg')} alt="" width={16} height={16} />
           Hide
         </button>
       )}
-      <button type="button" disabled={!canReveal} onClick={revealed ? onWritten : onReveal} style={{ ...primary, top: 712, opacity: canReveal ? 1 : 0.45, cursor: canReveal ? 'pointer' : 'default' }}>
-        {revealed ? 'I’ve written it down' : 'Reveal phrase'}
-      </button>
+      {revealed ? <CheckAction disabled={!canReveal} onClick={onWritten} label="I’ve written it down"/> :
+        canReveal && <div style={{position:'absolute', top:701, width:390, display:'flex', gap:10, alignItems:'center', justifyContent:'center'}}>
+          Reveal passphrase
+          <button type="button" aria-label="Reveal passphrase" onClick={onReveal} style={{background:'#accafe',color:'#0a2449',border:0,borderRadius:'50%',width:52,height:52,display:'grid',placeItems:'center'}}>
+            <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>}
     </Screen>
   );
 }
@@ -282,7 +270,7 @@ function Confirm({ words, ready: phraseReady, loading, error, onRetry, onBack, o
         </p>
       )}
       <p style={{ position: 'absolute', left: 24, top: 548, margin: 0, color: '#8b9097', fontSize: 13 }}>{phraseReady ? `${selected} of 3 words selected` : ''}</p>
-      <button type="button" disabled={!ready} onClick={onVerify} style={{ ...primary, top: 712, opacity: ready ? 1 : 0.45, cursor: ready ? 'pointer' : 'default' }}>Verify</button>
+      <CheckAction disabled={!ready} onClick={onVerify} label="Verify recovery phrase"/>
     </Screen>
   );
 }
