@@ -225,7 +225,7 @@ export async function biometricsAvailable() {
 export async function saveBiometricSecret(password: string) {
   if (!password) return;
   const native = nativePlugin();
-  if (!native) return;
+  if (!native) throw new Error('Biometric storage unavailable.');
   await native.setCredentials({ username: 'arxon', password, server: BIO_SERVER });
 }
 
@@ -263,7 +263,7 @@ export async function enableBiometrics(password?: string) {
     try {
       await saveBiometricSecret(pass);
     } catch {
-      /* prompt already succeeded — keep the toggle on */
+      throw new Error('Could not save biometric unlock. Try again or use your password.');
     }
     sessionStore.setBiometrics(true);
     return true;
