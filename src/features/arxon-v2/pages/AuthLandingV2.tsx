@@ -1,3 +1,4 @@
+import { Intro } from '@/walletFigma/flow/Intro';
 /**
  * V2-only auth landing (ARXON_UI_V2). Classic builds use pages/AuthPage.tsx.
  */
@@ -99,6 +100,11 @@ export default function AuthLandingV2() {
   const [searchParams] = useSearchParams();
   const initialMode = (searchParams.get('mode') as AuthMode) || 'signin';
 
+  const [intro, setIntro] = useState(() => {
+    if (searchParams.toString() || /access_token=|type=recovery/.test(window.location.hash)) return false;
+    try { return localStorage.getItem('arxon.mining.intro.v1') !== 'seen'; }
+    catch { return true; }
+  });
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -262,6 +268,16 @@ export default function AuthLandingV2() {
       if (authFailed) invalidateCaptcha();
     }
   };
+
+  if (intro && !searchParams.toString()) return (
+    <div style={{position:'relative', height:'100dvh', minHeight:560, maxWidth:480, margin:'0 auto'}}>
+      <Intro mining done={next => {
+        try { localStorage.setItem('arxon.mining.intro.v1', 'seen'); } catch { /* optional preference */ }
+        setMode(next);
+        setIntro(false);
+      }}/>
+    </div>
+  );
 
   const submitDisabled =
     loading ||
