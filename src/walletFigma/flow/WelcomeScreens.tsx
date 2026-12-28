@@ -195,53 +195,23 @@ function Slide15({ onNext }: { onNext: () => void }) {
 function Slide16({ onCreate, onRestore }: { onCreate: () => void; onRestore: () => void }) {
   return (
     <Phone>
-      <img src={asset('ring-outer.png')} alt="" width={326} height={326} style={{ position: 'absolute', left: 32, top: 95, width: 326, height: 326, maxWidth: 'none', pointerEvents: 'none' }} />
-      <img src={asset('ring-inner.png')} alt="" width={256} height={256} style={{ position: 'absolute', left: 67, top: 130, width: 256, height: 256, maxWidth: 'none', opacity: 0.9, pointerEvents: 'none' }} />
-      <img src={asset('ring-center.png')} alt="" width={120} height={120} style={{ position: 'absolute', left: 135, top: 198, width: 120, height: 120, maxWidth: 'none', opacity: 0.3, pointerEvents: 'none' }} />
-      <Img name="coin-eth.svg" w={79.038} h={79.038} left={70} top={94} />
-      <Img name="coin-btc.svg" w={84} h={84} left={251} top={98} />
-      <Coin left={64.84} top={335.94} size={79.156} color="#90b9ff" pad={1.82}>
-        <img src={asset('sol.png')} alt="" width={75.55} height={75.55} style={{ width: 75.55, height: 75.55, maxWidth: 'none', borderRadius: 38, objectFit: 'cover' }} />
-      </Coin>
-      <Coin left={250.73} top={335.04} size={86.962} color="#92f7dc" pad={1}>
-        <img src={asset('usdt.png')} alt="" width={86} height={86} style={{ width: 86, height: 86, maxWidth: 'none', borderRadius: 43, objectFit: 'cover' }} />
-      </Coin>
-      <div style={{ position: 'absolute', left: 151, top: 213, width: 89, height: 89, borderRadius: 44.5, background: '#5c94f4' }}>
-        <Img name="orb-center.svg" w={85} h={85} left={2} top={2} />
-        <div
-          style={{
-            position: 'absolute',
-            left: 16,
-            top: 22.7,
-            width: 57,
-            height: 43.6,
-            background: '#050505',
-            WebkitMaskImage: `url("${asset('arx-mask-16.png')}")`,
-            maskImage: `url("${asset('arx-mask-16.png')}")`,
-            WebkitMaskSize: '100% 100%',
-            maskSize: '100% 100%',
-            WebkitMaskRepeat: 'no-repeat',
-            maskRepeat: 'no-repeat',
-          }}
-        />
-      </div>
-      <Copy
-        top={506}
-        dots="dots-3.svg"
-        title={
-          <>
-            Own Your <Accent>Digital Future</Accent>
-            <br />
-            <Accent>Secure, private, </Accent>and built
-            <br />
-            for you.
-          </>
-        }
-        action="Create a new wallet"
-        onAction={onCreate}
-        secondary="Restore existing wallet"
-        onSecondary={onRestore}
-      />
+      <section style={{position:'absolute', inset:0, display:'grid', placeContent:'center', justifyItems:'center', gap:18}}>
+        <h1 style={{fontSize:34, fontWeight:650, letterSpacing:-1.4, margin:0}}>Set up your <Accent>wallet</Accent></h1>
+        <p style={{maxWidth:300, textAlign:'center', margin:'0 0 12px', color:'#aab9cf'}}>Create a new wallet or import one you already use.</p>
+        <div style={{display:'flex', gap:10}}>
+          {['Create wallet', 'Import wallet'].map((label, index) => (
+            <div key={label} style={{display:'flex', gap:9, alignItems:'center', borderRadius:32, padding:'6px 6px 6px 15px', background:index ? '#172438' : '#a9ceff', color:index ? '#e2efff' : '#07172f', fontSize:14, fontWeight:600}}>
+              {label}
+              <button type="button" aria-label={label} onClick={index ? onRestore : onCreate}
+                style={{width:44, height:44, padding:0, display:'grid', placeItems:'center', borderRadius:'50%', border:'1px solid #ffffff60', color:'#092043', background:index ? '#aecdf6' : '#eef8ff', boxShadow:'0 3px 9px #08193644'}}>
+                <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={index ? 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4' : 'M12 4v16M4 12h16'}/>
+                </svg>
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
     </Phone>
   );
 }
