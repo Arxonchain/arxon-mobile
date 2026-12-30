@@ -43,6 +43,7 @@ import AppTourGuide from "@/components/tour/AppTourGuide";
 import { APP_MAINTENANCE_MODE } from "@/lib/appMaintenance";
 import AppMaintenanceScreen from "@/components/system/AppMaintenanceScreen";
 import { ChainWalletProvider, useChainWallet } from "@/chainWallet/ChainWalletContext";
+import { WcProvider, WcGate } from "@/chainWallet/wcProvider";
 import { OfficialSplash } from "@/walletFigma/flow/WelcomeScreens";
 import ModeShell from "@/walletFigma/flow/ModeShell";
 
@@ -456,30 +457,17 @@ function RouterShell({ children }: { children: React.ReactNode }) {
   return isNative ? <HashRouter>{children}</HashRouter> : <BrowserRouter>{children}</BrowserRouter>;
 }
 
-/** WalletConnect is heavy (WalletKit). Load it only after a chain wallet exists so splash can paint. */
+// Keep one component tree for the entire setup. Inserting a provider after
+// the first address is derived remounts FlowStudio and discards its route.
 function DeferredWc({ children }: { children: React.ReactNode }) {
   const { address } = useChainWallet();
-  const [wc, setWc] = useState<typeof import("@/chainWallet/wcProvider") | null>(null);
-
+  const [started, setStarted] = useState(false);
   useEffect(() => {
-    if (!isNative || !address) return;
-    let live = true;
-    void import("@/chainWallet/wcProvider")
-      .then((mod) => {
-        if (live) setWc(mod);
-      })
-      .catch((err) => {
-        console.warn("[wallet] WalletConnect deferred load failed", err);
-      });
-    return () => {
-      live = false;
-    };
+    if (isNative && address) setStarted(true);
   }, [address]);
-
-  if (!wc) return <>{children}</>;
-  const { WcProvider, WcGate } = wc;
+  if (!isNative) return <>{children}</>;
   return (
-    <WcProvider>
+    <WcProvider enabled={started}>
       <WcGate />
       {children}
     </WcProvider>

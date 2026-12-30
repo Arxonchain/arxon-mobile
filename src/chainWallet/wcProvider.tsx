@@ -58,7 +58,7 @@ function obsoletePortal(url: string, accounts: string[], active: string) {
   return !accounts.some(value => value.toLowerCase() === 'eip155:7171:' + active.toLowerCase());
 }
 
-export function WcProvider({ children }: { children: ReactNode }) {
+export function WcProvider({ children, enabled }: { children: ReactNode; enabled: boolean }) {
   const { address, mnemonic, rpcUrl, accountIndex, locked, ready: walletReady } = useChainWallet();
   const defaultProject = import.meta.env.VITE_WC_PROJECT_ID || 'ad97f37c7b1d18d86464a0f3d65c5db2';
   const [projectId, setProjectIdState] = useState<string>(defaultProject);
@@ -152,6 +152,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     (async () => {
       const saved =
@@ -169,7 +170,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [bindKit]);
+  }, [bindKit, enabled]);
 
   useEffect(() => {
     // An empty in-memory address also occurs during startup and auto-lock.
@@ -234,7 +235,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
   // still requires separate approval for the session and every request.
   const pairing = useRef(false);
   const availableForPair = useRef(false);
-  availableForPair.current = !!(walletReady && !locked && address && !busy && !proposal && !request);
+  availableForPair.current = !!(enabled && walletReady && !locked && address && !busy && !proposal && !request);
   useEffect(() => {
     const receive = async (event: Event) => {
       const uri = (event as CustomEvent<unknown>).detail;
@@ -406,7 +407,7 @@ export function WcProvider({ children }: { children: ReactNode }) {
     ]
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={enabled ? value : null}>{children}</Ctx.Provider>;
 }
 
 export function useWc() {
