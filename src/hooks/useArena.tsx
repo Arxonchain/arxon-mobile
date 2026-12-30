@@ -15,7 +15,8 @@ export interface ArenaBattle {
   side_b_name: string;
   side_b_image: string | null;
   side_b_color: string;
-  banner_image: string | null;
+  banner_image?: string | null;
+  side_c_name?: string | null;
   side_a_power: number;
   side_b_power: number;
   starts_at: string;

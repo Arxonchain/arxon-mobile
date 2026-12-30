@@ -60,7 +60,7 @@ export default function SettingsV2() {
         subtitle={tab === 'security' ? 'Password and account' : tab === 'verification' ? 'Email, country, age and wallet' : 'Notifications and display'}
       />
       <div style={{ padding: '0 16px 12px' }}>
-        <SegmentTabs
+        <SegmentTabs<Tab>
           tabs={[
             { id: 'notifications' as Tab, label: 'Alerts' },
             { id: 'verification' as Tab, label: 'Verify' },

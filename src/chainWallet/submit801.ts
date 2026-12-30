@@ -51,6 +51,7 @@ export const SUBMIT_ABI = [
   {
     name: 'shield',
     type: 'function',
+    stateMutability: 'payable', outputs: [],
     inputs: [
       OUTPUT,
       { type: 'uint8', name: 'maskBits' },
@@ -61,6 +62,7 @@ export const SUBMIT_ABI = [
   {
     name: 'unshield',
     type: 'function',
+    stateMutability: 'nonpayable', outputs: [],
     inputs: [
       { type: 'address', name: 'recipient' },
       { type: 'uint256', name: 'amount' },
@@ -75,6 +77,7 @@ export const SUBMIT_ABI = [
   {
     name: 'submitPrivateTransfer',
     type: 'function',
+    stateMutability: 'nonpayable', outputs: [],
     inputs: [
       { type: 'bytes32', name: 'anchor' },
       INPUT,

@@ -141,7 +141,7 @@ function toast({ ...props }: Toast) {
   const safe = sanitizeToastCopy({
     title: props.title,
     description: props.description,
-    variant: props.variant,
+    variant: props.variant ?? undefined,
     errorKind: props.errorKind,
   });
 

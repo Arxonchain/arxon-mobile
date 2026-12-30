@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getAddress } from 'viem';
-import { quoteArxonFee } from '@/chainWallet/chain';
+import { formatEther, getAddress } from 'viem';
+import { publicClient, shieldFeeLimit, quoteArxonFee } from '@/chainWallet/chain';
 import { quoteBitcoinFee } from '@/chainWallet/bitcoinSend';
 import { quoteEthereumFee } from '@/chainWallet/ethereum';
 import type { EthereumToken } from '@/chainWallet/networks';
@@ -31,10 +31,12 @@ export function useLiveFee(opts: {
   symbol: string;
   testnet?: boolean;
   disabled?: boolean;
+  shield?: boolean;
   chain?: 'ethereum' | 'solana';
 }) {
   const live = useLiveFrame();
   const unitGuess = opts.testnet || /^(ARX|ARXT|TARX)$/i.test(opts.symbol) ? (opts.testnet ? 'tARX' : 'ARX') : opts.symbol;
+  const [gasPrice, setGasPrice] = useState<bigint>();
   const [fee, setFee] = useState(0);
   const [unit, setUnit] = useState(unitGuess);
   const [busy, setBusy] = useState(!!live?.app);
@@ -48,8 +50,10 @@ export function useLiveFee(opts: {
     }
     let cancel = false;
     setBusy(true);
+    setGasPrice(undefined);
     void quoteFee(live, opts).then((row) => {
       if (cancel) return;
+      setGasPrice(row.gasPrice);
       setFee(row.fee);
       setUnit(row.unit);
       setBusy(false);
@@ -62,18 +66,22 @@ export function useLiveFee(opts: {
     return () => {
       cancel = true;
     };
-  }, [opts.disabled, live?.app, live?.address, live?.rpcUrl, live?.btcAddress, live?.solAddress, opts.amount, opts.to, opts.symbol, opts.testnet, opts.chain, tick, unitGuess]);
+  }, [opts.shield, opts.disabled, live?.app, live?.address, live?.rpcUrl, live?.btcAddress, live?.solAddress, opts.amount, opts.to, opts.symbol, opts.testnet, opts.chain, tick, unitGuess]);
 
   const unavailable = !busy && (!Number.isFinite(fee) || fee <= 0 || feeText(fee) === '0');
   const feeLabel = busy ? 'Checking…' : unavailable ? 'Unavailable' : feeText(fee) + ' ' + unit;
   const totalLabel = busy || unavailable ? feeLabel : reviewTotal(opts.amount, /^(ARX|ARXT|TARX)$/i.test(opts.symbol) ? unitGuess : opts.symbol, fee, unit);
-  return { fee, unit, busy, requote, feeLabel, totalLabel, unavailable };
+  return { gasPrice, fee, unit, busy, requote, feeLabel, totalLabel, unavailable };
 }
 
 async function quoteFee(
   live: NonNullable<ReturnType<typeof useLiveFrame>>,
-  opts: { amount: string; to: string; symbol: string; testnet?: boolean; chain?: 'ethereum' | 'solana' },
-) {
+  opts: { amount: string; to: string; symbol: string; testnet?: boolean; chain?: 'ethereum' | 'solana'; shield?: boolean },
+): Promise<{ fee: number; unit: string; gasPrice?: bigint }> {
+  if (opts.shield) {
+    const gasPrice = await publicClient(live.rpcUrl).getGasPrice();
+    return { fee: Number(formatEther(shieldFeeLimit(gasPrice))), unit: 'tARX', gasPrice };
+  }
   const sym = opts.symbol.toUpperCase();
   const amount = String(opts.amount).replace(/,/g, '');
   const arxon = opts.testnet || sym === 'ARX' || sym === 'ARXT' || sym === 'TARX';

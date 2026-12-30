@@ -19,7 +19,8 @@ export function readTestnetLink(userId: string): LinkedTestnetWallet | null {
     const raw = window.localStorage.getItem(linkKey(userId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as LinkedTestnetWallet;
-    if (!parsed?.address) return null;
+    if (typeof parsed?.address !== "string" || !/^0x[0-9a-f]{40}$/i.test(parsed.address)) return null;
+    parsed.address = parsed.address.toLowerCase();
     return parsed;
   } catch {
     return null;
@@ -35,6 +36,7 @@ export function writeTestnetLink(userId: string, address: string): LinkedTestnet
 
 export function clearTestnetLink(userId: string) {
   window.localStorage.removeItem(linkKey(userId));
+  window.dispatchEvent(new Event('arxon-wallet-linked'));
 }
 
 export function readTaskHistory(userId: string): TestnetTaskHistoryItem[] {

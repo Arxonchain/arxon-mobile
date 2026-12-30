@@ -3,6 +3,7 @@ import type { WalletNet } from './WalletTabs';
 type PaintLive = {
   app?: boolean;
   ready?: boolean;
+  address?: string | null;
   chainNetwork?: string;
 } | null | undefined;
 

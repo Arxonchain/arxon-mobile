@@ -216,7 +216,8 @@ export default function WalletToken() {
         return;
       }
       if (!sk) throw new Error('Shield once first to create your vault key.');
-      const live = await loadLiveTokenNotes(rpcUrl, token);
+      if (!shieldedPk) throw new Error('Unlock the selected vault first.');
+      const live = await loadLiveTokenNotes(rpcUrl, token, shieldedPk);
       const note = pickTokenNote(live.notes, wei, meta.symbol);
       if (mode === 'private') {
         const proof = await proveTransfer({

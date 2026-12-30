@@ -631,7 +631,7 @@ export default function ProfileV2() {
               <p style={{ margin: '0 2px 8px', fontSize: 11, fontWeight: 650, color: SOFT, fontFamily: neon.font }}>
                 Admin
               </p>
-              <SegmentTabs
+              <SegmentTabs<AdminTab>
                 tabs={ADMIN_SECTIONS.map((s) => ({ id: s.id, label: s.label }))}
                 active={adminTab}
                 onChange={setAdminTab}

@@ -95,7 +95,7 @@ export default function HomeScreen() {
     body: string;
     icon: ReactNode;
     onClick: () => void;
-  } | null> = [
+  }> = [
     {
       key: 'mine',
       title: 'Mine ARX',

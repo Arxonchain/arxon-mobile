@@ -85,7 +85,8 @@ export default function AdminReferrals() {
         .select('user_id, username, referral_code')
         .ilike('username', `%${query}%`)
         .limit(6);
-      type === 'referrer' ? setReferrerResults(data || []) : setReferredResults(data || []);
+      const matches = (data || []).flatMap(p => p.referral_code ? [{...p, username: p.username || 'Unnamed user', referral_code: p.referral_code}] : []);
+      type === 'referrer' ? setReferrerResults(matches) : setReferredResults(matches);
     } catch {}
   };
 

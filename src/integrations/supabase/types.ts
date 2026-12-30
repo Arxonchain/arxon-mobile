@@ -14,6 +14,18 @@ export type Database = {
   }
   public: {
     Tables: {
+      points_ledger: {
+        Row: { id: string; user_id: string; amount: number; created_at: string; description: string | null; category: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      new_user_campaign: {
+        Row: { user_id: string; days_claimed: number; last_claim_at: string | null; is_eligible: boolean; first_open_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       account_deletion_requests: {
         Row: {
           admin_note: string | null
@@ -139,6 +151,7 @@ export type Database = {
       }
       arena_battles: {
         Row: {
+          banner_image: string | null
           ai_confidence: string | null
           ai_last_updated: string | null
           ai_prediction_text: string | null
@@ -182,6 +195,7 @@ export type Database = {
           winner_side: string | null
         }
         Insert: {
+          banner_image?: string | null
           ai_confidence?: string | null
           ai_last_updated?: string | null
           ai_prediction_text?: string | null
@@ -225,6 +239,7 @@ export type Database = {
           winner_side?: string | null
         }
         Update: {
+          banner_image?: string | null
           ai_confidence?: string | null
           ai_last_updated?: string | null
           ai_prediction_text?: string | null
@@ -897,6 +912,7 @@ export type Database = {
       profiles: {
         Row: {
           age_confirmed_at: string | null
+          x_handle: string | null
           avatar_url: string | null
           country: string | null
           country_code: string | null
@@ -915,6 +931,7 @@ export type Database = {
         }
         Insert: {
           age_confirmed_at?: string | null
+          x_handle?: string | null
           avatar_url?: string | null
           country?: string | null
           country_code?: string | null
@@ -933,6 +950,7 @@ export type Database = {
         }
         Update: {
           age_confirmed_at?: string | null
+          x_handle?: string | null
           avatar_url?: string | null
           country?: string | null
           country_code?: string | null
@@ -1208,72 +1226,6 @@ export type Database = {
           updated_at?: string
           user_id?: string
           x_post_boost_percentage?: number
-        }
-        Relationships: []
-      }
-      word_forge_progress: {
-        Row: {
-          best_level: number
-          best_streak: number
-          current_level: number
-          daily_completed_date: string | null
-          daily_streak: number
-          hint_task_claims: Json
-          hints_left: number
-          longest_word: string
-          session_high: number
-          shuffles_left: number
-          total_words: number
-          tutorial_completed: boolean
-          unlocked_skins: number
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          best_level?: number
-          best_streak?: number
-          current_level?: number
-          daily_completed_date?: string | null
-          daily_streak?: number
-          hint_task_claims?: Json
-          hints_left?: number
-          longest_word?: string
-          session_high?: number
-          shuffles_left?: number
-          total_words?: number
-          tutorial_completed?: boolean
-          unlocked_skins?: number
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          best_level?: number
-          best_streak?: number
-          current_level?: number
-          daily_completed_date?: string | null
-          daily_streak?: number
-          hint_task_claims?: Json
-          hints_left?: number
-          longest_word?: string
-          session_high?: number
-          shuffles_left?: number
-          total_words?: number
-          tutorial_completed?: boolean
-          unlocked_skins?: number
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      word_forge_leaderboard: {
-        Row: {
-          avatar_url: string | null
-          best_level: number
-          best_streak: number
-          rank: number
-          total_words: number
-          user_id: string
-          username: string | null
         }
         Relationships: []
       }
@@ -1639,17 +1591,6 @@ export type Database = {
       cast_arena_vote: {
         Args: { p_amount: number; p_battle_id: string; p_side: string }
         Returns: Database['public']['Tables']['arena_votes']['Row']
-      }
-      sync_word_forge_consumables: {
-        Args: {
-          p_daily_completed_date?: string | null
-          p_daily_streak?: number | null
-          p_hints_left?: number | null
-          p_shuffles_left?: number | null
-          p_tutorial_completed?: boolean | null
-          p_unlocked_skins?: number | null
-        }
-        Returns: Database['public']['Tables']['word_forge_progress']['Row']
       }
       increment_user_points: {
         Args: { p_amount: number; p_type: string; p_user_id: string }

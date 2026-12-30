@@ -113,6 +113,14 @@ export function publicClient(rpcUrl: string) {
   });
 }
 
+// The exact amount charged is only known after the shield proof executes.
+export const SHIELD_GAS_LIMIT = 8_000_000n;
+
+export function shieldFeeLimit(price: bigint) {
+  if (price <= 0n) throw new Error('Shield gas price unavailable.');
+  return SHIELD_GAS_LIMIT * price;
+}
+
 /** On-chain gas for an Arxon transfer. Returns 0 when the node quotes nothing. */
 export async function quoteArxonFee(rpcUrl: string, from: Address, to: Address | undefined, amount: string): Promise<number> {
   try {

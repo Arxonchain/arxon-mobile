@@ -43,8 +43,9 @@ export default function MiningV2({ preview = false }: { preview?: boolean }) {
   const boostPercentage = preview ? 15 : mining.totalBoostPercentage;
   const sessionMaxed = preview ? false : mining.sessionMaxed;
   const loading = preview ? false : mining.loading;
-  const isStarting = preview ? false : mining.isStarting;
-  const isStopping = preview ? false : mining.isStopping;
+  const [pendingAction, setPendingAction] = useState<'start' | 'stop' | null>(null);
+  const isStarting = pendingAction === 'start';
+  const isStopping = pendingAction === 'stop';
   const isClaiming = preview ? false : mining.isClaiming;
 
   const totalPoints = preview ? 34766 : Math.round(points?.total_points ?? 0);
@@ -84,8 +85,13 @@ export default function MiningV2({ preview = false }: { preview?: boolean }) {
     }
     await runMining(async () => {
       if (sessionMaxed) await mining.claimPoints();
-      else if (isMining) await mining.stopMining();
-      else await mining.startMining();
+      else {
+        setPendingAction(isMining ? 'stop' : 'start');
+        try {
+          if (isMining) await mining.stopMining();
+          else await mining.startMining();
+        } finally { setPendingAction(null); }
+      }
     });
   }, [preview, user, sessionMaxed, isMining, mining, runMining]);
 

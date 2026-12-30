@@ -1,6 +1,8 @@
+import type { CSSProperties } from "react";
 /** Figma assets. Width and height match each SVG root. Do not stretch them. */
 export function FigmaImg({
   src,
+  style,
   width,
   height,
   alt = '',
@@ -9,6 +11,7 @@ export function FigmaImg({
   width: number;
   height: number;
   alt?: string;
+  style?: CSSProperties;
 }) {
-  return <img src={src} alt={alt} width={width} height={height} />;
+  return <img style={style} src={src} alt={alt} width={width} height={height} />;
 }

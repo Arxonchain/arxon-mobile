@@ -16,7 +16,7 @@ assert.match(hero,/onClick=\{eye\}/);
 assert.match(hero,/copyAddr\(\)/);
 assert.doesNotMatch(hero,/NotchedPill|HeroSpark|today\.pct/);
 const java=read(android+'InAppBrowserOverlay.java');
-assert.match(java,/getBoolean\("allowSheetScreenshots", false\)/);
+assert.match(java,/getBoolean\("allowSheetScreenshots", true\)/);
 assert.match(java,/if \(!allowScreenshots\(\)\) window.addFlags\(android.view.WindowManager.LayoutParams.FLAG_SECURE\)/);
 assert.match(java,/toggle.setOnClickListener[^}]+putBoolean\("allowSheetScreenshots",!allow\)/);
 assert.match(read(android+'MainActivity.java'),/@JavascriptInterface\s+public void screenshotSettings\(\)/);

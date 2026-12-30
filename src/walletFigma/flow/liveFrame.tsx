@@ -201,7 +201,7 @@ type LiveFrame = {
   ethUsdc: number;
   quoteSwap: (fromId: string, toId: string, amount: string) => Promise<LifiQuote>;
   executeSwap: (fromId: string, toId: string, amount: string, quote: LifiQuote) => Promise<{ hash: string }>;
-  send: (symbol: string, to: string, amount: string, testnet: boolean, mode?: LiveSendMode, flags?: PrivacyFlags, chain?: 'ethereum' | 'solana') => Promise<void>;
+  send: (symbol: string, to: string, amount: string, testnet: boolean, mode?: LiveSendMode, flags?: PrivacyFlags, chain?: 'ethereum' | 'solana', reviewedPrice?: bigint) => Promise<void>;
   chainNetwork: WalletNetworkId;
   unlock: (password: string) => Promise<boolean>;
   unlockBiometric: () => Promise<boolean>;
@@ -791,7 +791,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         : 'splash';
 
   const send = useCallback(
-    async (symbol: string, to: string, amount: string, testnet: boolean, mode: LiveSendMode = 'home', paymentFlags?: PrivacyFlags, chain?: 'ethereum' | 'solana') => {
+    async (symbol: string, to: string, amount: string, testnet: boolean, mode: LiveSendMode = 'home', paymentFlags?: PrivacyFlags, chain?: 'ethereum' | 'solana', reviewedPrice?: bigint) => {
       const flags = (testnet ? paymentFlags : undefined) ?? readDefaultPrivacy();
       // #region agent log
       debugWalletLog('D', 'liveFrame.tsx:send', 'send invoked', {
@@ -824,7 +824,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           if (wallet.network !== 'arxon') await wallet.setNetwork('arxon');
         }
         if (mode === 'vault') {
-          await wallet.sendShielded(amount, paymentFlags ?? VAULT_FLAGS, followVault(flying));
+          await wallet.sendShielded(amount, paymentFlags ?? VAULT_FLAGS, followVault(flying), reviewedPrice);
           return;
         }
         if (mode === 'unshield') {

@@ -52,7 +52,7 @@ export default function AdminReferralRecovery() {
         setLoading(false);
         return;
       }
-      setReferrerInfo(referrer);
+      setReferrerInfo({...referrer, username: referrer.username || 'Unnamed user'});
 
       const { data, error } = await supabase.rpc('get_referral_candidates' as any, { p_referral_code: cleanCode });
       if (error) throw error;

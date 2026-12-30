@@ -15,7 +15,7 @@ assert.equal(valid('0x'+'0'.repeat(40)),false);
 assert.equal(valid('arx2example'),false);
 assert.equal(valid('0x'+'a'.repeat(40)),true);
 assert.match(vault,/paying \? isShieldedPk\(raw\) : validPublicTarget\(raw\)/);
-assert.match(vault,/shielding && \(quoted.busy \|\| quoted.unavailable\)/);
+assert.match(vault,/shielding && \(quoted.busy \|\| quoted.unavailable \|\| !quoted.gasPrice\)/);
 for(const name of ['HomeScreens','ActivityScreens','TokenScreens','TestnetHistory']) {
   assert.match(read(name+'.tsx'),/readPrivacyUi\(\).hideActivity/);
 }

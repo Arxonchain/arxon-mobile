@@ -244,7 +244,7 @@ const AdminArena = () => {
         .limit(50);
 
       if (error) throw error;
-      setBattles(data || []);
+      setBattles((data ?? []).map(b => ({ ...b, prize_pool: b.prize_pool ?? 0, bonus_percentage: b.bonus_percentage ?? 0, category: b.category ?? "other", total_participants: b.total_participants ?? 0, duration_hours: b.duration_hours ?? 0, total_rewards_distributed: b.total_rewards_distributed ?? 0 })));
     } catch (error) {
       console.error('Error fetching battles:', error);
       toast.error('Failed to load battles');

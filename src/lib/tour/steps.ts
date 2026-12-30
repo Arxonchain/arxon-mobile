@@ -11,7 +11,7 @@ export type TourStepConfig = {
 };
 
 /** Mining home → tasks → wallet → tabs (Arena, Ranks, Refer, Nexus, Profile) → verify. */
-export const TOUR_STEPS: TourStepConfig[] = [
+export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'welcome',
     title: 'Welcome to Arxon',

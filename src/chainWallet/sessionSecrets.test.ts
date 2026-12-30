@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { persistWalletSecret, rememberPassword, sessionStore } from './session';
+import { shieldFeeLimit } from './chain';
+import { persistShieldedSk, setUnlockPassword, unlockWithPassword, persistWalletSecret, rememberPassword, sessionStore } from './session';
 
 function memoryStorage() {
   const map = new Map<string, string>();
@@ -26,6 +27,28 @@ describe('persistWalletSecret', () => {
   afterEach(() => {
     rememberPassword(null);
     if (previous) Object.defineProperty(globalThis, 'localStorage', { value: previous, configurable: true });
+  });
+
+  it('protects old data when migrating, locking and reopening', async () => {
+    localStorage.setItem('mining.fixture', 'preserve');
+    await persistWalletSecret('legacy fixture');
+    await setUnlockPassword('test password');
+    rememberPassword(null);
+    const encrypted = sessionStore.getBox();
+    expect(encrypted).toBeTruthy();
+    await expect(persistWalletSecret('replacement')).rejects.toThrow(/Unlock/);
+    await expect(persistShieldedSk('replacement')).rejects.toThrow(/Unlock/);
+    expect(localStorage.getItem('arxon.mnemonic')).toBeNull();
+    expect(localStorage.getItem('arxon.shieldedSk')).toBeNull();
+    expect(await unlockWithPassword('wrong')).toBeNull();
+    expect(sessionStore.getBox()).toEqual(encrypted);
+    expect(await unlockWithPassword('test password')).toBe('legacy fixture');
+    expect(localStorage.getItem('mining.fixture')).toBe('preserve');
+  });
+
+  it('uses the shield gas ceiling without floating point arithmetic', () => {
+    expect(shieldFeeLimit(123456789n)).toBe(987654312000000n);
+    expect(() => shieldFeeLimit(0n)).toThrow();
   });
 
   it('keeps plaintext only when no wallet password is set', async () => {

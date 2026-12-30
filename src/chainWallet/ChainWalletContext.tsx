@@ -18,7 +18,7 @@ import { formatEther, parseEther, type Address } from 'viem';
 import { nativeBridge } from './nativeProver';
 import { vaultSignal, syncDue } from './vaultSync';
 import { type ActivityItem, pushActivity, saveClocks } from './activity';
-import { assertKnownAnchor, DEFAULT_RPC, liveRpcUrl, PendingTxError, PRECOMPILE, publicClient, waitIncluded, walletClient } from './chain';
+import { SHIELD_GAS_LIMIT, shieldFeeLimit, assertKnownAnchor, DEFAULT_RPC, liveRpcUrl, PendingTxError, PRECOMPILE, publicClient, waitIncluded, walletClient } from './chain';
 import {
   includeMs,
   logTxClocks,
@@ -122,7 +122,7 @@ type ChainWalletState = {
   refreshKeys: () => Promise<void>;
   sendArx: (to: Address, amount: string) => Promise<`0x${string}`>;
   sendEthereum: (token: EthereumToken, to: Address, amount: string) => Promise<`0x${string}`>;
-  sendShielded: (amount: string, flags: PrivacyFlags, onPhase?: TxPhaseFn) => Promise<`0x${string}`>;
+  sendShielded: (amount: string, flags: PrivacyFlags, onPhase?: TxPhaseFn, reviewedPrice?: bigint) => Promise<`0x${string}`>;
   sendPrivate: (
     recipientPk: string,
     amount: string,
@@ -207,17 +207,25 @@ async function secretsToNotes(secrets: NoteSecrets[]) {
 async function sendLegacy(
   rpcUrl: string,
   mnemonic: string,
-  args: { to: Address; data?: `0x${string}`; value?: bigint; gas?: bigint },
+  args: { to: Address; data?: `0x${string}`; value?: bigint; gas?: bigint; reviewedPrice?: bigint },
   addressIndex = 0,
   beforeSend?: () => unknown,
 ) {
   const client = walletClient(rpcUrl, mnemonic, addressIndex);
   const password = currentPassword();
+  let gasPrice: bigint | undefined;
   if (rpcUrl.replace(/\/$/, '') === DEFAULT_RPC && args.value !== undefined) {
     const address = resolveAccount(mnemonic, addressIndex).address;
     const rpc = publicClient(rpcUrl);
+    let required = args.value;
+    if (args.gas === SHIELD_GAS_LIMIT) {
+      gasPrice = await rpc.getGasPrice();
+      if (args.reviewedPrice !== undefined && gasPrice > args.reviewedPrice)
+        throw Error('Network fee increased. Review the updated fee before shielding.');
+      required += shieldFeeLimit(gasPrice);
+    }
     if (await rpc.getChainId() !== 7171 || args.value <= 0n ||
-        (await rpc.getBalance({address, blockTag:'latest'})) < args.value)
+        (await rpc.getBalance({address, blockTag:'latest'})) < required)
       throw Error('Check your live Arxon balance and network before sending.');
     if (addressIndex !== sessionStore.accountIndex() || password !== currentPassword() ||
         (!password && sessionStore.hasPassword())) throw Error('Wallet changed. Unlock and retry.');
@@ -228,6 +236,7 @@ async function sendLegacy(
     data: args.data,
     value: args.value,
     gas: args.gas,
+    gasPrice,
     type: 'legacy' as const,
   } as unknown as Parameters<typeof client.sendTransaction>[0]);
 }
@@ -841,7 +850,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendShielded = useCallback(
-    async (amount: string, flags: PrivacyFlags, onPhase?: TxPhaseFn) => {
+    async (amount: string, flags: PrivacyFlags, onPhase?: TxPhaseFn, reviewedPrice?: bigint) => {
       if (!mnemonic) throw new Error('No wallet');
       if (labV2 && (rpcUrl.replace(/\/$/, '') !== DEFAULT_RPC || await publicClient(rpcUrl).getChainId() !== 7171))
         throw Error('V2 labs require Arxon Testnet.');
@@ -875,7 +884,7 @@ export function ChainWalletProvider({ children }: { children: ReactNode }) {
         to: PRECOMPILE.submit,
         data: shieldCalldata(proof),
         value: wei,
-          gas: BigInt(8_000_000),
+        gas: SHIELD_GAS_LIMIT, reviewedPrice,
       }, accountIndex, readBoundKey);
       stampSent(clocks);
       onPhase?.('Submitted', hash);

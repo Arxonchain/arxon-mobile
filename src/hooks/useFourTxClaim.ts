@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 
 import { loadActivity } from '@/chainWallet/activity';
 import { detectFourTx, FOUR_TX_ARX_P, isAddress, type FourTxProgress, type FourTxProof } from '@/chainWallet/fourTx';
+import { isTxHash, utcDateKey } from '@/chainWallet/fourTx';
 import { inspectTx, type InspectedTx } from '@/chainWallet/inspect';
 import { useChainWallet } from '@/chainWallet/ChainWalletContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -46,6 +47,8 @@ export function useFourTxClaim(enabled: boolean) {
   const { user } = useAuth();
   const { address: deviceAddress, rpcUrl } = useChainWallet();
   const { refreshPoints } = usePoints();
+  const refreshId = useRef(0);
+  const claimActive = useRef(false);
   const [linkedAddress, setLinkedAddress] = useState<string | null>(null);
   const [history, setHistory] = useState<TestnetTaskHistoryItem[]>([]);
   const [progress, setProgress] = useState<FourTxProgress | null>(null);
@@ -54,6 +57,9 @@ export function useFourTxClaim(enabled: boolean) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    ++refreshId.current;
+    setProgress(null);
+    setClaimedToday(false);
     if (!user) {
       setLinkedAddress(null);
       setHistory([]);
@@ -92,7 +98,8 @@ export function useFourTxClaim(enabled: boolean) {
   }, [user]);
 
   const reload = useCallback(async () => {
-    if (!enabled || !user || !linkedAddress) {
+    const id = ++refreshId.current;
+    if (!enabled || !user || !linkedAddress || readTestnetLink(user.id)?.address !== linkedAddress) {
       setProgress(null);
       return;
     }
@@ -107,12 +114,14 @@ export function useFourTxClaim(enabled: boolean) {
     await Promise.all(
       needInspect.slice(0, 16).map(async (row) => {
         try {
+          if (!isTxHash(row.hash)) return;
           inspected[row.hash.toLowerCase()] = await inspectTx(rpcUrl, row.hash);
         } catch {
           /* offline — local payout / In block still used */
         }
       })
     );
+    if (refreshId.current !== id || readTestnetLink(user.id)?.address !== linkedAddress) return;
     const next = detectFourTx({ items, user: linkedAddress, inspected });
     setProgress(next);
 
@@ -141,6 +150,7 @@ export function useFourTxClaim(enabled: boolean) {
     } catch {
       remote = false;
     }
+    if (refreshId.current !== id) return;
     const local = readLocalClaimed(user.id, next.utcDate);
     setClaimedToday(remote || local);
   }, [enabled, linkedAddress, rpcUrl, user]);
@@ -149,12 +159,16 @@ export function useFourTxClaim(enabled: boolean) {
     void reload();
     if (!enabled || !linkedAddress) return;
     const t = window.setInterval(() => void reload(), 20_000);
-    return () => window.clearInterval(t);
+    return () => { ++refreshId.current; window.clearInterval(t); };
   }, [enabled, linkedAddress, reload]);
 
   const claim = useCallback(async () => {
     if (!user || !progress?.proof || claimedToday) return { success: false as const, already: claimedToday };
     const proof: FourTxProof = progress.proof;
+    if (claimActive.current || !enabled || !linkedAddress || proof.wallet.toLowerCase() !== linkedAddress ||
+        readTestnetLink(user.id)?.address !== linkedAddress || proof.utcDate !== utcDateKey())
+      return { success: false as const, already: false };
+    claimActive.current = true;
     setClaiming(true);
     setError(null);
     try {
@@ -186,9 +200,10 @@ export function useFourTxClaim(enabled: boolean) {
       setError(PUBLIC_ERROR_HINT);
       return { success: false as const, already: false };
     } finally {
+      claimActive.current = false;
       setClaiming(false);
     }
-  }, [claimedToday, progress, refreshPoints, user]);
+  }, [claimedToday, enabled, linkedAddress, progress, refreshPoints, user]);
 
   return {
     progress,

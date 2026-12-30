@@ -259,7 +259,7 @@ export default function NexusV2() {
           </FrostPanel>
         </MineLoad>
 
-        <SegmentTabs
+        <SegmentTabs<Tab>
           tabs={[
             { id: 'send' as Tab, label: 'Send' },
             { id: 'history' as Tab, label: 'History' },

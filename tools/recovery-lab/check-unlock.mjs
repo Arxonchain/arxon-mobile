@@ -11,7 +11,7 @@ function extract(source) {
 }
 const code=extract(src)
 assert.ok(code===extract(src.replace(/\r?\n/g,'\r\n')),'Windows handler extraction differs')
-const render=Function('live','useRef','useState','useEffect','go','sessionStore','value','wrong',
+const render=Function('live','useRef','useState','useEffect','go','sessionStore','value','wrong','manualSignIn',
   stripTypeScriptTypes(code)+'\nreturn attempt')
 let state=[],effects=[],routes=[],calls=0
 const live={app:true,ready:true,locked:true,unlock:async()=>{calls++;return true}}

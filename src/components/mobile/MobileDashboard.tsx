@@ -25,9 +25,9 @@ function relTime(iso: string) {
   return new Date(iso).toLocaleDateString([], { month:'short', day:'numeric' });
 }
 
-const fadeUp  = { hidden:{opacity:0,y:22}, show:{opacity:1,y:0,transition:{duration:0.45,ease:[0.25,0.46,0.45,0.94]}} };
+const fadeUp: import("framer-motion").Variants = { hidden:{opacity:0,y:22}, show:{opacity:1,y:0,transition:{duration:0.45,ease:[0.25,0.46,0.45,0.94]}} };
 const stagger = { hidden:{opacity:0}, show:{opacity:1,transition:{staggerChildren:0.06,delayChildren:0.1}} };
-const scaleIn = { hidden:{opacity:0,scale:0.93}, show:{opacity:1,scale:1,transition:{duration:0.45,ease:[0.25,0.46,0.45,0.94]}} };
+const scaleIn: import("framer-motion").Variants = { hidden:{opacity:0,scale:0.93}, show:{opacity:1,scale:1,transition:{duration:0.45,ease:[0.25,0.46,0.45,0.94]}} };
 
 function ArxonCoin({ active }: { active: boolean }) {
   return (
@@ -638,7 +638,7 @@ export default function MobileDashboard() {
                       Soon
                     </span>
                   )}
-                  {'badge' in item && item.badge && (
+                  {'badge' in item && typeof item.badge === 'string' && item.badge && (
                     <span style={{position:'absolute',top:-4,right:-4,padding:'2px 6px',borderRadius:8,
                       background:'hsl(195 70% 55%/0.15)',border:'1px solid hsl(195 70% 55%/0.35)',
                       fontSize:8,fontWeight:800,color:'hsl(195 70% 62%)'}}>

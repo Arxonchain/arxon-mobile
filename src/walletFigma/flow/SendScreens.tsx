@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
 import { font } from '@/walletFigma/tokens';
-import { getAddress } from 'viem';
 import { PendingTxError } from '@/chainWallet/chain';
-import { quoteBitcoinFee } from '@/chainWallet/bitcoinSend';
-import { quoteEthereumFee } from '@/chainWallet/ethereum';
-import type { EthereumToken } from '@/chainWallet/networks';
 import type { PrivacyFlags } from '@/chainWallet/privacy';
-import { quoteSolanaFee } from '@/chainWallet/solanaSend';
 import { isTxCancelled, plainTxError } from '@/chainWallet/txError';
 import { etaSecondsLabel } from '@/chainWallet/clocks';
 import { recipientCreditedInCopy } from '@/chainWallet/txNotify';
@@ -993,37 +988,12 @@ function showAvail(value: number) {
   return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: digits });
 }
 
-function feeAmount(value: number, symbol: string) {
-  if (!Number.isFinite(value) || value <= 0) return `0 ${symbol}`;
-  const digits = value >= 1 ? 4 : value >= 0.0001 ? 6 : 8;
-  return `${value.toLocaleString('en-US', { maximumFractionDigits: digits })} ${symbol}`;
-}
-
 function feeCovers(quote: { fee: number; pay: 'eth-value' | 'eth' | 'sol-value' | 'sol' | 'btc-value' }, amount: number, eth: number, sol: number, btc: number) {
   if (quote.pay === 'eth-value' && amount + quote.fee > eth + 1e-12) return 'Not enough ETH for the network fee.';
   if (quote.pay === 'eth' && quote.fee > eth + 1e-12) return 'Not enough ETH for the network fee.';
   if (quote.pay === 'sol-value' && amount + quote.fee > sol + 1e-12) return 'Not enough SOL for the network fee.';
   if (quote.pay === 'sol' && quote.fee > sol + 1e-12) return 'Not enough SOL for the network fee.';
   if (quote.pay === 'btc-value' && amount + quote.fee > btc + 1e-12) return 'Not enough BTC for the network fee.';
-  return null;
-}
-
-async function quoteLiveFee(live: NonNullable<ReturnType<typeof useLiveFrame>>, symbol: string, chain: StableChain, to: string, amount: string, testnet: boolean) {
-  const sym = symbol.toUpperCase();
-  if (testnet || sym === 'ARX' || sym === 'ARXT' || sym === 'TARX') return null;
-  if (sym === 'BTC' && live.btcAddress) {
-    return { fee: await quoteBitcoinFee(live.btcAddress, amount), unit: 'BTC', pay: 'btc-value' as const };
-  }
-  if (sym === 'SOL' && live.solAddress) {
-    return { fee: await quoteSolanaFee(live.solAddress, to, 'SOL'), unit: 'SOL', pay: 'sol-value' as const };
-  }
-  if ((sym === 'USDT' || sym === 'USDC') && chain === 'solana' && live.solAddress) {
-    return { fee: await quoteSolanaFee(live.solAddress, to, sym), unit: 'SOL', pay: 'sol' as const };
-  }
-  if ((sym === 'ETH' || sym === 'USDT' || sym === 'USDC') && live.address && /^0x[0-9a-fA-F]{40}$/.test(to)) {
-    const fee = await quoteEthereumFee(sym as EthereumToken, getAddress(live.address), getAddress(to), amount);
-    return { fee, unit: 'ETH', pay: sym === 'ETH' ? 'eth-value' as const : 'eth' as const };
-  }
   return null;
 }
 

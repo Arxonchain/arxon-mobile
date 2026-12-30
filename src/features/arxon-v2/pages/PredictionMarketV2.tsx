@@ -787,7 +787,7 @@ function BattleDetail({
                     sideBProbability={(battle as ArenaBattle & { ai_side_b_probability?: number }).ai_side_b_probability}
                     sideAName={battle.side_a_name}
                     sideBName={battle.side_b_name}
-                    confidence={(battle as ArenaBattle & { ai_confidence?: number }).ai_confidence}
+                    confidence={(battle as ArenaBattle & { ai_confidence?: string | null }).ai_confidence}
                   />
                 </div>
 
@@ -1091,8 +1091,8 @@ function PlayerRow({
 }: {
   entry: {
     user_id: string;
-    username?: string;
-    avatar_url?: string;
+    username?: string | null;
+    avatar_url?: string | null;
     total_staked?: number;
     total_power_staked?: number;
     total_earned?: number;
@@ -1142,9 +1142,9 @@ function LeaderboardTab({
 }: {
   leaderboard: {
     user_id: string;
-    club?: string;
-    username?: string;
-    avatar_url?: string;
+    club?: string | null;
+    username?: string | null;
+    avatar_url?: string | null;
     total_staked?: number;
     total_power_staked?: number;
     total_earned?: number;
@@ -1284,7 +1284,7 @@ export default function PredictionMarketV2() {
     setBattleParticipants([]);
     setLoadingParticipants(true);
     try {
-      const { data } = await (await import('@/integrations/supabase/client')).supabase.rpc('get_arena_participation' as never, {
+      const { data } = await (await import('@/integrations/supabase/client')).supabase.rpc('get_arena_participation', {
         p_battle_id: battle.id,
       });
       setBattleParticipants(
@@ -1307,7 +1307,7 @@ export default function PredictionMarketV2() {
       const ok = await placeVote(battleId, side, amount);
       if (ok) {
         try {
-          const { data } = await (await import('@/integrations/supabase/client')).supabase.rpc('get_arena_participation' as never, {
+          const { data } = await (await import('@/integrations/supabase/client')).supabase.rpc('get_arena_participation', {
             p_battle_id: battleId,
           });
           setBattleParticipants(
@@ -1439,7 +1439,7 @@ export default function PredictionMarketV2() {
 
       <div style={{ padding: '0 16px' }}>
         <div style={{ ...frostCard, padding: '12px 12px 14px' }}>
-          <SegmentTabs
+          <SegmentTabs<Tab>
             tabs={[
               { id: 'battles' as Tab, label: 'Battles' },
               { id: 'leaderboard' as Tab, label: 'Leaderboard' },
@@ -1454,7 +1454,7 @@ export default function PredictionMarketV2() {
       <div style={{ padding: '12px 16px 0' }}>
         {tab === 'battles' && (
           <>
-            <DarkPills
+            <DarkPills<BattleFilter>
               items={[
                 { id: 'live' as BattleFilter, label: 'Live', count: liveCt },
                 { id: 'upcoming' as BattleFilter, label: 'Upcoming', count: upcomingCt },

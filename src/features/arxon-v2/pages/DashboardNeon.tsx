@@ -131,12 +131,12 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
     });
 
     const [{ data: ledgerWeek }, { data: ledgerPrev }] = await Promise.all([
-      supabase.from('points_ledger' as any)
+      supabase.from('points_ledger')
         .select('amount, created_at')
         .eq('user_id', user.id)
         .gte('created_at', weekStart.toISOString())
         .gt('amount', 0),
-      supabase.from('points_ledger' as any)
+      supabase.from('points_ledger')
         .select('amount, created_at')
         .eq('user_id', user.id)
         .gte('created_at', prevWeekStart.toISOString())
@@ -160,7 +160,7 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
     setPrevWeekPts((ledgerPrev || []).reduce((s, r) => s + Number(r.amount || 0), 0));
 
     const [{ data: ledgerRows }, { data: sessions }] = await Promise.all([
-      supabase.from('points_ledger' as any)
+      supabase.from('points_ledger')
         .select('id, amount, description, category, created_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })

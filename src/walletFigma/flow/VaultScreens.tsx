@@ -447,6 +447,7 @@ function Review({ id, token, amount, to, mask, setMask, go, leave }: { id: strin
   const quoted = useLiveFee({
     amount,
     disabled: !shielding,
+    shield: shielding,
     to: shielding ? (live?.address || '') : to,
     symbol: token,
     testnet: true,
@@ -488,8 +489,8 @@ className="aScroll arxon-token-scroll"
           <FrostLine label="From" value={fromText} />
           <FrostLine label="To" value={toText} />
           <FrostLine label="Amount" value={amountText} />
-          <FrostLine label="Network fee" value={feeTextLive} />
-          <FrostLine label="Total" value={totalText} />
+          <FrostLine label={shielding ? 'Maximum network fee' : 'Network fee'} value={feeTextLive} />
+          <FrostLine label={shielding ? 'Maximum total' : 'Total'} value={totalText} />
         </div>
         <PrivacyCard mask={mask} setMask={setMask} keys={shielding ? ['hideAmount'] : paying ? ['hideSender', 'hideReceiver', 'hideAmount'] : ['hideReceiver']} />
         <div style={{ margin: '10px 18px 0' }}>
@@ -504,7 +505,7 @@ className="aScroll arxon-token-scroll"
             go(shielding ? 'vault-pending' : paying ? 'priv-pending' : 'unshield-pending');
             return;
           }
-          if (shielding && (quoted.busy || quoted.unavailable)) {
+          if (shielding && (quoted.busy || quoted.unavailable || !quoted.gasPrice)) {
             setErr('Wait for the network fee or pull down to refresh.');
             return;
           }
@@ -523,7 +524,7 @@ className="aScroll arxon-token-scroll"
           setErr(null);
           const mode = shielding ? 'vault' : paying ? 'private' : 'unshield';
           go(doneId);
-          void live.send(token, to, amount, true, mode, mask).catch((e) => {
+          void live.send(token, to, amount, true, mode, mask, undefined, quoted.gasPrice).catch((e) => {
             if (!alive.current) return;
             if (isTxCancelled(e)) {
               live.clearFlight();
@@ -571,12 +572,13 @@ function PrivacyCard({ mask, setMask, keys }: { mask: PrivacyFlags; setMask: (v:
     { key: 'hideSender', title: 'Sender address', body: 'Hide who the payment is from' },
     { key: 'hideReceiver', title: 'Receiver address', body: 'Hide who receives it' },
     { key: 'hideAmount', title: 'Amount', body: 'Hide how much moves' },
-  ].filter((row) => !keys || keys.includes(row.key));
+  ] as const;
+  const visibleRows = rows.filter((row) => !keys || keys.includes(row.key));
   const frost = !!live?.app;
   return (
     <div className="arxon-token-scroll" style={{ margin: '12px 18px 0', ...(frost ? { ...frostPanel, padding: '8px 14px' } : { background: '#1c2025', border: '1px solid #2a3447', borderRadius: 16, padding: 0 }), maxHeight: 196, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
       <p style={{ margin: 0, padding: frost ? '4px 0 6px' : '12px 16px 0', fontSize: 12, fontWeight: 700, color: frost ? '#becde4' : '#8b9097', textAlign: 'left', letterSpacing: 0.4 }}>SHOW OR HIDE</p>
-      {rows.map((row, index) => (
+      {visibleRows.map((row, index) => (
         <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: frost ? '8px 0' : '12px 16px', borderTop: index ? (frost ? '1px solid rgba(179,205,248,0.08)' : '1px solid #2a3447') : 'none' }}>
           <span style={{ flex: 1, textAlign: 'left' }}>
             <span style={{ display: 'block', fontSize: frost ? 13 : 15, fontWeight: 700, color: frost ? '#f6f9ff' : '#fff' }}>{row.title}</span>
@@ -1160,7 +1162,7 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
   const dest=recipient ? briefAddr(recipient) : live?.app ? '—' : vaultDest(id==='priv-done',undefined);
   const liveStatus: [string, string, string?] = ['Status', status];
   const rows: [string, string, string?][] = failed
-    ? [['Network fee', 'No fee charged'], ['Vault', 'Not moved'], ['Status', 'Failed']]
+    ? [['Network fee', hash ? 'Check receipt' : 'Not submitted'], ['Vault', 'Not moved'], ['Status', 'Failed']]
     : id === 'vault-done'
       ? live?.app
         ? [['To', 'Your Vault'], liveStatus]

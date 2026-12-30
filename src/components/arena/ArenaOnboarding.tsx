@@ -28,6 +28,7 @@ const ArenaOnboarding = ({ onComplete, isLoading = false }: ArenaOnboardingProps
   const [xError, setXError] = useState<string | null>(null);
 
   const handleConnectX = async () => {
+    if (!user?.id) { setXError('Sign in to connect your account.'); return; }
     if (!xUsername.trim()) {
       setXError('Please enter your X username');
       return;
@@ -47,7 +48,7 @@ const ArenaOnboarding = ({ onComplete, isLoading = false }: ArenaOnboardingProps
       const { data: existingProfile } = await supabase
         .from('x_profiles')
         .select('id')
-        .eq('user_id', user?.id)
+        .eq('user_id', user.id)
         .maybeSingle();
 
       if (existingProfile) {
@@ -59,7 +60,7 @@ const ArenaOnboarding = ({ onComplete, isLoading = false }: ArenaOnboardingProps
             profile_url: `https://x.com/${username}`,
             updated_at: new Date().toISOString()
           })
-          .eq('user_id', user?.id);
+          .eq('user_id', user.id);
 
         if (error) throw error;
       } else {
@@ -67,7 +68,7 @@ const ArenaOnboarding = ({ onComplete, isLoading = false }: ArenaOnboardingProps
         const { error } = await supabase
           .from('x_profiles')
           .insert({
-            user_id: user?.id,
+            user_id: user.id,
             username,
             profile_url: `https://x.com/${username}`,
           });

@@ -111,7 +111,7 @@ export function btcDelta(owner: string, tx: BtcTx): { sats: number; party: strin
 
 async function fetchSol(owner: string): Promise<ActivityItem[]> {
   if (!owner) return [];
-  const sigs = (await solanaRpc<SolSig[]>('getSignaturesForAddress', [owner, { limit: 30 }]).catch(() => [])).filter(
+  const sigs = (await solanaRpc<SolSig[]>('getSignaturesForAddress', [owner, { limit: 30 }]).catch((): SolSig[] => [])).filter(
     (row) => row?.signature && !row.err,
   );
   const fetched = await Promise.all(

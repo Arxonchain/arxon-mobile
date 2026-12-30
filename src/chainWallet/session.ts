@@ -310,6 +310,8 @@ export async function persistWalletSecret(plain: string) {
     // #endregion
     return;
   }
+  if (sessionStore.hasPassword() || localStorage.getItem('arxon.mnemonicBox') !== null)
+    throw Error('Unlock the wallet before saving a secret.');
   await storage.setMnemonic(plain);
   // #region agent log
   debugWalletLog('B', 'session.ts:persistWalletSecret', 'secret persisted plaintext', {
@@ -329,6 +331,8 @@ export async function persistShieldedSk(sk: string) {
     // #endregion
     return;
   }
+  if (sessionStore.hasPassword() || localStorage.getItem('arxon.shieldedSkBox') !== null)
+    throw Error('Unlock the vault before saving a key.');
   await storage.setShieldedSk(sk);
   // #region agent log
   debugWalletLog('B', 'session.ts:persistShieldedSk', 'shielded sk persisted', { encrypted: false, ...storageLeakFlags() });

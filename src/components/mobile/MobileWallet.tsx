@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { COMMUNITY_LINKS } from '@/lib/communityLinks';
 
-const fadeUp = { hidden:{opacity:0,y:22}, show:{opacity:1,y:0,transition:{duration:0.48,ease:[0.25,0.46,0.45,0.94]}} };
+const fadeUp: import("framer-motion").Variants = { hidden:{opacity:0,y:22}, show:{opacity:1,y:0,transition:{duration:0.48,ease:[0.25,0.46,0.45,0.94]}} };
 const stagger = { hidden:{opacity:0}, show:{opacity:1,transition:{staggerChildren:0.07,delayChildren:0.15}} };
 
 export default function MobileWallet() {

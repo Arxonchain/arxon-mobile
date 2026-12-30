@@ -27,7 +27,7 @@ const chart=compile(read('src/chainWallet/marketChart.ts'),{
    if(fallback && url.includes('coingecko'))return {ok:false};
    if(fallback){
      assert.match(url,/pair=ETHUSD&interval=5$/);
-     return {ok:true,json:async()=>({result:{last:0,ETHUSD:[[now/1000-300,1,1,1,12],[now/1000,1,1,1,14]]}})};
+     return {ok:true,json:async()=>({result:{last:0,ETHUSD:[[now/1000-86100,1,1,1,12],[now/1000,1,1,1,14]]}})};
    }
    const days=new URL(url).searchParams.get('days');
    const span=days==='max'?1900:Number(days);
@@ -59,5 +59,5 @@ assert.match(native,/void resumeTabs\(\)[^}]+selectTab/);
 assert.doesNotMatch(flow('AccountScreens.tsx'),/navigate\(url\)|'\/privacy'|'\/terms'/);
 assert.match(flow('PrivacyScreens.tsx'),/onReveal=\{\(\) => go\('view-shown', false\)/);
 assert.match(flow('SendScreens.tsx'),/pending \? 'Submitted'/);
-assert.match(flow('VaultScreens.tsx'),/arx-payment-sheet/);
+assert.match(flow('VaultScreens.tsx'),/className="aReceipt"/);
 console.log('PASS explorer routing, range isolation, six price windows, fallback candles, pairing link, tabs, wallet documents and payment states');

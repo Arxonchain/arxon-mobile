@@ -22,7 +22,7 @@ assert.equal(input.value,value);
 assert.equal(events,1);
 assert.equal(confirms,1);
 for(const [file,variant] of [['walletFigma/flow/WelcomeScreens','wallet'],['features/arxon-v2/pages/AuthLandingV2','mining']])
-  assert.ok(read('src/'+file+'.tsx').includes('<CoinWelcome variant="'+variant+'"'));
+  assert.ok(read('src/'+file+'.tsx').includes(variant==='mining'?'<Intro mining done=':'<Intro done='));
 console.log('PASS toolbar, trusted paste click, input update and both welcome routes');
 
 const menu=native.slice(native.indexOf('private void tabMenu()'),native.indexOf('private void loadTyped()'));

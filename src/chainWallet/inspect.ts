@@ -43,7 +43,7 @@ function flagRows(flags: PrivacyFlags, opts: {
   amountCalldata?: string;
   senderNote?: string;
 }): InspectedTx['rows'] {
-  return [
+  const rows: InspectedTx['rows'] = [
     {
       label: 'Amount',
       value: opts.amountHidden ? '0' : opts.amountCalldata ?? 'set',
@@ -59,7 +59,8 @@ function flagRows(flags: PrivacyFlags, opts: {
       value: opts.senderNote ?? (opts.senderHidden ? '0' : 'set'),
       state: opts.senderHidden ? 'hidden' : 'public',
     },
-  ].filter((row) => row.value !== 'omit');
+  ];
+  return rows.filter((row) => row.value !== 'omit');
 }
 
 export async function inspectTx(rpcUrl: string, hash: Hex): Promise<InspectedTx> {

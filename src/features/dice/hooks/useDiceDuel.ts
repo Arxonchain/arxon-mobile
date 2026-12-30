@@ -34,7 +34,7 @@ async function fetchProfilesMap(userIds: string[]) {
   if (!userIds.length) return {} as Record<string, { username: string; avatar_url: string | null }>;
   const { data } = await supabase.from('profiles').select('user_id, username, avatar_url').in('user_id', userIds);
   const map: Record<string, { username: string; avatar_url: string | null }> = {};
-  for (const p of data ?? []) map[p.user_id] = { username: p.username, avatar_url: p.avatar_url };
+  for (const p of data ?? []) map[p.user_id] = { username: p.username ?? 'Player', avatar_url: p.avatar_url };
   return map;
 }
 
@@ -151,7 +151,7 @@ export function useDiceDuelLobby() {
         .order('created_at', { ascending: false })
         .limit(30);
 
-      const creatorIds = Array.from(new Set((open ?? []).map((m: any) => m.created_by as string)));
+      const creatorIds = Array.from(new Set<string>((open ?? []).map((m: {created_by: string}) => m.created_by)));
       const profilesMap = await fetchProfilesMap(creatorIds);
 
       setChallenges(
