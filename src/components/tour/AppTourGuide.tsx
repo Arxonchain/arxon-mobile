@@ -33,6 +33,7 @@ function fitSection(section: Element, room: number): Element | null {
 
 export default function AppTourGuide() {
   const { active, step, stepIndex, totalSteps, continueTour, skipTour } = useAppTour();
+  const dashboardPanel = ['mining-start', 'mine-testnet', 'wallet-connect'].includes(step?.target ?? '');
   const selector = tourTargetSelector(step?.target);
   const root = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
@@ -91,9 +92,14 @@ export default function AppTourGuide() {
         const need = cardHeight + gap + pad;
         const above = r.top - minY,
           below = maxY - r.bottom;
-        const preferAbove = above >= below;
+        const preferAbove = dashboardPanel || above >= below;
         // Move the actual scroll container only when neither side fits.
-        if (Math.max(above, below) < need || r.top < minY || r.bottom > maxY) {
+        if (
+          (dashboardPanel && above < need) ||
+          Math.max(above, below) < need ||
+          r.top < minY ||
+          r.bottom > maxY
+        ) {
           for (const useTop of [preferAbove, !preferAbove]) {
             const desired = useTop
               ? clamp(r.top, minY + need, maxY - r.height - pad)
@@ -118,7 +124,8 @@ export default function AppTourGuide() {
           x2 = Math.min(width, r.right + pad);
           y1 = Math.max(0, top);
           y2 = Math.min(height, bottom);
-          y = up && (!down || top - minY > maxY - bottom) ? y1 - gap - cardHeight : y2 + gap;
+          y =
+            up && (dashboardPanel || !down || top - minY > maxY - bottom) ? y1 - gap - cardHeight : y2 + gap;
         }
       }
       const key = [width, height, x1, x2, y1, y2, y].join(',');
@@ -175,7 +182,7 @@ export default function AppTourGuide() {
       document.removeEventListener('transitionend', settle, true);
       document.removeEventListener('animationend', settle, true);
     };
-  }, [active, selector, step?.id]);
+  }, [active, selector, step?.id, dashboardPanel]);
   if (!active || !step) return null;
   const last = stepIndex === totalSteps - 1;
   return createPortal(
@@ -192,6 +199,10 @@ export default function AppTourGuide() {
         paddingBottom: 'max(18px,env(safe-area-inset-bottom))',
       }}
     >
+      {/* Keep shortcuts in normal flow so centering the target cannot slide it under the header. */}
+      {dashboardPanel && (
+        <style>{'[data-mining-header]{position:relative!important;top:auto!important}'}</style>
+      )}
       {[0, 1, 2, 3].map((i) => (
         <div
           data-shade=""

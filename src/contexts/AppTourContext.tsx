@@ -163,18 +163,6 @@ export function AppTourProvider({ children }: { children: ReactNode }) {
     window.dispatchEvent(new CustomEvent('arxon-tour-wallet-go', { detail: { dest } }));
   }, [walletActive, walletStep?.walletScreen, walletStepId]);
 
-  useEffect(() => {
-    if (!miningActive || miningStepId !== 'wallet') return;
-    const ping = () => window.dispatchEvent(new Event('arxon-tour-show-testnet'));
-    ping();
-    const id = window.setInterval(ping, 280);
-    const stop = window.setTimeout(() => window.clearInterval(id), 2400);
-    return () => {
-      window.clearInterval(id);
-      window.clearTimeout(stop);
-    };
-  }, [miningActive, miningStepId]);
-
   const finishMining = useCallback(() => {
     if (user) markTourFinished(user.id, miningStepId);
     setMiningActive(false);

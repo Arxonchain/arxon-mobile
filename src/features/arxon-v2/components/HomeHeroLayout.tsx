@@ -1,3 +1,4 @@
+import { useAppTour } from '@/contexts/AppTourContext';
 import {useLocation} from 'react-router-dom';
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
@@ -225,7 +226,7 @@ function MineNetToggle({
   const onRight = tab === 'testnet';
   const width = 300;
   const pad = 3;
-  const pillW = (width - pad * 2) / 2;
+  const pillW = 'calc(50% - 3px)';
   const btn = (on: boolean) => ({
     flex: 1,
     height: 34,
@@ -241,11 +242,13 @@ function MineNetToggle({
   });
   return (
     <div
+      data-tour="mine-testnet"
       role="tablist"
       aria-label="Mining or Testnet"
       style={{
         position: 'relative',
         width,
+        maxWidth: '100%',
         height: 40,
         boxSizing: 'border-box',
         padding: pad,
@@ -259,7 +262,7 @@ function MineNetToggle({
         style={{
           position: 'absolute',
           top: pad,
-          left: onRight ? pad + pillW : pad,
+          left: onRight ? '50%' : pad,
           width: pillW,
           height: 34,
           borderRadius: 17,
@@ -276,7 +279,6 @@ function MineNetToggle({
           type="button"
           role="tab"
           aria-selected={onRight}
-          data-tour="mine-testnet"
           onClick={() => onTab('testnet')}
           style={btn(onRight)}
         >
@@ -312,14 +314,16 @@ export function MiningHistoryCard({
   preview?: boolean;
 }) {
   const location=useLocation();
-  const [tab,setTab]=useState<'mining'|'testnet'>(location.state?.arxonTasks?'testnet':'mining');
-  useEffect(()=>{if(location.state?.arxonTasks)setTab('testnet')},[location.key]);
-
+  const tour = useAppTour();
+  const target = tour.active && tour.kind === 'mining' ? tour.step?.target : undefined;
+  const [selection, setTab] = useState<'mining'|'testnet'>(location.state?.arxonTasks?'testnet':'mining');
+  // Select the relevant panel on the same render, including a late dashboard mount.
+  const tab = target === 'wallet-connect' ? 'testnet' : target === 'mining-start' ? 'mining' : selection;
   useEffect(() => {
-    const showTestnet = () => setTab('testnet');
-    window.addEventListener('arxon-tour-show-testnet', showTestnet);
-    return () => window.removeEventListener('arxon-tour-show-testnet', showTestnet);
-  }, []);
+    if (target === 'wallet-connect') setTab('testnet');
+    else if (target === 'mining-start') setTab('mining');
+    else if (location.state?.arxonTasks) setTab('testnet');
+  }, [location.key, target]);
 
   const pts = Math.floor(Math.max(0, earnedPoints));
   const canClaim = !!sessionMaxed || pts >= MIN_CLAIM_ARX;
@@ -344,6 +348,7 @@ export function MiningHistoryCard({
 
       {tab === 'mining' ? (
         <div
+          data-tour="mining-start"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -364,7 +369,6 @@ export function MiningHistoryCard({
             >
               <motion.button
                 type="button"
-                data-tour="mining-start"
                 whileTap={controlBusy ? undefined : { scale: 0.94 }}
                 onClick={canClaim ? onClaim : onMine}
                 disabled={controlBusy}

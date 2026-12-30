@@ -341,6 +341,7 @@ export default function DashboardNeon({ preview = false }: DashboardNeonProps) {
     <NeonPage pull={preview ? undefined : pull}>
       <motion.div variants={stagger} initial={preview ? "hidden" : false} animate="show">
         <div
+          data-mining-header=""
           style={{
             position: 'sticky',
             top: 0,
