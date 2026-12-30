@@ -1,0 +1,33 @@
+name: Verify Play upload certificate
+on:
+  push:
+    branches: ['verify/play-upload-83cbf49e']
+    paths: ['.github/workflows/check-upload-cert.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify upload alias certificate against Play SHA256
+        shell: bash
+        env:
+          STORE: ${{ secrets.KEYSTORE_BASE64 }}
+          ALIAS_NAME: ${{ secrets.KEYSTORE_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          file=$(mktemp)
+          trap 'rm -f "$file"' EXIT
+          printf '%s' "$STORE" | base64 --decode > "$file"
+          unset STORE
+          if ! actual=$(keytool -exportcert -keystore "$file" -storepass:env STORE_PASSWORD -alias "$ALIAS_NAME" 2>/dev/null | sha256sum | cut -d' ' -f1); then
+            echo "::error::Could not read the certificate for this alias."
+            exit 1
+          fi
+          if [[ "$actual" != "83cbf49ef78096ec861edb697fa03e98e037d8992186b6c4dba777a00cf97770" ]]; then
+            echo "::error::Upload certificate mismatch."
+            exit 1
+          fi
+          echo "Play upload certificate matched."
