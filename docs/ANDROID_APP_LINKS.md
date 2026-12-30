@@ -1,6 +1,6 @@
 # Auth deep links (best-effort) + browser confirm
 
-Email confirm / password-reset links are **branded https** (`https://arxonchain.xyz/auth/confirm…`).  
+Email confirm / password-reset links are **branded https** (`https://arxonchain.org/auth/confirm…`).
 The **browser SPA is the primary** handler. Opening inside the Play app is best-effort only.
 
 ## Important: do not break OTA
@@ -17,7 +17,7 @@ Capacitor `server.url` must stay **`https://arxon-mobile.pages.dev`**.
 
 | Host | Paths |
 |------|--------|
-| `arxonchain.xyz` / `www.arxonchain.xyz` | `/auth/confirm`, `/reset-password` |
+| `arxonchain.org` / `www.arxonchain.org` | `/auth/confirm`, `/reset-password` |
 
 **No `android:autoVerify`.** Users may see an open-with chooser; browser always works.
 
@@ -27,7 +27,7 @@ JS: `AppDeepLinkListener` handles `appUrlOpen` / launch URL for auth + Dice invi
 
 Still published for tooling:
 
-- https://arxonchain.xyz/.well-known/assetlinks.json
+- https://arxonchain.org/.well-known/assetlinks.json
 - https://arxon-mobile.pages.dev/.well-known/assetlinks.json
 
 Package: `xyz.arxonchain.app`
@@ -36,4 +36,4 @@ Play App Signing SHA-256 should be in those files if you later re-enable verifie
 
 ## Email links
 
-Keep branded https confirm URLs on `arxonchain.xyz`. Do not put `*.supabase.co` verify URLs in templates. See `docs/SUPABASE_RESEND_SMTP.md`.
+Keep branded https confirm URLs on `arxonchain.org`. Do not put `*.supabase.co` verify URLs in templates. See `docs/SUPABASE_RESEND_SMTP.md`.

@@ -28,7 +28,7 @@ const raw = crypto.randomBytes(32).toString("base64url");
 const hookSecret = `v1,whsec_${raw}`;
 const fromEmail =
   (process.env.RESEND_FROM_EMAIL || "").trim() ||
-  "Arxon <security@arxonchain.xyz>";
+  "Arxon <security@arxonchain.org>";
 
 console.log("Generated SEND_EMAIL_HOOK_SECRET (save once; not printed again by dashboard):");
 console.log(hookSecret);

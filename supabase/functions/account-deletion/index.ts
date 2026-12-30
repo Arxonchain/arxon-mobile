@@ -309,7 +309,7 @@ async function sendMail(opts: {
   const resendKey = (Deno.env.get("RESEND_API_KEY") || "").trim();
   const fromEmail =
     (Deno.env.get("RESEND_FROM_EMAIL") || "").trim() ||
-    "Arxon <security@arxonchain.xyz>";
+    "Arxon <security@arxonchain.org>";
   if (!resendKey) {
     console.error("account-deletion missing RESEND_API_KEY", opts.purpose);
     return;

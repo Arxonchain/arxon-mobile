@@ -50,24 +50,24 @@ async function main() {
     process.exit(1);
   }
 
-  const siteUrl = current.site_url || "https://arxonchain.xyz";
+  const siteUrl = current.site_url || "https://arxonchain.org";
   const existingRedirects = String(current.uri_allow_list || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 
   const requiredRedirects = [
-    "https://arxonchain.xyz/**",
-    "https://www.arxonchain.xyz/**",
+    "https://arxonchain.org/**",
+    "https://www.arxonchain.org/**",
     "https://arxon-mobile.pages.dev/**",
-    "https://arxonchain.xyz/auth/confirm",
-    "https://www.arxonchain.xyz/auth/confirm",
+    "https://arxonchain.org/auth/confirm",
+    "https://www.arxonchain.org/auth/confirm",
     "https://arxon-mobile.pages.dev/auth/confirm",
     "http://localhost:5173/**",
     "http://localhost:8080/**",
   ];
 
-  const uriAllowList = Array.from(new Set([...existingRedirects, ...requiredRedirects])).join(",");
+  const uriAllowList = Array.from(new Set([...existingRedirects.filter(url => !/^https?:\/\/(?:[^/]*\.)?arxonchain\.xyz(?:[/:?#]|$)/i.test(url)), ...requiredRedirects])).join(",");
 
   // Prefer Resend SMTP — restores Auth mail for signup/recover/OTP without a hook.
   // Port 465 = SMTPS (Resend recommended).
@@ -85,7 +85,7 @@ async function main() {
     smtp_user: "resend",
     smtp_pass: resendKey,
     smtp_sender_name: "Arxon",
-    site_url: siteUrl.includes("arxon") ? siteUrl : "https://arxonchain.xyz",
+    site_url: /^https:\/\/(?:www\.)?arxonchain\.org(?:\/|$)/i.test(siteUrl) ? siteUrl : "https://arxonchain.org",
     uri_allow_list: uriAllowList,
     // Raise email rate limit above default custom-SMTP 30/hr when field is supported
     rate_limit_email_sent: 100,
@@ -149,7 +149,7 @@ async function main() {
     console.log("Edge secrets upserted.");
   }
 
-  console.log("\nDone. Test: signup confirm + password reset on arxonchain.xyz and arxon-mobile.pages.dev");
+  console.log("\nDone. Test: signup confirm + password reset on arxonchain.org and arxon-mobile.pages.dev");
   console.log("Force-close/reopen Play app after OTA if mobile UI changes were deployed.");
 }
 

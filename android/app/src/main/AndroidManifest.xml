@@ -42,10 +42,10 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="arxonchain.xyz" android:pathPrefix="/auth/confirm" />
-                <data android:scheme="https" android:host="arxonchain.xyz" android:pathPrefix="/reset-password" />
-                <data android:scheme="https" android:host="www.arxonchain.xyz" android:pathPrefix="/auth/confirm" />
-                <data android:scheme="https" android:host="www.arxonchain.xyz" android:pathPrefix="/reset-password" />
+                <data android:scheme="https" android:host="arxonchain.org" android:pathPrefix="/auth/confirm" />
+                <data android:scheme="https" android:host="arxonchain.org" android:pathPrefix="/reset-password" />
+                <data android:scheme="https" android:host="www.arxonchain.org" android:pathPrefix="/auth/confirm" />
+                <data android:scheme="https" android:host="www.arxonchain.org" android:pathPrefix="/reset-password" />
             </intent-filter>
 
             <intent-filter>

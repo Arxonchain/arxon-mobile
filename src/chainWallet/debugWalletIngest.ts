@@ -7,21 +7,9 @@ export function debugWalletLog(
   data: Record<string, unknown>,
   runId = 'pre-fix',
 ) {
-  // #region agent log
-  fetch('http://127.0.0.1:7917/ingest/4b2605e0-db72-48bf-ac2c-ece76270245c', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'bfb2f0' },
-    body: JSON.stringify({
-      sessionId: 'bfb2f0',
-      runId,
-      hypothesisId,
-      location,
-      message,
-      data,
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
+  // No local diagnostic transport in packaged builds.
+  return;
+
 }
 
 export function storageLeakFlags() {

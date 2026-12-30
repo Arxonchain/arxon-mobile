@@ -68,7 +68,7 @@ async function history(id: string, days: string) {
   if (pending) return pending;
   const request = (async () => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 14000);
+    const timeout = setTimeout(() => controller.abort(), 6500);
     try {
       const url = `https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=${days}`;
       const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
@@ -86,30 +86,39 @@ async function history(id: string, days: string) {
   try { return await request; } finally { requests.delete(key); }
 }
 
-export async function loadMarketChart(symbol: PricedSymbol, range: ChartRange): Promise<ChartPoint[]> {
-  const days = RANGE_DAYS[range];
-  let data: ChartPoint[];
-  try {
-    data = await history(CG_IDS[symbol],days);
-  } catch {
-    data = await exchangeHistory(symbol,range);
-  }
-  const hours = range === '1H' ? 1 : Number(days)*24;
-  const cutoff = Date.now() - hours * 3600000;
-  const points = range === 'All' ? data : data.filter(pt => pt.t >= cutoff);
-  if (points.length < 2) throw new Error('Insufficient history for this interval');
+const pendingSeries=new Map<string,Promise<ChartPoint[]>>();
+function windowPoints(raw: ChartPoint[],range:ChartRange){
+  const now=Date.now();
+  const span=range==='1H'?3600000:range==='All'?Infinity:Number(RANGE_DAYS[range])*86400000;
+  const byTime=new Map<number,number>();
+  for(const pt of raw)if(Number.isFinite(pt.t)&&pt.t>0&&pt.t>=now-span&&pt.t<=now+60000&&Number.isFinite(pt.p)&&pt.p>0)byTime.set(pt.t,pt.p);
+  const points=Array.from(byTime,([t,p])=>({t,p})).sort((a,b)=>a.t-b.t);
+  if(points.length<2 || (range!=='All' && points[points.length-1].t-points[0].t<span*.75))throw Error('Incomplete chart interval');
   return downsample(points);
+}
+export function loadMarketChart(symbol:PricedSymbol,range:ChartRange):Promise<ChartPoint[]>{
+  const key=symbol+':'+range;
+  const existing=pendingSeries.get(key);
+  if(existing)return existing;
+  const cg=()=>history(CG_IDS[symbol],RANGE_DAYS[range]);
+  const candles=()=>exchangeHistory(symbol,range);
+  const [primary,secondary]=range==='1D'?[cg,candles]:[candles,cg];
+  const request=primary().then(raw=>windowPoints(raw,range))
+    .catch(()=>secondary().then(raw=>windowPoints(raw,range)))
+    .finally(()=>pendingSeries.delete(key));
+  pendingSeries.set(key,request);
+  return request;
 }
 
 // Fall back to USD candle closes. Each interval fits the exchange's history window.
 async function exchangeHistory(symbol: PricedSymbol, range: ChartRange): Promise<ChartPoint[]> {
-  const interval = { '1H':1, '1D':5, '1W':30, '1M':60, '1Y':1440, All:21600 }[range];
+  const interval = { '1H':1, '1D':5, '1W':30, '1M':240, '1Y':1440, All:21600 }[range];
   const pair = (symbol === 'BTC' ? 'XBT' : symbol) + 'USD';
   const key = `arxon.ohlc.${pair}.${interval}`;
   const hit = cacheGet<ChartPoint[]>(key, {maxAgeMs:CHART_TTL_MS});
   if (hit?.data?.length) return hit.data;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(),10000);
+  const timer = setTimeout(() => controller.abort(),6500);
   try {
     const res = await fetch(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${interval}`,
       {signal:controller.signal, cache:'no-store'});

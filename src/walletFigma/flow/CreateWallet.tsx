@@ -1,3 +1,5 @@
+import { LabStage } from './LabStage';
+import { CheckAction } from './Intro';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { font } from '@/walletFigma/tokens';
 import { sessionStore } from '@/chainWallet/session';
@@ -105,7 +107,8 @@ function CreatePassword({
     <Screen>
       <Back onClick={onBack} />
       <div style={{ position: 'absolute', left: 24, top: 112, width: 330 }}>
-        <h1 style={title}>Create a password</h1>
+        <LabStage stage="P"/>
+      <h1 style={title}>Create a password</h1>
         <p style={{ ...body, marginTop: 8 }}>
           You’ll use this to unlock Arxon on this device. It can’t be recovered, so keep it safe.
         </p>
@@ -135,7 +138,7 @@ function CreatePassword({
         top={420}
         value={confirm}
         onChange={setConfirm}
-        secret
+        secret={!show}
         accent={matched}
         aside={matched ? <img src={icon('check.svg')} alt="" width={20} height={20} /> : <span style={{ width: 20 }} />}
       />
@@ -147,7 +150,7 @@ function CreatePassword({
           </span>
         ))}
       </div>
-      <button type="button" onClick={() => setAgree(!agree)} style={{ position: 'absolute', left: 24, top: 616, width: 348, display: 'flex', gap: 10, alignItems: 'flex-start', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+      <button type="button" role="checkbox" aria-checked={agree} onClick={() => setAgree(!agree)} style={{ position: 'absolute', left: 24, top: 616, width: 348, display: 'flex', gap: 10, alignItems: 'flex-start', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
         <span style={{ width: 22, height: 22, borderRadius: 6, background: agree ? '#accafe' : '#1c2025', border: agree ? 'none' : '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 22px' }}>
           {agree && <img src={icon('check-box.svg')} alt="" width={14} height={14} />}
         </span>
@@ -155,7 +158,7 @@ function CreatePassword({
           I understand Arxon can’t recover this password, and I agree to the Terms of Service.
         </span>
       </button>
-      <Continue top={712} disabled={!ready} onClick={onContinue} />
+      <CheckAction inline disabled={!ready} onClick={onContinue} label="Create password"/>
     </Screen>
   );
 }
@@ -367,12 +370,13 @@ function Field({
   aside: ReactNode;
 }) {
   return (
-    <label style={{ position: 'absolute', left: 18, top, width: 354, height: 56, boxSizing: 'border-box', background: '#1c2025', border: accent ? '1.5px solid #accafe' : '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 8 }}>
+    <label style={{ position: 'absolute', left: 18, top, width: top === 420 ? 288 : 354, height: 56, boxSizing: 'border-box', background: '#1c2025', border: accent ? '1.5px solid #accafe' : '1px solid #2a3447', borderRadius: 28, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 8 }}>
       <input
+        aria-label={top === 420 ? 'Confirm password' : 'Password'}
         type={secret ? 'password' : 'text'}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#fff', fontFamily: font.sans, fontWeight: 500, fontSize: 18 }}
+        style={{ flex: 1, minWidth: 0, textAlign:'center', paddingLeft:28, background: 'transparent', border: 'none', outline: 'none', color: '#fff', fontFamily: font.sans, fontWeight: 500, fontSize: 18 }}
       />
       {aside}
     </label>

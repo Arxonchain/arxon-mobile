@@ -252,7 +252,7 @@ function MainnetHome({ id, go, back, behind }: { id: string; go: Go; back?: () =
 
       <div style={{ position: 'absolute', left: 18, top: y.tok, width: 354, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontSize: compact ? 16 : 18, fontWeight: 700 }}>Tokens</span>
-        <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: compact ? 13 : 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
+        <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: compact ? 13 : 14, fontWeight: 500, display:'inline-flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box',height:28,minHeight:28,lineHeight:1,padding:'0 11px',borderRadius:16,background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
       </div>
 
       <div className="arxon-token-scroll" style={{ position: 'absolute', left: 18, top: y.list, width: 354, bottom: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', boxSizing: 'border-box', paddingBottom: compact ? 'calc(72px + env(safe-area-inset-bottom, 0px))' : 80 }} onTouchStart={pull.onTouchStart} onTouchMove={pull.onTouchMove} onTouchEnd={pull.onTouchEnd}>
@@ -387,10 +387,10 @@ function LiveMainnetHome({
             {hidden ? '••••' : <>{shown.whole}<span style={{fontSize:'0.68em',color:'#a6b0c1',fontWeight:550}}>{shown.fraction}</span></>}</>}
           </div>
           {addr && (
-            <button type="button" aria-label={copied ? 'Address copied' : 'Copy wallet address'} onClick={() => void copyAddr()}
+            <button className="axCopyPill" data-ax-copied={copied} type="button" aria-label={copied ? 'Address copied' : 'Copy wallet address'} onClick={() => void copyAddr()}
               style={{background:'transparent',border:0,display:'flex',alignItems:'center',minHeight:44,padding:0,marginTop:7,cursor:'pointer'}}>
               <span aria-live="polite" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:10,minHeight:32,minWidth:132,padding:'0 12px',borderRadius:20,background:'rgba(255,255,255,.095)',boxShadow:'inset 0 0 0 1px rgba(255,255,255,.06)',fontFamily:font.sans,fontSize:13,fontWeight:500,color:'#d6dce6'}}>
-                {copied ? 'Address copied' : heroAddr(addr)}
+                {copied ? 'Copied' : heroAddr(addr)}
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="#accafe" aria-hidden="true">
                   {copied ? <path d="M3 8l3 3 7-7" fill="none" stroke="#accafe" strokeWidth="2" strokeLinecap="round"/> : <>
                     <rect x="1" y="4" width="9" height="11" rx="2.5" opacity=".6"/>
@@ -424,7 +424,7 @@ function LiveMainnetHome({
         <div data-tour="wallet-tokens" style={{ borderRadius: 22, padding: '2px 12px 8px', ...sheetGlass }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
             <span style={{ fontSize: 16, fontWeight: 700 }}>Tokens</span>
-            <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
+            <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, display:'inline-flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box',height:28,minHeight:28,lineHeight:1,padding:'0 11px',borderRadius:16,background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <CardLoad extra={pull.busy} kind="rows" n={5}>
@@ -617,7 +617,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
             <button type="button" data-tour="testnet-add" onClick={() => void addNetwork()} style={ctaCard}>
               <FigmaImg src={art('plus.svg')} width={18} height={18} />
               <span style={{ fontSize: 16, fontWeight: 700, textAlign: 'left' }}>Add Arxon Testnet</span>
-              <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8f99', textAlign: 'left', lineHeight: 1.4 }}>Chain 7171 · rpc-test.arxonchain.xyz. Tokens stay hidden until you add this network.</span>
+              <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8f99', textAlign: 'left', lineHeight: 1.4 }}>Chain 7171 · rpc-test.arxonchain.org. Tokens stay hidden until you add this network.</span>
             </button>
             <button type="button" onClick={openFaucet} style={ghostBtn}>Faucet · tARX</button>
             <button type="button" onClick={() => go('add-network')} style={ghostBtn}>Custom RPC</button>
@@ -627,7 +627,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
             <button type="button" onClick={openFaucet} style={ghostBtn}>Faucet · tARX</button>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 18, fontWeight: 700 }}>Tokens</span>
-              <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
+              <button type="button" onClick={() => go('manage')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, display:'inline-flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box',height:28,minHeight:28,lineHeight:1,padding:'0 11px',borderRadius:16,background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>Manage</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {tokens.map((token) => (
@@ -646,7 +646,7 @@ function TestnetHome({ id, go, back }: { id: string; go: Go; back?: () => void; 
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 18, fontWeight: 700 }}>History</span>
-              <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
+              <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 14, fontWeight: 500, display:'inline-flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box',height:28,minHeight:28,lineHeight:1,padding:'0 11px',borderRadius:16,background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
             </div>
             <TestnetHistory go={go} limit={3} />
           </div>
@@ -857,7 +857,7 @@ function LiveTestnetHome({
             <button type="button" data-tour="testnet-add" onClick={() => void addNetwork()} style={ctaCard}>
               <FigmaImg src={art('plus.svg')} width={18} height={18} />
               <span style={{ fontSize: 16, fontWeight: 700, textAlign: 'left' }}>Add Arxon Testnet</span>
-              <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8f99', textAlign: 'left', lineHeight: 1.4 }}>Chain 7171 · rpc-test.arxonchain.xyz. Tokens stay hidden until you add this network.</span>
+              <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8f99', textAlign: 'left', lineHeight: 1.4 }}>Chain 7171 · rpc-test.arxonchain.org. Tokens stay hidden until you add this network.</span>
             </button>
             <button type="button" onClick={() => go('add-network')} style={ghostBtn}>Custom RPC</button>
           </div>
@@ -866,7 +866,7 @@ function LiveTestnetHome({
             <div data-tour="testnet-history" style={{ borderRadius: 22, padding: '2px 12px 10px', ...sheetGlass }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
                 <span style={{ fontSize: 16, fontWeight: 700 }}>History</span>
-                <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
+                <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: 13, fontWeight: 500, display:'inline-flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box',height:28,minHeight:28,lineHeight:1,padding:'0 11px',borderRadius:16,background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
               </div>
               <TestnetHistory go={go} limit={3} />
             </div>
@@ -895,7 +895,7 @@ function LiveTestnetHome({
             <p style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700 }}>Shielded key</p>
             <p style={{ margin: '0 0 12px', color: '#8b9097', fontSize: 13, lineHeight: 1.4 }}>Private pay to this vault uses this key. It is not your public address, and it covers the shielded tokens in this account.</p>
             <p style={{ margin: 0, padding: 14, borderRadius: 14, background: '#1c2025', color: '#fff', fontSize: 13, lineHeight: 1.45, wordBreak: 'break-all' }}>{key || 'Your shielded key is not ready on this account yet.'}</p>
-            <button type="button" disabled={!key} onClick={() => void copyKey()} style={{ ...sheetAction, marginTop: 12, border: 'none', background: key ? '#accafe' : '#1c2025', color: key ? '#0c1018' : '#5c5f64' }}>{copied ? 'Copied' : 'Copy key'}</button>
+            <button data-ax-copied={copied} type="button" disabled={!key} onClick={() => void copyKey()} style={{ ...sheetAction, marginTop: 12, border: 'none', background: key ? '#accafe' : '#1c2025', color: key ? '#0c1018' : '#5c5f64' }}>{copied ? 'Copied' : 'Copy key'}</button>
             <button type="button" onClick={() => setKeyOpen(false)} style={{ ...sheetAction, marginTop: 8, background: 'transparent', color: '#fff', border: '1px solid #2a3447' }}>Close</button>
           </div>
         </>
@@ -943,7 +943,7 @@ function HomePayments({ go, tone }: { go: Go; tone?: 'sheet' }) {
     <section style={{ marginTop: sheet ? 0 : 8, width: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: sheet ? 44 : undefined }}>
         <span style={{ fontSize: 16, fontWeight: 700 }}>History</span>
-        <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: sheet ? 13 : 14, fontWeight: 500, minHeight: 36, padding: '8px 13px', borderRadius:18, background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
+        <button type="button" onClick={() => go('activity')} style={{ ...plain, color: '#accafe', fontSize: sheet ? 13 : 14, fontWeight: 500, display:'inline-flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box',height:28,minHeight:28,lineHeight:1,padding:'0 11px',borderRadius:16,background:'linear-gradient(150deg,#1f293a,#101723)', border:'1px solid #303d55' }}>See all</button>
       </div>
       {rows.length === 0 ? (
         <CardLoad kind="rows" n={3}>
@@ -1147,7 +1147,7 @@ function LiveWalletBook({
         <div style={walletHero}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: '#cad8ed' }}>{kind === 'public' ? 'Public address' : 'Shielded receiving address'}</span>
-            <button type="button" aria-label="Copy receiving address" disabled={!full} onClick={() => void copyFull()} style={walletHeroCopy}>
+            <button data-ax-copied={copied} type="button" aria-label="Copy receiving address" disabled={!full} onClick={() => void copyFull()} style={walletHeroCopy}>
               {copied ? 'Address copied' : <span style={{filter: 'brightness(0) invert(1)'}}><CopyMark /></span>}
             </button>
           </div>

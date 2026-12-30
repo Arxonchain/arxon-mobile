@@ -1,4 +1,7 @@
 import { WalletDocument } from './WalletDocument';
+import {useRef} from 'react';
+import {sessionStore as walletSession} from '@/chainWallet/session';
+import {LogOut} from 'lucide-react';
 import { AccountSheet, type AccountSheetMode } from './AccountSheet';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
@@ -116,6 +119,47 @@ export function AccountScreens({ id, go, back }: { id: string; go: Go; back?: ()
   );
 }
 
+function SessionActions({lock}:{lock:()=>void|Promise<void>}) {
+  const panel=useRef<HTMLDialogElement>(null);
+  const pending=useRef(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  async function finish(exit:boolean){
+    if(pending.current)return;
+    pending.current=true;setBusy(true);setError('');
+    try{
+      if(!walletSession.hasPassword()){
+        setError('Set a wallet password first.');return;
+      }
+      if(exit)localStorage.setItem('arxon.wallet.manualSignIn','1');
+      await lock();
+      panel.current?.close();
+    }catch{setError('Could not end the wallet session. Try again.')}
+    finally{pending.current=false;setBusy(false)}
+  }
+  return <div style={{marginTop:20}}>
+    <div className="axExitPair">
+      <button type="button" disabled={busy} onClick={()=>void finish(false)}>Lock wallet</button>
+      <button type="button" disabled={busy} onClick={()=>{setError('');panel.current?.showModal()}}>Sign out</button>
+    </div>
+    {error&&!panel.current?.open&&<p role="alert">{error}</p>}
+    <dialog className="axExit" ref={panel} aria-labelledby="axExitTitle" aria-describedby="axExitBody"
+      onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>setError('')}
+      onClick={e=>{if(!busy&&e.target===panel.current)panel.current?.close()}}>
+      <section>
+        <LogOut size={25} aria-hidden/>
+        <h2 id="axExitTitle">Sign out of wallet?</h2>
+        <p id="axExitBody">Your wallet stays on this device. Enter your wallet password to sign in again.</p>
+        {error&&<p role="alert">{error}</p>}
+        <div className="axExitPair">
+          <button type="button" disabled={busy} onClick={()=>panel.current?.close()}>Cancel</button>
+          <button type="button" disabled={busy} onClick={()=>void finish(true)}>{busy?'Signing out…':'Sign out'}</button>
+        </div>
+      </section>
+    </dialog>
+  </div>
+}
+
 function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, onSaveName, go, label, shortAddr, onLogout, onBack }: {
   code: string;
   copied: boolean;
@@ -188,7 +232,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
                 <EditMark />
               </button>
             ) : (
-              <button type="button" aria-label="Copy address" onClick={onCopy} style={iconBtn}>
+              <button data-ax-copied={copied} type="button" aria-label="Copy address" onClick={onCopy} style={iconBtn}>
                 <FigmaImg src={art('copy.svg')} width={20} height={20} />
               </button>
             )}
@@ -216,11 +260,7 @@ function Account({ code, copied, onCopy, onRename, editing, draftName, onDraft, 
             <Row icon="/wallet-figma/explore/apps.svg" label="Connected apps" value={live?.app ? String(live.wcSessions.length) : undefined} onClick={() => go('connected')} />
             <Row icon={art('help.svg')} label="Help & support" onClick={() => go('help')} />
           </div>
-          <div style={{ ...(live?.app ? liveAccountCard : accountCard), marginTop: 22 }}>
-            <button type="button" onClick={() => void onLogout()} style={rowBtn}>
-              <span style={{ flex: 1, minWidth: 0, textAlign: 'left', fontSize: 15, fontWeight: 500, lineHeight: 1.3, color: '#f25252' }}>Lock wallet</span>
-            </button>
-          </div>
+          <SessionActions lock={onLogout}/>
         </div>
       </div>
       <Tabs go={go} />

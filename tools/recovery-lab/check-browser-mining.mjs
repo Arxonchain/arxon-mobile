@@ -15,7 +15,7 @@ assert.match(nexus,/!review \|\| pending.current/);
 assert.match(nexus,/disabled=\{!canSend\}/);
 const ref = read(mobile+'ReferralsV2.tsx');
 assert.match(ref,/activeReferrals.length/);
-assert.doesNotMatch(ref,/stats.activeMiners|arxonchain.xyz/);
+assert.doesNotMatch(ref,/stats.activeMiners|arxonchain.org/);
 const browser = read('android/app/src/main/java/xyz/arxonchain/app/InAppBrowserOverlay.java');
 assert.match(browser,/WebViewCompat.setProfile\(tab, name\)/);
 assert.match(browser,/deleteProfile\(profile\)/);

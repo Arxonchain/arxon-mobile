@@ -4,8 +4,8 @@
  */
 
 const AUTH_APP_LINK_HOSTS = new Set([
-  'arxonchain.xyz',
-  'www.arxonchain.xyz',
+  'arxonchain.org',
+  'www.arxonchain.org',
   'arxon-mobile.pages.dev',
 ]);
 

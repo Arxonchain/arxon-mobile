@@ -51,9 +51,9 @@ export type PrivacyUi = {
 
 const DEFAULT_UI: PrivacyUi = {
   privateMode: true,
-  hideLaunch: true,
-  hideActivity: true,
-  shots: false,
+  hideLaunch: false,
+  hideActivity: false,
+  shots: true,
 };
 
 export function readPrivacyUi(): PrivacyUi {
@@ -63,9 +63,9 @@ export function readPrivacyUi(): PrivacyUi {
     const parsed = JSON.parse(raw) as Partial<PrivacyUi>;
     return {
       privateMode: parsed.privateMode !== false,
-      hideLaunch: parsed.hideLaunch !== false,
-      hideActivity: parsed.hideActivity !== false,
-      shots: !!parsed.shots,
+      hideLaunch: parsed.hideLaunch === true,
+      hideActivity: parsed.hideActivity === true,
+      shots: parsed.shots !== false,
     };
   } catch {
     return { ...DEFAULT_UI };

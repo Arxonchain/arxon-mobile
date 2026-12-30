@@ -179,7 +179,7 @@ async function fetchEthereumBalancesOnce(
   return { balances, error };
 }
 
-async function waitEth(rpcUrl: string, hash: Hex) {
+export async function waitEth(hash: Hex, rpcUrl = ETHEREUM_RPC) {
   const client = ethereumPublicClient(rpcUrl);
   try {
     const receipt = await client.waitForTransactionReceipt({
@@ -217,7 +217,7 @@ export async function sendEthereumNative(
       to,
       value: parseEther(amount),
     });
-    void waitEth(rpcUrl, hash);
+
     return hash;
   } catch (e) {
     if (e instanceof PendingTxError) throw e;
@@ -259,7 +259,7 @@ export async function sendEthereumToken(
             args: [to, value],
             gas: BigInt(120_000),
           });
-    void waitEth(rpcUrl, hash);
+
     return hash;
   } catch (e) {
     if (e instanceof PendingTxError) throw e;

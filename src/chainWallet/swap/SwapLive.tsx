@@ -189,9 +189,9 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
     return (
       <Shell>
         <PhoneStatus />
-        <img src="/wallet-figma/send/glow.svg" alt="" width={168} height={168} style={{ position: 'absolute', left: 111, top: 130 }} />
-        <img src="/wallet-figma/send/ring.svg" alt="" width={132} height={132} style={{ position: 'absolute', left: 129, top: 148 }} />
-        <div style={{ position: 'absolute', left: 147, top: 166, width: 96, height: 96, borderRadius: 48, background: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+<div className="aResult aSwapDone"><div className="aTick">
+
+
           <FigmaImg src="/wallet-figma/send/check-lg.svg" width={44} height={44} />
         </div>
         <p style={{ position: 'absolute', left: 35, top: 334, width: 320, margin: 0, textAlign: 'center', fontSize: 26, fontWeight: 700 }}>Swap submitted</p>
@@ -199,7 +199,7 @@ export function SwapLive({ id, go, back }: { id: string; go: Go; back?: () => vo
         <p style={{ position: 'absolute', left: 35, top: 412, width: 320, margin: 0, textAlign: 'center', fontSize: 13, color: '#8b9097' }}>Bridges can take a few minutes. Pull to refresh Home.</p>
         <button type="button" onClick={() => go('home-funded')} style={{ ...action, top: 649, background: '#accafe', color: '#0c1018' }}>Done</button>
         <button type="button" onClick={() => { live?.openTx?.(done.hash); go('tx'); }} style={{ ...ghost, top: 714 }}>View status</button>
-        <HomeBar />
+</div>        <HomeBar />
       </Shell>
     );
   }
@@ -353,25 +353,25 @@ function Review({
   return (
     <Shell>
       <PhoneStatus />
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingTop: hideChrome ? 'max(8px, env(safe-area-inset-top, 0px))' : 44 }}>
+      <div className="aReview" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingTop: hideChrome ? 'max(8px, env(safe-area-inset-top, 0px))' : 44 }}>
         <div style={{ height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
           <Back onClick={leave} docked />
           <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>Review swap</p>
         </div>
-        <div
+        <div className="aScroll"
           style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '8px 18px 28px' }}
           onTouchStart={pull.onTouchStart}
           onTouchMove={pull.onTouchMove}
           onTouchEnd={pull.onTouchEnd}
         >
           <PullHint pull={pull.pull} busy={pull.busy} />
-          <div style={{ width: '100%', minHeight: 100, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 8 }}>
+          <div className="aHero" style={{ width: '100%', minHeight: 100, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 8 }}>
             <p style={{ margin: 0, fontSize: 14, color: '#8b9097' }}>You pay</p>
             <p style={{ margin: 0, fontSize: 32, fontWeight: 700 }}>{showQty(amount, pay.symbol)}</p>
             <p style={{ margin: 0, fontSize: 14, color: '#8b9097' }}>{payFiat}</p>
             <p style={{ margin: 0, fontSize: 15, color: '#8b9097' }}>{pay.chainLabel} → {recv.chainLabel}</p>
           </div>
-          <div style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', padding: '8px 14px', ...frostPanel }}>
+          <div className="aLedger" style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', padding: '8px 14px', ...frostPanel }}>
             <FrostLine label="You receive" value={quoting ? '…' : `${showQty(out, recv.symbol)} · ${recvFiat}`} />
             <FrostLine label="Min received" value={showQty(minOut, recv.symbol)} />
             <FrostLine label="Route" value={tool} />
@@ -384,11 +384,11 @@ function Review({
               ? 'This is a public mainnet swap or bridge. You receive into your own address on the destination chain. Do not close the app until it is submitted.'
               : 'This is a public mainnet swap. The amount can move with slippage down to the minimum shown.'} />
           </div>
-          {quoteErr ? <p style={{ margin: '12px 0 0', color: '#f25252', fontSize: 12 }}>{quoteErr}</p> : null}
+</div><div className="aDock">          {quoteErr ? <p style={{ margin: '12px 0 0', color: '#f25252', fontSize: 12 }}>{quoteErr}</p> : null}
           {err ? <p style={{ margin: '12px 0 0', color: '#f25252', fontSize: 12 }}>{err}</p> : null}
-          <div style={{ marginTop: 16 }}>
+
             <SwipeConfirm label={busy ? 'Submitting…' : 'Confirm swap'} disabled={busy || quoting || !out} processing={busy} onConfirm={onConfirm} />
-          </div>
+
           <button type="button" onClick={leave} style={{ ...ghost, position: 'relative', left: 0, top: 0, width: '100%', marginTop: 10 }}>Cancel</button>
         </div>
       </div>
@@ -412,7 +412,7 @@ function PayCard({
   onPick: () => void; onAmount: (v: string) => void; onPct: (pct: number) => void; onMax: () => void;
 }) {
   return (
-    <div style={{ width: '100%', minHeight: 136, boxSizing: 'border-box', borderRadius: 18, padding: '14px 16px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...sheetGlass }}>
+    <div className="aTrade" style={{ width: '100%', minHeight: 136, boxSizing: 'border-box', borderRadius: 18, padding: '14px 16px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...sheetGlass }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#8b9097' }}>
         <span>You pay</span>
         <span>Balance {showBal(balance)}</span>
@@ -438,7 +438,7 @@ function RecvCard({ balance, token, amount, fiat, muted, onPick }: {
   balance: number; token: SwapToken; amount: string; fiat: string; muted: boolean; onPick: () => void;
 }) {
   return (
-    <div style={{ width: '100%', minHeight: 136, boxSizing: 'border-box', borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...sheetGlass }}>
+    <div className="aTrade" style={{ width: '100%', minHeight: 136, boxSizing: 'border-box', borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...sheetGlass }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#8b9097' }}>
         <span>You receive</span>
         <span>Balance {showBal(balance)}</span>

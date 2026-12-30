@@ -14,26 +14,32 @@ describe('parseAuthAppLink', () => {
 
   it('parses recovery confirm on brand host', () => {
     const r = parseAuthAppLink(
-      'https://arxonchain.xyz/auth/confirm?token_hash=xyz&type=recovery',
+      'https://arxonchain.org/auth/confirm?token_hash=xyz&type=recovery',
     );
     expect(r?.pathWithSearch).toBe('/auth/confirm?token_hash=xyz&type=recovery');
   });
 
   it('captures implicit access_token hash', () => {
     const r = parseAuthAppLink(
-      'https://arxonchain.xyz/auth/confirm#access_token=tok&refresh_token=ref&type=recovery',
+      'https://arxonchain.org/auth/confirm#access_token=tok&refresh_token=ref&type=recovery',
     );
     expect(r?.pathWithSearch).toBe('/auth/confirm');
     expect(r?.implicitHash).toContain('access_token=tok');
   });
 
   it('accepts reset-password path', () => {
-    const r = parseAuthAppLink('https://www.arxonchain.xyz/reset-password');
+    const r = parseAuthAppLink('https://www.arxonchain.org/reset-password');
     expect(r?.pathWithSearch).toBe('/reset-password');
   });
 
   it('rejects unrelated hosts/paths', () => {
     expect(parseAuthAppLink('https://evil.example/auth/confirm?token_hash=x')).toBeNull();
-    expect(parseAuthAppLink('https://arxonchain.xyz/dashboard')).toBeNull();
+    expect(parseAuthAppLink('https://arxonchain.org/dashboard')).toBeNull();
   });
+});
+
+it('rejects retired and lookalike origins for auth links', () => {
+  for (const host of ['arxonchain.' + 'xyz', 'arxonchain.org.example.com']) {
+    expect(parseAuthAppLink('https://' + host + '/auth/confirm?token_hash=abc')).toBeNull();
+  }
 });

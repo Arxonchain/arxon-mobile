@@ -1,5 +1,6 @@
-import { CoinWelcome } from './CoinWelcome';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { ReturnCode } from './LabStage';
+import { Intro } from './Intro';
+import { useEffect, useState, useRef, type ReactNode } from 'react';
 import { markBootOk } from '@/lib/bootState';
 import { font } from '@/walletFigma/tokens';
 import { useLiveFrame } from './liveFrame';
@@ -13,11 +14,40 @@ const asset = (name: string) => `/wallet-figma/welcome/${name}`;
 type Go = (id: string, remember?: boolean) => void;
 
 /** Welcome frames from section 01, in the order the prototype plays them. */
-export function WelcomeScreens({ id, go, direct = false }: { id: string; go: Go; direct?: boolean }) {
+let shownThisRun=false;
+export function WelcomeScreens({ id, go, direct=false }: { id: string; go: Go; direct?: boolean }) {
+  const [seen, setSeen] = useState(() => { if(shownThisRun)return true; try { return sessionStorage.getItem('labA.intro23') === '1'; } catch { return false; } });
+  const [mounted,setMounted]=useState(!seen);
+  useEffect(()=>{
+    if(!seen || !mounted)return;
+    const timer=setTimeout(()=>setMounted(false),350);
+    return ()=>clearTimeout(timer);
+  },[seen,mounted]);
+  if (direct && id === 'slide16') {
+    const finish=()=>{
+      if(shownThisRun)return;
+      shownThisRun=true;
+      setSeen(true);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        try { sessionStorage.setItem('labA.intro23','1'); } catch {}
+      }));
+    };
+    return <>
+      <div aria-hidden={!seen} style={{position:'absolute',inset:0,visibility:seen?'visible':'hidden',
+        transform:seen?'translateX(0)':'translateX(14%)',transition:'transform 210ms ease-out'}}>
+        <Slide16 onCreate={()=>go('caution1')} onRestore={()=>go('import')}/>
+      </div>
+      {mounted && <div aria-hidden={seen} onTransitionEnd={event=>{
+        if(seen && event.target===event.currentTarget)setMounted(false);
+      }} style={{position:'absolute',inset:0,willChange:'transform',pointerEvents:seen?'none':'auto',
+        transform:seen?'translateX(-101%)':'translateX(0)',transition:'transform 190ms ease-out'}}>
+        <Intro done={finish}/>
+      </div>}
+    </>;
+  }
   if (id === 'splash') return <Splash onNext={() => go('gateway', false)} />;
-  if (id === 'gateway') return <Gateway onNext={() => go('slide15')} />;
-  if (id === 'slide15') return <Slide15 onNext={() => go('slide16')} />;
-  return <Slide16 direct={direct} onCreate={() => go('caution1')} onRestore={() => go('import')} />;
+  if (id !== 'slide16') return <Intro start={id === 'slide15' ? 1 : 0} done={() => go('slide16')} />;
+  return <Slide16 onCreate={() => go('caution1')} onRestore={() => go('import')} />;
 }
 
 function Phone({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
@@ -105,103 +135,25 @@ export function OfficialSplash({ ready = true, onFinish }: { ready?: boolean; on
   );
 }
 
-function Gateway({ onNext }: { onNext: () => void }) {
+function Slide16({ onCreate, onRestore }: { onCreate: () => void; onRestore: () => void }) {
   return (
     <Phone>
-      <style>{driftCss}</style>
-      <img src={asset('poly-8.png')} alt="" width={250} height={230} style={{ position: 'absolute', left: -80, top: 40, width: 250, height: 230, maxWidth: 'none', opacity: 0.4, transform: 'rotate(-71deg)', pointerEvents: 'none' }} />
-      <img src={asset('poly-7.png')} alt="" width={250} height={230} style={{ position: 'absolute', left: 210, top: 150, width: 250, height: 230, maxWidth: 'none', opacity: 0.4, transform: 'rotate(104deg) scaleY(-1)', pointerEvents: 'none' }} />
-      <Drift left={82} top={198} duration={9} delay={-1} dx={7} dy={-8}>
-        <Img name="orb-b.svg" w={96} h={96} left={0} top={6} />
-        <div style={{ position: 'absolute', left: 4, top: 0, width: 96, height: 96, borderRadius: 48, background: '#627eeb' }}>
-          <Img name="eth.svg" w={39.429} h={63} left={28} top={17} />
-        </div>
-      </Drift>
-      <Drift left={190} top={153} duration={11} delay={-3} dx={-8} dy={6}>
-        <Img name="orb-a.svg" w={96} h={96} left={5} top={0} />
-        <Img name="orb-b.svg" w={96} h={96} left={0} top={1} />
-        <div style={arxMark(21, 29, 'arx-mask.png', 56, 40)} />
-      </Drift>
-      <Drift left={86} top={320} duration={10} delay={-5} dx={6} dy={8}>
-        <Img name="orb-c.svg" w={96} h={96} left={0} top={3} />
-        <Img name="orb-b.svg" w={96} h={96} left={4} top={0} />
-        <Img name="dollar.svg" w={53} h={53} left={23} top={22} />
-      </Drift>
-      <Drift left={207} top={276} duration={8.5} delay={-2} dx={-6} dy={-7}>
-        <Img name="orb-b.svg" w={96} h={96} left={0} top={0} flip />
-        <Img name="orb-d.svg" w={96} h={96} left={5} top={7} flip />
-        <Img name="bitcoin.svg" w={52} h={52} left={27} top={29} />
-      </Drift>
-      <Copy
-        top={517}
-        dots="dots-1.svg"
-        title={
-          <>
-            Your Gateway to <Accent>Layer-1</Accent>
-            <br />
-            <Accent>blockchain</Accent> with <Accent>toggle</Accent>
-            <br />
-            <Accent>privacy</Accent>
-          </>
-        }
-        action="Next"
-        onAction={onNext}
-      />
-    </Phone>
-  );
-}
-
-function Slide15({ onNext }: { onNext: () => void }) {
-  return (
-    <Phone>
-      <img src={asset('glow-b.png')} alt="" width={326} height={326} style={{ position: 'absolute', left: -285, top: 45, width: 326, height: 326, maxWidth: 'none', pointerEvents: 'none' }} />
-      <img src={asset('glow-a.png')} alt="" width={326} height={326} style={{ position: 'absolute', left: 349, top: 200, width: 326, height: 326, maxWidth: 'none', pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', inset: 0, zIndex: 1 }}>
-        <Coin left={77} top={147} size={89.114} color="#f7931a">
-          <Img name="btc-15.svg" w={42.532} h={42.532} left={23} top={23} />
-        </Coin>
-        <Coin left={209} top={147} size={89.114} color="#90b9ff">
-          <Img name="dollar-15.svg" w={39.494} h={39.494} left={25} top={25} />
-        </Coin>
-        <Coin left={143} top={147} size={89.114} color="#050505">
-          <div style={{ position: 'absolute', left: 13, top: 19, width: 56, height: 47, overflow: 'hidden' }}>
-            <img
-              src={asset('mark.png')}
-              alt=""
-              style={{ position: 'absolute', width: '355.56%', height: '165.6%', left: '-49.46%', top: '-31.68%', maxWidth: 'none' }}
-            />
-          </div>
-        </Coin>
-      </div>
-      <Img name="pocket.svg" w={240.001} h={229.415} left={75} top={221} z={2} />
-      <Copy
-        top={520}
-        dots="dots-2.svg"
-        title={
-          <>
-            Your wallet, your
-            <br />
-            <Accent>transaction</Accent>
-            <br />
-            <Accent>100% Privacy you control</Accent>
-          </>
-        }
-        action="Next"
-        onAction={onNext}
-      />
-    </Phone>
-  );
-}
-
-function Slide16({ direct, onCreate, onRestore }: { direct: boolean; onCreate: () => void; onRestore: () => void }) {
-  return (
-    <Phone>
-      <section className="arx-intro" data-direct={direct}>
-        <CoinWelcome variant="wallet" />
-        <div className="arx-start">
-          <button onClick={onCreate}>Create a new wallet</button>
-          <button onClick={onRestore}>Restore existing wallet</button>
-          <small>No mining account required</small>
+      <section style={{position:'absolute', inset:0, display:'grid', placeContent:'center', justifyItems:'center', gap:18}}>
+        <ReturnCode/>
+        <h1 style={{fontSize:34, fontWeight:650, letterSpacing:-1.4, margin:0}}>Set up your <Accent>wallet</Accent></h1>
+        <p style={{maxWidth:300, textAlign:'center', margin:'0 0 12px', color:'#aab9cf'}}>Create a new wallet or import one you already use.</p>
+        <div style={{display:'flex', gap:10}}>
+          {['Create wallet', 'Import wallet'].map((label, index) => (
+            <div key={label} style={{display:'flex', gap:9, alignItems:'center', borderRadius:32, padding:'6px 6px 6px 15px', background:index ? '#172438' : '#a9ceff', color:index ? '#e2efff' : '#07172f', fontSize:14, fontWeight:600}}>
+              {label}
+              <button type="button" aria-label={label} onClick={index ? onRestore : onCreate}
+                style={{width:44, height:44, padding:0, display:'grid', placeItems:'center', borderRadius:'50%', border:'1px solid #ffffff60', color:'#092043', background:index ? '#aecdf6' : '#eef8ff', boxShadow:'0 3px 9px #08193644'}}>
+                <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={index ? 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4' : 'M12 4v16M4 12h16'}/>
+                </svg>
+              </button>
+            </div>
+          ))}
         </div>
       </section>
     </Phone>
@@ -249,158 +201,6 @@ function HomeIndicator() {
   );
 }
 
-function Img({ name, w, h, left, top, flip, z }: { name: string; w: number; h: number; left: number; top: number; flip?: boolean; z?: number }) {
-  return (
-    <img
-      src={asset(name)}
-      alt=""
-      width={w}
-      height={h}
-      style={{ position: 'absolute', left, top, width: w, height: h, maxWidth: 'none', zIndex: z, transform: flip ? 'scaleY(-1)' : undefined, pointerEvents: 'none' }}
-    />
-  );
-}
-
-function Drift({
-  left,
-  top,
-  duration,
-  delay,
-  dx,
-  dy,
-  children,
-}: {
-  left: number;
-  top: number;
-  duration: number;
-  delay: number;
-  dx: number;
-  dy: number;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className="arxon-drift"
-      style={{
-        position: 'absolute',
-        left,
-        top,
-        ['--dx' as string]: `${dx}px`,
-        ['--dy' as string]: `${dy}px`,
-        animation: `arxon-drift ${duration}s ease-in-out ${delay}s infinite`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function arxMark(left: number, top: number, mask: string, width: number, height: number): CSSProperties {
-  return {
-    position: 'absolute',
-    left,
-    top,
-    width,
-    height,
-    background: '#90b9ff',
-    WebkitMaskImage: `url("${asset(mask)}")`,
-    maskImage: `url("${asset(mask)}")`,
-    WebkitMaskSize: '100% 100%',
-    maskSize: '100% 100%',
-    WebkitMaskRepeat: 'no-repeat',
-    maskRepeat: 'no-repeat',
-  };
-}
-
-const driftCss = `
-@keyframes arxon-drift {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(var(--dx), var(--dy)); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .arxon-drift { animation: none !important; }
-}
-`;
-
 function Accent({ children }: { children: ReactNode }) {
   return <span style={{ color: '#accafe' }}>{children}</span>;
 }
-
-function Coin({ left, top, size, color, pad = 0, children }: { left: number; top: number; size: number; color: string; pad?: number; children: ReactNode }) {
-  return (
-    <div style={{ position: 'absolute', left, top, width: size, height: size, borderRadius: size / 2, background: color, boxSizing: 'border-box', padding: pad }}>
-      {children}
-    </div>
-  );
-}
-
-function Copy({
-  top,
-  dots,
-  title,
-  action,
-  onAction,
-  secondary,
-  onSecondary,
-}: {
-  top: number;
-  dots: string;
-  title: ReactNode;
-  action: string;
-  onAction: () => void;
-  secondary?: string;
-  onSecondary?: () => void;
-}) {
-  const live = useLiveFrame();
-  return (
-    <div style={{ position: 'absolute', left: 19, ...(live?.app ? { bottom: 32, top: 'auto' as const } : { top }), width: 353, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 55, zIndex: 2 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 17 }}>
-        {dots && <img src={asset(dots)} alt="" width={164.61} height={3.26856} style={{ width: 164.61, height: 3.26856, maxWidth: 'none' }} />}
-        <h1 style={headline}>{title}</h1>
-      </div>
-      <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-        <button type="button" onClick={onAction} style={primaryBtn}>{action}</button>
-        {secondary && (
-          <button type="button" onClick={onSecondary} style={restoreBtn}>{secondary}</button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const headline: CSSProperties = {
-  margin: 0,
-  width: 315,
-  textAlign: 'center',
-  fontFamily: font.sans,
-  fontWeight: 500,
-  fontSize: 26,
-  lineHeight: 1.4,
-  color: '#e7e7e8',
-};
-
-const primaryBtn: CSSProperties = {
-  width: '100%',
-  height: 55,
-  border: 'none',
-  borderRadius: 8,
-  background: '#90b9ff',
-  color: '#0b0f16',
-  fontFamily: font.sans,
-  fontSize: 16,
-  fontWeight: 400,
-  lineHeight: '22px',
-  cursor: 'pointer',
-};
-
-const restoreBtn: CSSProperties = {
-  width: '100%',
-  height: 60,
-  border: 'none',
-  background: 'transparent',
-  color: '#accafe',
-  fontFamily: font.sans,
-  fontSize: 16,
-  fontWeight: 400,
-  cursor: 'pointer',
-};

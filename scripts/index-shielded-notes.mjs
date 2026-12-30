@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { decodeFunctionData } from 'viem';
 
-const RPC = process.env.ARXON_RPC || 'https://rpc-test.arxonchain.xyz';
+const RPC = process.env.ARXON_RPC || 'https://rpc-test.arxonchain.org';
 const SUBMIT = '0x0000000000000000000000000000000000000801';
 const HEADER = 250;
 const PARALLEL = 16;

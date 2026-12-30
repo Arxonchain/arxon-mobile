@@ -48,7 +48,7 @@ function jsonResponse(
 }
 
 function allowedConfirmBase(raw: string): string {
-  const fallback = "https://arxonchain.xyz/auth/confirm";
+  const fallback = "https://arxonchain.org/auth/confirm";
   const input = (raw || "").trim();
   if (!input) return fallback;
   try {
@@ -56,8 +56,8 @@ function allowedConfirmBase(raw: string): string {
     u.protocol = "https:";
     const host = u.hostname.toLowerCase();
     const ok =
-      host === "arxonchain.xyz" ||
-      host === "www.arxonchain.xyz" ||
+      host === "arxonchain.org" ||
+      host === "www.arxonchain.org" ||
       host === "arxon-mobile.pages.dev" ||
       host === "localhost" ||
       host === "127.0.0.1";
@@ -92,7 +92,7 @@ async function sendBrandedEmail(opts: {
   const resendKey = (Deno.env.get("RESEND_API_KEY") || "").trim();
   const fromEmail =
     (Deno.env.get("RESEND_FROM_EMAIL") || "").trim() ||
-    "Arxon <security@arxonchain.xyz>";
+    "Arxon <security@arxonchain.org>";
   if (!resendKey) {
     return { ok: false, status: 500, snippet: "RESEND_API_KEY missing" };
   }
@@ -218,7 +218,7 @@ serve(async (req) => {
     }
 
     const confirmBase = allowedConfirmBase(
-      redirectTo || Deno.env.get("PUBLIC_SITE_URL") || "https://arxonchain.xyz/auth/confirm"
+      redirectTo || Deno.env.get("PUBLIC_SITE_URL") || "https://arxonchain.org/auth/confirm"
     );
 
     // 1) Create user without sending Auth's default ConfirmationURL email.

@@ -1,6 +1,6 @@
 # Supabase Auth email (Resend SMTP)
 
-Signup, password reset, and magic-link emails are sent by **Supabase Auth** using **Custom SMTP** (Resend). The app code only sets `emailRedirectTo` / `redirectTo` to `https://arxonchain.xyz/auth/confirm` via `getPublicSiteOrigin()`.
+Signup, password reset, and magic-link emails are sent by **Supabase Auth** using **Custom SMTP** (Resend). The app code only sets `emailRedirectTo` / `redirectTo` to `https://arxonchain.org/auth/confirm` via `getPublicSiteOrigin()`.
 
 **Android App Links:** those same branded https confirm URLs open in the Play app when installed (see `docs/ANDROID_APP_LINKS.md`). Browser SPA remains the fallback.
 
@@ -16,10 +16,10 @@ Signup, password reset, and magic-link emails are sent by **Supabase Auth** usin
 | Port | `465` (SSL) or `587` (TLS) |
 | Username | `resend` |
 | Password | Your **Resend API key** (`re_…`) |
-| Sender email | `noreply@arxonchain.xyz` (or another verified `@arxonchain.xyz` address) |
+| Sender email | `noreply@arxonchain.org` (or another verified `@arxonchain.org` address) |
 | Sender name | `ARXON` |
 
-In [Resend](https://resend.com): verify the `arxonchain.xyz` domain and create an API key with send access.
+In [Resend](https://resend.com): verify the `arxonchain.org` domain and create an API key with send access.
 
 ### 2. Site URL & redirect allow list
 
@@ -27,11 +27,11 @@ In [Resend](https://resend.com): verify the `arxonchain.xyz` domain and create a
 
 | Setting | Value |
 |---------|-------|
-| Site URL | `https://arxonchain.xyz` |
-| Redirect URLs | `https://arxonchain.xyz/**` |
-| | `https://www.arxonchain.xyz/**` |
+| Site URL | `https://arxonchain.org` |
+| Redirect URLs | `https://arxonchain.org/**` |
+| | `https://www.arxonchain.org/**` |
 | | `https://arxon-mobile.pages.dev/**` (Capacitor OTA / mobile) |
-| | `https://arxonchain.xyz/auth/confirm` |
+| | `https://arxonchain.org/auth/confirm` |
 | | `https://arxon-mobile.pages.dev/auth/confirm` |
 | | `http://localhost:5173/**` (local dev) |
 
@@ -40,7 +40,7 @@ Also run (Owner PAT + Resend key):
 ```bash
 $env:SUPABASE_ACCESS_TOKEN="sbp_..."
 $env:RESEND_API_KEY="re_..."
-$env:RESEND_FROM_EMAIL="ARXON <noreply@arxonchain.xyz>"
+$env:RESEND_FROM_EMAIL="ARXON <noreply@arxonchain.org>"
 node scripts/configure-auth-resend.mjs
 ```
 
@@ -62,7 +62,7 @@ Use TokenHash links so the email only shows your app host:
 <a href="{{ if .RedirectTo }}{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery{{ else }}{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery{{ end }}">Reset password</a>
 ```
 
-Expected hosts in the email: `arxonchain.xyz` or `arxon-mobile.pages.dev` only.
+Expected hosts in the email: `arxonchain.org` or `arxon-mobile.pages.dev` only.
 
 Or run (Mining App Owner PAT):
 
@@ -78,7 +78,7 @@ Dashboard → **Edge Functions → Secrets** on Mining App (`oztccmrhiawleucdluw
 | Name | Value |
 |------|-------|
 | `RESEND_API_KEY` | Mining App Resend API key (not the website project key) |
-| `RESEND_FROM_EMAIL` | `Arxon <security@arxonchain.xyz>` (optional) |
+| `RESEND_FROM_EMAIL` | `Arxon <security@arxonchain.org>` (optional) |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile **secret** matching `VITE_TURNSTILE_SITE_KEY` (required for signup + password-reset edge functions) |
 
 Optional Send Email hook (covers GoTrue-native mailers if enabled):
@@ -102,13 +102,13 @@ Auth **Custom SMTP** password and Edge `RESEND_API_KEY` are separate settings �
 If deploying the `auth-signup` edge function, set:
 
 ```
-PUBLIC_SITE_URL=https://arxonchain.xyz
+PUBLIC_SITE_URL=https://arxonchain.org
 ```
 
 ## Frontend env (Cloudflare Pages / Vercel)
 
 ```
-VITE_PUBLIC_SITE_URL=https://arxonchain.xyz
+VITE_PUBLIC_SITE_URL=https://arxonchain.org
 ```
 
 This ensures auth email links always point at production, even when testing from `*.pages.dev` preview URLs.
@@ -116,5 +116,5 @@ This ensures auth email links always point at production, even when testing from
 ## What changed in code
 
 - Removed the `auth-signup` **admin auto-confirm fallback** from client signup — it skipped confirmation emails.
-- `getPublicSiteOrigin()` forces `https://arxonchain.xyz` for email redirect links.
+- `getPublicSiteOrigin()` forces `https://arxonchain.org` for email redirect links.
 - `auth-signup` edge function now uses the standard `/auth/v1/signup` path (sends email via Resend) instead of admin `email_confirm: true`.

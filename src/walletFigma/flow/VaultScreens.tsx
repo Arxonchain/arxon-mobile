@@ -216,7 +216,7 @@ export function VaultScreens({ id, go, back, behind, password }: { id: string; g
   const remain = Math.max(0, Math.ceil(((lockUntil ?? now) - now) / 1000));
   const clock = `${String(Math.floor(remain / 60)).padStart(1, '0')}:${String(remain % 60).padStart(2, '0')}`;
 
-  const transactionPanel = !!live?.app && /^(vault|priv|unshield)-(review|pending|done|failed)$/.test(id);
+  const transactionPanel = !!live?.app && ( /^(vault|priv|unshield)-(review|pending|done|failed)$/.test(id) || id==='move-home-done');
   const sheet = id === 'vault-send-options';
   const account = id === 'accounts' || id === 'add-account';
   const net = useWalletNetwork();
@@ -237,8 +237,8 @@ export function VaultScreens({ id, go, back, behind, password }: { id: string; g
       <style>{`@keyframes vaultspin{to{transform:rotate(360deg)}}${FROST_PLACEHOLDER_CSS}`}</style>
       <div role={transactionPanel ? 'dialog' : undefined} aria-modal={transactionPanel || undefined}
         aria-label={transactionPanel ? 'Vault transaction' : undefined}
-        className={transactionPanel ? 'arx-payment-sheet' : undefined}
-        style={transactionPanel ? {position:'absolute',bottom:0,width:390,height:id.endsWith('-review')?'66%':'55%',overflowY:'auto',borderRadius:'24px 24px 0 0',background:'#101216',boxShadow:'inset 0 1px #30343c'} : {display:'contents'}}>
+        className={transactionPanel ? (id.endsWith('-review')?'aFull':id.endsWith('-failed')?'aFull':'aResult') : undefined}
+        style={transactionPanel ? undefined : {display:'contents'}}>
       {account ? (
         <Accounts id={id} go={go} made={madeSecond} name={name} setName={setName} onCreate={() => {
           if (live?.app) {
@@ -358,14 +358,14 @@ function Amount({ id, token, to, amount, leave, onKey, go }: { id: string; token
         <span style={{ color: '#accafe' }}>→</span>
         <span style={{ color: '#fff' }}>{movingIn ? 'To  Vault' : id === 'move-home' ? 'To  Home' : shortAddr(to) || 'Address'}</span>
       </div>
-      <div style={{ textAlign: 'center', marginTop: 18 }}>
+      <div className="aSum" style={{ textAlign: 'center', marginTop: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 8 }}>
-          <span style={{ fontSize: live?.app ? Math.min(44, 400 / Math.max(1, amount.length)) : 56, fontWeight: 700, lineHeight: 1, color: over ? '#f25252' : '#fff' }}>{amount || '0'}</span>
+          <span className="aDigits" key={amount} style={{ fontSize: live?.app ? Math.min(44, 400 / Math.max(1, amount.length)) : 56, fontWeight: 700, lineHeight: 1, color: over ? '#f25252' : '#fff' }}>{amount || '0'}</span>
           <span style={{ fontSize: 18, fontWeight: 600, color: '#accafe', marginBottom: 6 }}>{liveTicker(token, !!live?.app)}</span>
         </div>
         <p style={{ margin: '8px 0 0', color: '#8b9097', fontSize: 15 }}>{live?.app && token === 'ARX' ? 'Arxon Testnet' : `≈ ${money(fiat)}`}</p>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 14 }}>
+      <div className="aLimit" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 14 }}>
         <span style={live?.app ? { ...frostAvail, color: over ? '#f25252' : '#f6f9ff' } : { ...pill, color: over ? '#f25252' : '#8b9097' }}>{spending ? 'Max per payment' : 'Available'} {spending ? limit : available} {liveTicker(token, !!live?.app)}</span>
         <Max disabled={Number(max) <= 0} onClick={() => fill(onKey, amount, max)} />
       </div>
@@ -389,7 +389,7 @@ function Amount({ id, token, to, amount, leave, onKey, go }: { id: string; token
       </div>
       </div>
       <div style={{ flex: '0 0 auto', marginTop: 8, padding: '0 18px 18px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap' }}>
+        <div className="aPad" style={{ display: 'flex', flexWrap: 'wrap' }}>
           {keys.map((key) => (
             <button key={key} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onKey(key)} style={live?.app ? { ...keyBtn, height: 44 } : keyBtn}>
               {key === '⌫' ? <FigmaImg src="/wallet-figma/send/backspace.svg" width={24} height={24} /> : key}
@@ -470,21 +470,21 @@ function Review({ id, token, amount, to, mask, setMask, go, leave }: { id: strin
   const confirm = shielding ? 'Shield in' : paying ? 'Private pay' : 'Unshield';
   if (live?.app) {
     return (
-      <div
-        className="arxon-token-scroll"
-        style={{ height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', boxSizing: 'border-box', padding: 'env(safe-area-inset-top, 0px) 0 28px' }}
+<div className="aReview">        <Head title="Review" onBack={leave} pinned /><div
+className="aScroll arxon-token-scroll"
+
         onTouchStart={pull.onTouchStart}
         onTouchMove={pull.onTouchMove}
         onTouchEnd={pull.onTouchEnd}
       >
-        <Head title="Review" onBack={leave} pinned />
+
         <PullHint pull={pull.pull} busy={pull.busy} />
-        <div style={{ textAlign: 'left', marginTop: 4, padding: '0 18px' }}>
+<div className="aHero" style={{marginInline:18}}>
           <p style={{ margin: 0, color: '#8b9097', fontSize: 14 }}>{verb}</p>
           <p style={{ margin: '8px 0 0', fontSize: 32, fontWeight: 700 }}>{amountText}</p>
           <p style={{ margin: '6px 0 0', color: '#8b9097' }}>Arxon Testnet</p>
         </div>
-        <div style={{ margin: '12px 18px 0', ...frostPanel, padding: '8px 14px' }}>
+        <div className="aLedger" style={{ margin: '12px 18px 0', ...frostPanel, padding: '8px 14px' }}>
           <FrostLine label="From" value={fromText} />
           <FrostLine label="To" value={toText} />
           <FrostLine label="Amount" value={amountText} />
@@ -497,7 +497,7 @@ function Review({ id, token, amount, to, mask, setMask, go, leave }: { id: strin
             body={shielding ? 'The amount you shield is no longer a public balance. Nobody can see the total held in your Vault.' : paying ? 'This pays from the Vault. Hidden fields stay off the public record.' : 'Unshielding creates a public balance at the address you chose.'}
           />
         </div>
-      <div style={{ marginTop: 16, padding: '0 18px 28px', display: 'flex', flexDirection: 'column', gap: 10, flex: '0 0 auto' }}>
+</div><div className="aDock">
         {err || (flightHere?.phase === 'error' && !isTxCancelled(flightHere.detail)) ? <p style={{ margin: 0, color: '#f25252', fontSize: 12 }}>{err || flightHere?.detail}</p> : null}
         <ClickConfirm label={confirm} onConfirm={() => {
           if (!live?.app) {
@@ -1104,20 +1104,21 @@ function Pending({ id, go, amount }: { id: string; go: Go; amount: string }) {
   }, [live?.app, live?.flight, id, go]);
   const title = id === 'vault-pending' ? 'Shielding' : id === 'priv-pending' ? 'Private pay' : 'Unshielding';
   const to = id === 'vault-pending' ? 'Vault' : vaultDest(id === 'priv-pending', live?.app ? live.address : undefined);
-  const shown = `${vaultAmount(amount)} ${liveTicker('ARX', !!live?.app)}`;
+  const submitted = live?.app ? (live.flight?.done===id.replace('-pending','-done') ? live.flight.submitted?.amount : undefined) : amount;
+  const shown = submitted && /[1-9]/.test(submitted) ? `${vaultAmount(submitted)} ${liveTicker('ARX', !!live?.app)}` : 'Amount unavailable';
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+<div className="aReceipt" style={{display:"flex",flexDirection:"column",alignItems:"center",padding:18}}>
       <PhoneStatus />
-      <div style={{ marginTop: 120, width: 96, height: 96, borderRadius: 48, border: '6px solid #1c2a44', borderTopColor: '#accafe', animation: 'vaultspin 1s linear infinite' }} />
+      <div style={{ marginTop: 8, width: 96, height: 96, borderRadius: 48, border: '6px solid #1c2a44', borderTopColor: '#accafe', animation: 'vaultspin 1s linear infinite' }} />
       <p style={{ margin: '28px 0 0', fontSize: 22, fontWeight: 700 }}>{title}</p>
       <p style={{ margin: '8px 0 0', fontSize: 28, fontWeight: 700 }}>{shown}</p>
-      <div style={{ marginTop: 24, width: 354, background: '#1c2025', borderRadius: 16, padding: '8px 16px' }}>
+      <div style={{ marginTop: 24, width: '100%',boxSizing:'border-box', background: '#1c2025', borderRadius: 16, padding: '8px 16px' }}>
         <Line label="To" value={to} />
         <Line label="Network fee" value={feeText(!!live?.app)} />
         <Line label="Status" value="Pending" color="#accafe" />
       </div>
       <p style={{ margin: '16px 28px 0', textAlign: 'center', color: '#8b9097', fontSize: 13, lineHeight: 1.4 }}>You can leave this screen. Your balances update once the move is confirmed.</p>
-      <button type="button" onClick={() => go(id === 'vault-pending' ? (live?.app ? 'testnet' : 'home-funded') : (live?.app ? 'testnet' : 'vault'), false)} style={{ ...btn, marginTop: 'auto', marginBottom: 28, width: 354, background: '#accafe', color: '#0c1018', border: 'none' }}>{id === 'vault-pending' ? 'Back to Home' : 'Back to Vault'}</button>
+      <button type="button" onClick={() => go(id === 'vault-pending' ? (live?.app ? 'testnet' : 'home-funded') : (live?.app ? 'testnet' : 'vault'), false)} style={{ ...btn, marginTop: 20, width: '100%', background: '#accafe', color: '#0c1018', border: 'none' }}>{id === 'vault-pending' ? 'Back to Home' : 'Back to Vault'}</button>
     </div>
   );
 }
@@ -1150,9 +1151,13 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
     : liveSent
     ? (id === 'vault-done' ? 'Shield confirmed' : id === 'priv-done' ? 'Payment confirmed' : backHome ? 'Transfer confirmed' : 'Unshield confirmed')
     : id === 'vault-done' ? 'Shielded' : id === 'move-home-done' ? 'Moved to Home' : id === 'priv-done' ? 'Private pay sent' : id === 'unshield-done' ? 'Unshielded' : 'Move failed';
-  const shown = `${vaultAmount(amount)} ${liveTicker('ARX', !!live?.app)}`;
+  const submission = live?.app && live.flight?.done === id ? live.flight.submitted : undefined;
+  const rawAmount = live?.app ? submission?.amount : amount;
+  const shown = rawAmount && /^(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(rawAmount) && /[1-9]/.test(rawAmount)
+    ? `${vaultAmount(rawAmount)} ${liveTicker('ARX', !!live?.app)}` : 'Amount unavailable';
   const vaultNow = live?.app ? `${Number(live.shielded || 0).toLocaleString(undefined, { maximumFractionDigits: 4 })} ${liveTicker('ARX', true)}` : undefined;
-  const dest = to?.trim() ? briefAddr(to) : vaultDest(id === 'priv-done', live?.app ? live.address : undefined);
+  const recipient=live?.app ? submission?.destination : to;
+  const dest=recipient ? briefAddr(recipient) : live?.app ? '—' : vaultDest(id==='priv-done',undefined);
   const liveStatus: [string, string, string?] = ['Status', status];
   const rows: [string, string, string?][] = failed
     ? [['Network fee', 'No fee charged'], ['Vault', 'Not moved'], ['Status', 'Failed']]
@@ -1198,7 +1203,7 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
   }
   if (live?.app) {
     return (
-      <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box', padding: '0 18px 28px' }}>
+      <div className="aReceipt" style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box', padding: '0 18px 28px' }}>
         <PhoneStatus />
         {going ? (
           <div aria-hidden="true" style={{ marginTop: 30, flexShrink: 0, width: 56, height: 56, borderRadius: 28, boxSizing: 'border-box',
@@ -1207,13 +1212,13 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
             {unknown ? '?' : null}
           </div>
         ) : (
-          <div style={{ marginTop: 30, flexShrink: 0, width: 56, height: 56, borderRadius: 28, background: '#accafe', display: 'grid', placeItems: 'center' }}>
+          <div className="aTick" style={{ marginTop: 30, flexShrink: 0, width: 56, height: 56, borderRadius: 28, background: '#accafe', display: 'grid', placeItems: 'center' }}>
             <FigmaImg src="/wallet-figma/claim/check.svg" width={28} height={28} />
           </div>
         )}
         <p style={{ margin: '14px 0 0', fontSize: 22, fontWeight: 700 }}>{title}</p>
         <p style={{ margin: '8px 0 0', fontSize: 25, fontWeight: 700 }}>{shown}</p>
-        <div style={{ marginTop: 22, width: '100%', padding: '8px 14px', ...frostPanel, background: "#1a1d22", border: "1px solid #2b3038", boxShadow: "none" }}>
+        <div className="aLedger" style={{ marginTop: 22, width: '100%', padding: '8px 14px', ...frostPanel, background: "#1a1d22", border: "1px solid #2b3038", boxShadow: "none" }}>
           {rows.map(([label, value]) => <FrostLine key={label} label={label} value={value} />)}
         </div>
         <div role="status" aria-live="polite" style={{ marginTop: 18, width: '100%', textAlign: 'center', fontSize: 13, color: '#b6c4d8', lineHeight: 1.5 }}>
@@ -1225,7 +1230,7 @@ function Result({ id, go, fundedVault, amount, to }: { id: string; go: Go; funde
             'Keep the wallet open while it prepares.' : null}
         </div>
         {going && !unknown ? null : (
-          <div style={{ marginTop: 'auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ marginTop: 18, width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <button type="button" onClick={() => {
               live.clearFlight();
               if (backHome) go('home-funded');

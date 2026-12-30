@@ -136,7 +136,19 @@ export default function ModeShell({ children }: { children: ReactNode }) {
     <AppModeContext.Provider value={mode}>
       <WalletModeActionsContext.Provider value={actions}>
       <ModeChromeContext.Provider value={chrome}>
-      <div style={{ height: '100%', width: '100%', background: '#050505', position: 'relative', overflow: 'hidden' }}>
+      <div className="axShell" onClickCapture={e=>{
+        const b=(e.target as Element).closest('button:not(:disabled),[role="button"]');
+        if(!b||!b.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+        b.animate([{scale:'.95',filter:'brightness(1.26)'},{scale:'1.025',offset:.58},{scale:'1'}],{duration:255,easing:'ease-out'});
+      }} style={{ height: '100%', width: '100%', background: '#050505', position: 'relative', overflow: 'hidden' }}>
+      <style>{`
+        .axShell button{touch-action:manipulation}
+        .axShell button:active:not(:disabled){scale:.96}
+        .axShell [data-ax-copied=true]{animation:axDone .58s ease-out; border-radius:22px;filter:brightness(1.12)}
+        @keyframes axDone{0%{box-shadow:0 0 0 0 #71ffcfaa}55%{box-shadow:0 0 0 8px #71ffcf44}100%{box-shadow:0 0 0 14px transparent}}
+        .axShell:has(.axMiningFull) [data-tour=mode-toggle]{display:none}
+        .axShell:has(.axMiningFull) div:has(> [data-tour=mode-toggle]){display:none!important}
+      `}</style>
         <div
           aria-hidden={mode !== 'wallet'}
           style={{ position: 'absolute', inset: 0, overflow: 'hidden', display: mode === 'wallet' ? 'flex' : 'none', flexDirection: 'column' }}

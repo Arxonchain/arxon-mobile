@@ -1,3 +1,4 @@
+import { publicReferralUrl, publicSiteUrl } from '@/lib/publicSite';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DashboardActivityCarousel } from '@/components/mobile/DashboardActivityCarousel';
 import MobileRewardAlerts from '@/components/mobile/MobileRewardAlerts';
@@ -211,7 +212,7 @@ export default function MobileDashboard() {
   // dashboard without first navigating into the Referrals page.
   const shareReferral = useCallback(async () => {
     const code = profile?.referral_code;
-    const link = code ? `https://arxonchain.xyz/?ref=${code}` : 'https://arxonchain.xyz';
+    const link = code ? publicReferralUrl(code) : publicSiteUrl();
     if (navigator.share) {
       try {
         await navigator.share({

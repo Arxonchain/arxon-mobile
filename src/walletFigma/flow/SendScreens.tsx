@@ -202,12 +202,12 @@ export function SendScreens({ id, go, back }: { id: string; go: Go; back?: () =>
       {sheet && <div aria-hidden style={{position:'absolute',inset:0,background:'#020611ab',backdropFilter:'blur(5px)',zIndex:20}} />}
       <div key={sheet ? 'sheet' : 'screen'} role={sheet ? 'dialog' : undefined}
         aria-modal={sheet || undefined} aria-label={sheet ? 'Payment' : undefined}
-        className={sheet ? 'arx-payment-sheet' : undefined} style={sheet ? {
-          position:'absolute',bottom:0,left:0,right:0,zIndex:21,
-          height:id==='send-review'?'66%':'55%',borderRadius:'24px 24px 0 0',overflow:'hidden',
-          background:'#101216',boxShadow:'inset 0 1px #30343c',
-        } : {display:'contents'}}>
-      {sheet && <div aria-hidden style={{position:'absolute',top:10,left:174,width:42,height:4,borderRadius:8,background:'#7c90b3',zIndex:1}} />}
+className={sheet ? (id==='send-success'?'aResult':'aFull') : undefined} style={sheet ? {zIndex:21} : {display:'contents'}}>
+
+
+
+
+
       {id === 'send-review' && (
         <Review token={token} to={shownTo} amount={shownAmount} priceLabel={priceLabel} available={available} priv={privSend} flags={paymentFlags} networkLabel={networkLabel} feeLabel={feeLabel} chain={stableChain} go={go} leave={leave} />
       )}
@@ -461,14 +461,14 @@ function Amount({ token, who, amount, available, vaulted, flags, onFlag, onKey, 
               <button type="button" aria-label="Scan" onClick={() => go('send-qr')} style={iconBtn}><FigmaImg src={art('scan-sm.svg')} width={20} height={20} style={frostIcon} /></button>
             </div>
             {showChain ? <ChainPick chain={chain} onChain={onChain} /> : null}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 148 }}>
+            <div className="aSum" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 148 }}>
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 8 }}>
-                <span style={{ fontSize: 44, fontWeight: 700, lineHeight: 1, color: over ? '#f25252' : '#fff' }}>{showAmount(amount)}</span>
+                <span className="aDigits" key={amount} style={{ fontSize: Math.min(46,410/Math.max(1,showAmount(amount).length)), fontWeight: 700, lineHeight: 1, color: over ? '#f25252' : '#fff' }}>{showAmount(amount)}</span>
                 <span style={{ fontSize: 18, fontWeight: 500, color: '#accafe', marginBottom: 4 }}>{token.symbol}</span>
               </div>
               {priceLabel ? <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 14, color: '#8b9097' }}>≈ {priceLabel}</p> : null}
               {over ? <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 13, color: '#f25252' }}>Not enough {token.symbol}</p> : null}
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 12 }}>
+              <div className="aLimit" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 12 }}>
                 <span style={{ ...frostAvail, color: over ? '#f25252' : '#f6f9ff' }}>Available {showAvail(available)} {token.symbol}</span>
                 <button type="button" onClick={onMax} style={{ ...chip, height: 36, minHeight: 36, padding: '0 14px', background: '#3d6dff', color: '#fff', fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: font.sans, borderRadius: 12 }}>Max</button>
               </div>
@@ -494,7 +494,7 @@ function Amount({ token, who, amount, available, vaulted, flags, onFlag, onKey, 
                 ))}
               </div>
             ) : null}
-            <div style={{ display: 'flex', flexWrap: 'wrap', marginTop: 4 }}>
+            <div className="aPad" style={{ display: 'flex', flexWrap: 'wrap', marginTop: 4 }}>
               {keys.map((key) => (
                 <button key={key} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onKey(key)} style={{ ...keyBtn, width: '33.33%', height: 44 }}>
                   {key === '⌫' ? <FigmaImg src={art('backspace.svg')} width={24} height={24} /> : key}
@@ -666,24 +666,24 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
   const rawErr = err || feeWarn || (flightHere?.phase === 'error' ? flightHere.detail ?? null : null);
   const shownErr = rawErr && !isTxCancelled(rawErr) ? plainTxError(rawErr) : null;
   return (
-    <>
-      <Back top={56} left={18} icon="chev" onClick={leave} />
-      <Title top={65.5} size={17} weight={700}>Review</Title>
-      <div
-        className="arxon-token-scroll"
-        style={{ position: 'absolute', left: 0, top: 108, bottom: 0, width: 390, overflowY: 'auto', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', boxSizing: 'border-box', padding: '8px 18px 28px' }}
+<div className="aReview"><div style={{padding:"0 18px"}}><LiveHead title="Review" onBack={leave}/></div>
+<div className="aScroll arxon-token-scroll" style={{paddingInline:18}}
+
+
+
+
         onTouchStart={live?.app ? pull.onTouchStart : undefined}
         onTouchMove={live?.app ? pull.onTouchMove : undefined}
         onTouchEnd={live?.app ? pull.onTouchEnd : undefined}
       >
         {live?.app ? <PullHint pull={pull.pull} busy={pull.busy} /> : null}
-        <div style={{ textAlign: 'left' }}>
+<div className="aHero">
           <p style={{ margin: 0, fontSize: 14, color: '#8b9097' }}>You are sending</p>
           <p style={{ margin: '6px 0 0', fontSize: amount.length > 12 ? 26 : 40, overflowWrap: 'anywhere', fontWeight: 700 }}>{amount} {token.symbol}</p>
           {priceLabel ? <p style={{ margin: '6px 0 0', fontSize: 15, color: '#8b9097' }}>≈ {priceLabel}</p> : null}
         </div>
         <CardLoad extra={quoted.busy || pull.busy} kind="frost" h={148}>
-        <div style={{ marginTop: 16, boxSizing: 'border-box', padding: live?.app ? '8px 14px' : '8px 16px', ...(live?.app ? frostPanel : { background: '#1c2025', borderRadius: 16, border: '1px solid #2a3447' }) }}>
+        <div className="aLedger" style={{ marginTop: 16, boxSizing: 'border-box', padding: live?.app ? '8px 14px' : '8px 16px', ...(live?.app ? frostPanel : { background: '#1c2025', borderRadius: 16, border: '1px solid #2a3447' }) }}>
           {live?.app ? (
             <>
               <FrostLine label="Network" value={networkLabel} />
@@ -708,20 +708,21 @@ function Review({ token, to, amount, priceLabel, available, priv, flags, network
         </div>
         </CardLoad>
         {priv && token.id === 'arx' ? <p style={{ margin: '12px 0 0', fontSize: 12, color: '#8b9097', lineHeight: 1.4, textAlign: 'left' }}>Hidden fields stay off the public record. This can’t be undone once confirmed.</p> : null}
-        {shownErr ? <p style={{ margin: '12px 0 0', fontSize: 12, color: submitted || flightHere?.phase === 'done' ? '#accafe' : '#f25252', lineHeight: 1.35 }}>{shownErr}</p> : null}
-        <div style={{ marginTop: 16 }}>
+</div><div className="aDock">        {shownErr ? <p style={{ margin: '12px 0 0', fontSize: 12, color: submitted || flightHere?.phase === 'done' ? '#accafe' : '#f25252', lineHeight: 1.35 }}>{shownErr}</p> : null}
+
           <SwipeConfirm label={submitted ? 'Submitted' : 'Confirm and send'} disabled={!!submitted || feeWait || !!feeWarn || over || !(sendQty > 0)} onConfirm={() => confirm()} />
-        </div>
+
         <button type="button" onClick={() => { live?.clearFlight(); leave(); }} style={{ ...ghost, position: 'relative', left: 0, top: 0, width: '100%', marginTop: 10 }}>Cancel</button>
       </div>
-    </>
+</div>
   );
 }
 
 function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: string; symbol: string; privateSend: boolean; to: string; feeLabel: string; go: Go }) {
   const live = useLiveFrame();
   const going = !!live?.app && (!live.flight || live.flight.phase === 'processing');
-  const pending = !!live?.app && live.flight?.phase === 'done' && !!live.flight.detail;
+  const pending = !!live?.app && live.flight?.phase === 'done' && !live.flight.confirmed;
+  const submission = live?.flight?.done==='send-success' ? live.flight.submitted : undefined;
   const failed = !!live?.app && live.flight?.phase === 'error';
   const hash = live?.app ? live.flight?.hash : undefined;
   useEffect(() => {
@@ -747,18 +748,18 @@ function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: st
     const title = failed ? 'Payment failed' : going ? 'Sending' : pending ? 'Submitted' : 'Payment successful';
     const status = failed ? 'Failed' : going || pending ? 'Pending' : 'Successful';
     return (
-      <LiveScroll>
+<div className="aReceipt" style={{padding:"0 18px 18px",textAlign:"center"}}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 24 }}>
-          <div style={{ flexShrink: 0, width: 56, height: 56, borderRadius: 28, background: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className={going||pending||failed?undefined:"aTick"} style={{ flexShrink: 0, width: 56, height: 56, borderRadius: 28, background: '#accafe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {going || pending || failed ? <span role="status" className={going ? 'arx-progress' : undefined}
               style={{color:'#09111e',fontSize:32}}>{failed ? '!' : '···'}</span> :
               <FigmaImg src={art('check-lg.svg')} width={28} height={28} />}
           </div>
           <p style={{ margin: '16px 0 0', textAlign: 'center', fontSize: 21, fontWeight: 700 }}>{title}</p>
-          <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 25, fontWeight: 700, color: '#accafe' }}>{amount} {symbol}</p>
+          <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 25, fontWeight: 700, color: '#accafe' }}>{submission ? submission.amount+' '+submission.symbol : 'Amount unavailable'}</p>
         </div>
-        <div style={{ marginTop: 24, padding: '8px 14px', ...frostPanel, background: "#1a1d22", border: "1px solid #2b3038", boxShadow: "none" }}>
-          <FrostLine label="To" value={briefAddr(to)} />
+        <div className="aLedger" style={{ marginTop: 24, padding: '8px 14px', ...frostPanel, background: "#1a1d22", border: "1px solid #2b3038", boxShadow: "none" }}>
+          <FrostLine label="To" value={submission?.destination ? briefAddr(submission.destination) : "—"} />
           <FrostLine label="Network fee" value={feeLabel} />
           <FrostLine label="Status" value={status} />
           {going || pending || failed ? null : <FrostLine label="Credit" value={recipientCreditedInCopy(etaSecondsLabel())} />}
@@ -769,7 +770,7 @@ function Success({ amount, symbol, privateSend, to, feeLabel, go }: { amount: st
             <button type="button" onClick={viewReceipt} style={{ ...liveGhost, marginTop: 10 }}>{privateSend ? 'View private receipt' : 'View receipt'}</button>
           </>
         )}
-      </LiveScroll>
+      </div>
     );
   }
   return (
@@ -863,7 +864,7 @@ function Failed({ to, amount, symbol, go }: { to: string; amount: string; symbol
             void live?.openTx(hash, { detail: 'short' });
             go('receipt');
           }}
-          style={{ ...liveGhost, height: 40, marginTop: 4, color: '#0c1018', borderColor: 'rgba(12,16,24,0.16)' }}
+          style={{ ...liveGhost, height: 40, marginTop: 4, color: '#accafe', borderColor: 'rgba(12,16,24,0.16)' }}
         >
           View receipt
         </button>

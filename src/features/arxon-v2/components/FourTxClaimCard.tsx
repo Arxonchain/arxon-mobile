@@ -95,13 +95,13 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
 
   if (!linkedAddress) {
     return (
-      <div data-tour="wallet-connect" style={{ fontFamily: neon.font, color: '#0c1018' }}>
+      <div className="aTasks" data-tour="wallet-connect" style={{ fontFamily: neon.font, color: '#f3f7ff' }}>
         <p style={{ margin: 0, fontSize: 22, fontWeight: 750, letterSpacing: '-0.6px' }}>Testnet Tasks</p>
-        <p style={{ margin: '4px 0 16px', fontSize: 13, color: '#8c8f99' }}>{todayLabel()}</p>
-        <p style={{ margin: '0 0 16px', fontSize: 13, lineHeight: 1.4, color: '#5c6370' }}>
-          Connect your arxon testnet wallet to this mining account. Only txns from the wallet you connect are credited.
+        <p style={{ margin: '4px 0 16px', fontSize: 13, color: '#a0b1ca' }}>{todayLabel()}</p>
+        <p style={{ margin: '0 0 16px', fontSize: 13, lineHeight: 1.4, color: '#bdcde4' }}>
+Only activity from the linked Arxon Testnet address counts toward today’s tasks.
         </p>
-        <button
+<button className="aPrimary"
           type="button"
           onClick={openPicker}
           style={{
@@ -109,7 +109,7 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
             height: 48,
             borderRadius: 14,
             border: 'none',
-            background: '#0c1018',
+            background: '#172946',
             color: '#fff',
             fontFamily: neon.font,
             fontSize: 15,
@@ -129,11 +129,11 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
   }
 
   return (
-    <div data-tour="wallet-connect" style={{ position: 'relative', fontFamily: neon.font, color: '#0c1018' }}>
+    <div className="aTasks" data-tour="wallet-connect" style={{ position: 'relative', fontFamily: neon.font, color: '#f3f7ff' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <div>
           <p style={{ margin: 0, fontSize: 22, fontWeight: 750, letterSpacing: '-0.6px' }}>Testnet Tasks</p>
-          <p style={{ margin: '4px 0 0', fontSize: 13, color: '#8c8f99' }}>{todayLabel()}</p>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: '#a0b1ca' }}>{todayLabel()}</p>
         </div>
         <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
           <button
@@ -144,7 +144,7 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
               padding: '0 14px',
               border: 'none',
               borderRadius: 12,
-              background: '#0c1018',
+              background: '#172946',
               color: '#fff',
               fontSize: 12,
               fontWeight: 700,
@@ -154,20 +154,23 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
           >
             Disconnect
           </button>
-          <p style={{ margin: '4px 0 0', fontSize: 11, fontWeight: 600, color: '#8c8f99' }}>
+          <p style={{ margin: '4px 0 0', fontSize: 11, fontWeight: 600, color: '#a0b1ca' }}>
             {shortAddress(linkedAddress)}
           </p>
         </div>
       </div>
-
-      <div
+<div className="aProgress" aria-label="Today’s progress">
+  <span>{todayTasks.filter(t=>t.done).length} of {todayTasks.length} complete</span>
+  {todayTasks.map(t=><i key={t.key} data-done={t.done}/>)}
+</div>
+      <div className="aTabs"
         style={{
           display: 'flex',
           gap: 4,
           marginTop: 14,
           padding: 4,
           borderRadius: 18,
-          background: '#eef0f4',
+          background: '#090e17',
         }}
       >
         {FILTERS.map((tab) => {
@@ -176,14 +179,14 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
             <button
               key={tab.id}
               type="button"
-              onClick={() => setFilter(tab.id)}
+              aria-pressed={on} onClick={() => setFilter(tab.id)}
               style={{
                 flex: 1,
                 height: 30,
                 border: 'none',
                 borderRadius: 15,
-                background: on ? '#fff' : 'transparent',
-                color: on ? '#0c1018' : '#8c8f99',
+                background: on ? '#abcfff' : 'transparent',
+                color: on ? '#0c1018' : '#a0b1ca',
                 fontSize: 11,
                 fontWeight: 650,
                 cursor: 'pointer',
@@ -201,46 +204,50 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
         {list.length === 0 ? (
-          <p style={{ margin: '8px 0', fontSize: 13, color: '#8c8f99', textAlign: 'center' }}>
+          <p style={{ margin: '8px 0', fontSize: 13, color: '#a0b1ca', textAlign: 'center' }}>
             {filter === 'done' ? 'No completed tasks yet' : 'Nothing here'}
           </p>
         ) : (
-          list.map((task) => (
-            <div
-              key={`${task.key}-${'utcDate' in task ? task.utcDate : 'today'}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '12px 14px',
-                borderRadius: 16,
-                background: '#fff',
-                border: '1px solid #eceef2',
-              }}
-            >
-              <span
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  border: task.done ? 'none' : '2px solid #d5d8e0',
-                  background: task.done ? '#3d6dff' : 'transparent',
-                  color: '#fff',
-                }}
-              >
-                {task.done ? <Check size={13} strokeWidth={2.8} /> : null}
-              </span>
+list.map((task,index) => {
+  const Icon=STEPS.find(s=>s.key===task.key)?.Icon || Flag;
+  return <motion.div key={filter+task.key+('utcDate' in task ? task.utcDate : 'today')} className="aTask"
+    initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.23,delay:Math.min(index,5)*.04}}>
+    <Icon size={19} color={task.done?'#8cedc8':'#adcdff'}/>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p
                   style={{
                     margin: 0,
                     fontSize: 14,
                     fontWeight: 650,
-                    color: '#0c1018',
+                    color: '#f3f7ff',
                     textDecoration: task.done ? 'line-through' : 'none',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -249,26 +256,27 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
                 >
                   {task.label}
                 </p>
-                <p style={{ margin: '3px 0 0', fontSize: 11, color: '#8c8f99', display: 'flex', alignItems: 'center', gap: 4 }}>
+                <p style={{ margin: '3px 0 0', fontSize: 11, color: '#a0b1ca', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <Clock size={11} strokeWidth={2.2} />
                   {'utcDate' in task && task.utcDate ? task.utcDate : timeLabel(task.at)}
                 </p>
               </div>
-              <Flag
-                size={16}
-                strokeWidth={2}
-                color={task.done ? '#3d6dff' : '#c5c9d4'}
-                fill={task.done ? '#3d6dff' : 'none'}
-              />
-            </div>
-          ))
+{task.done?<Check aria-label="Complete" color="#89ebc2" size={18}/>:<span className="aTodo">To do</span>}
+</motion.div>})
+
+
+
+
+
+
+
         )}
       </div>
 
 
       <AnimatePresence>
         {showClaim && (
-          <motion.button
+          <motion.button className="aPrimary"
             type="button"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -291,7 +299,7 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
               height: 48,
               borderRadius: 14,
               border: 'none',
-              background: '#0c1018',
+              background: '#172946',
               color: '#fff',
               cursor: claiming ? 'wait' : 'pointer',
               fontFamily: neon.font,
@@ -299,7 +307,7 @@ export default function FourTxClaimCard({ preview = false }: { preview?: boolean
               fontWeight: 700,
             }}
           >
-            {claiming ? 'Claiming…' : 'Claim 5k ARX-P'}
+            {claiming ? 'Claiming…' : `Claim ${amount.toLocaleString()} ARX-P`}
           </motion.button>
         )}
       </AnimatePresence>

@@ -67,15 +67,18 @@ function subjectFor(action: EmailActionType): string {
 function buildConfirmUrl(tokenHash: string, action: string, redirectTo: string): string {
   let base = (redirectTo || "").trim();
   if (!base) {
-    base = "https://arxonchain.xyz/auth/confirm";
+    base = "https://arxonchain.org/auth/confirm";
   }
-  // Tolerate "arxonchain.xyz/..." without scheme
+  // Tolerate "arxonchain.org/..." without scheme
   if (!/^https?:\/\//i.test(base)) {
     base = `https://${base.replace(/^\/+/, "")}`;
   }
 
   try {
     const u = new URL(base);
+    if (!["arxonchain.org", "www.arxonchain.org", "arxon-mobile.pages.dev"].includes(u.hostname) || u.username || u.password || u.port) {
+      throw new Error("Invalid confirmation origin");
+    }
     u.protocol = "https:";
     if (!u.pathname.includes("/auth/confirm")) {
       u.pathname = "/auth/confirm";
@@ -86,7 +89,7 @@ function buildConfirmUrl(tokenHash: string, action: string, redirectTo: string):
     u.searchParams.set("type", action);
     return u.toString();
   } catch {
-    const fallback = new URL("https://arxonchain.xyz/auth/confirm");
+    const fallback = new URL("https://arxonchain.org/auth/confirm");
     fallback.searchParams.set("token_hash", tokenHash);
     fallback.searchParams.set("type", action);
     return fallback.toString();
@@ -161,7 +164,7 @@ Deno.serve(async (req) => {
   const hookSecretRaw = (Deno.env.get("SEND_EMAIL_HOOK_SECRET") || "").trim();
   const fromEmail =
     (Deno.env.get("RESEND_FROM_EMAIL") || "").trim() ||
-    "Arxon <security@arxonchain.xyz>";
+    "Arxon <security@arxonchain.org>";
 
   if (!resendKey) {
     console.error("send-email misconfigured: missing RESEND_API_KEY");

@@ -1,3 +1,4 @@
+import {useLocation} from 'react-router-dom';
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Target, Trophy, Users, Send, Play, Square } from 'lucide-react';
@@ -310,7 +311,9 @@ export function MiningHistoryCard({
   sessionMaxed?: boolean;
   preview?: boolean;
 }) {
-  const [tab, setTab] = useState<'mining' | 'testnet'>('mining');
+  const location=useLocation();
+  const [tab,setTab]=useState<'mining'|'testnet'>(location.state?.arxonTasks?'testnet':'mining');
+  useEffect(()=>{if(location.state?.arxonTasks)setTab('testnet')},[location.key]);
 
   useEffect(() => {
     const showTestnet = () => setTab('testnet');

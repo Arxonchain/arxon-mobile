@@ -53,7 +53,7 @@ function host(url: string) {
 }
 
 function migrateHost(url?: string) {
-  return url ? url.replace(/arxon\.io/gi, 'arxonchain.xyz') : url;
+  return url ? url.replace(/arxon\.io/gi, 'arxonchain.org') : url;
 }
 
 function readCustom(): HomeNetwork[] {

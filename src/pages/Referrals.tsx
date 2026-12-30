@@ -1,9 +1,10 @@
 /**
  * Referrals.tsx — FULLY REWRITTEN in mobile inline-style pattern
  * FIX BUG-12: Removed all Tailwind className web styles, ScrollReveal, GlowCard, ResendBackground
- * FIX BUG-34: Referral link always uses arxonchain.xyz
+ * FIX BUG-34: Referral link always uses arxonchain.org
  * FIX ENH-04: Proper empty state with Share CTA
  */
+import { publicReferralUrl } from '@/lib/publicSite';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { goBack } from '@/lib/navBack';
@@ -36,9 +37,9 @@ const Referrals = () => {
   };
 
   const shareReferralLink = async () => {
-    // FIX BUG-34: Always use arxonchain.xyz, never the Cloudflare Pages URL
+    // FIX BUG-34: Always use arxonchain.org, never the Cloudflare Pages URL
     const link = referralCode
-      ? `https://arxonchain.xyz/?ref=${referralCode}`
+      ? publicReferralUrl(referralCode)
       : getReferralLink();
     if (!link) return;
 

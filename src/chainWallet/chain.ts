@@ -17,7 +17,7 @@ export const SCAN_URL = 'https://scan.arxonchain.org';
 /** Old arxon.io hosts are dead; keep saved RPCs on the live domain. */
 export function liveRpcUrl(url: string | null | undefined) {
   const next = (url || '').trim();
-  if (!next || /^https:\/\/rpc-test\.arxonchain\.xyz\/?$/i.test(next)) return DEFAULT_RPC;
+  if (!next || /^https?:\/\/rpc-test\.arxonchain\.(?!org(?:[:/?#]|$))[a-z]+(?:[:/?#]|$)/i.test(next)) return DEFAULT_RPC;
   if (/trycloudflare\.com/i.test(next) || /\barxon\.io\b/i.test(next)) return DEFAULT_RPC;
   return next;
 }

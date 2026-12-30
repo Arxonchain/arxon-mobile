@@ -28,13 +28,13 @@ const api = (path, init = {}) =>
   });
 
 const requiredRedirects = [
-  "https://arxonchain.xyz/**",
-  "https://www.arxonchain.xyz/**",
+  "https://arxonchain.org/**",
+  "https://www.arxonchain.org/**",
   "https://arxon-mobile.pages.dev/**",
-  "https://arxonchain.xyz/auth/confirm",
-  "https://www.arxonchain.xyz/auth/confirm",
+  "https://arxonchain.org/auth/confirm",
+  "https://www.arxonchain.org/auth/confirm",
   "https://arxon-mobile.pages.dev/auth/confirm",
-  "https://arxonchain.xyz/reset-password",
+  "https://arxonchain.org/reset-password",
   "https://arxon-mobile.pages.dev/reset-password",
   "http://localhost:5173/**",
   "http://localhost:8080/**",
@@ -53,10 +53,10 @@ async function main() {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const uriAllowList = Array.from(new Set([...existingRedirects, ...requiredRedirects])).join(",");
+  const uriAllowList = Array.from(new Set([...existingRedirects.filter(url => !/^https?:\/\/(?:[^/]*\.)?arxonchain\.xyz(?:[/:?#]|$)/i.test(url)), ...requiredRedirects])).join(",");
 
   const patchBody = {
-    site_url: "https://arxonchain.xyz",
+    site_url: "https://arxonchain.org",
     uri_allow_list: uriAllowList,
     mailer_autoconfirm: false,
     external_email_enabled: true,

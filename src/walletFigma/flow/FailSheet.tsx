@@ -12,8 +12,8 @@ const frostPanel: CSSProperties = {
 function FrostLine({ label, value, tone }: { label: string; value: string; tone?: 'bad' }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 32, padding: '3px 0' }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: '#5c6578', flexShrink: 0 }}>{label}</span>
-      <span style={{ fontSize: 13, fontWeight: 700, color: tone === 'bad' ? '#f25252' : '#0c1018', textAlign: 'right', minWidth: 0, wordBreak: 'break-all', lineHeight: 1.25 }}>{value}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: '#adbfdb', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: tone === 'bad' ? '#f25252' : '#eff5ff', textAlign: 'right', minWidth: 0, wordBreak: 'break-all', lineHeight: 1.25 }}>{value}</span>
     </div>
   );
 }
@@ -60,7 +60,7 @@ export function FailSheet({
           </svg>
         </button>
       ) : null}
-      <div
+      <div className="aFailure"
         style={{
           position: 'absolute',
           left: 32,
@@ -153,7 +153,7 @@ const kickerStyle: CSSProperties = {
   fontSize: 11,
   fontWeight: 700,
   letterSpacing: 0.4,
-  color: '#5c6578',
+  color: '#adbfdb',
   textTransform: 'uppercase',
 };
 
@@ -163,7 +163,7 @@ const titleStyle: CSSProperties = {
   fontFamily: font.sans,
   fontSize: 17,
   fontWeight: 800,
-  color: '#0c1018',
+  color: '#eff5ff',
   lineHeight: 1.25,
   letterSpacing: '-0.3px',
   width: '100%',
@@ -175,7 +175,7 @@ const whyStyle: CSSProperties = {
   fontFamily: font.sans,
   fontSize: 12,
   fontWeight: 500,
-  color: '#3a4254',
+  color: '#bfcee4',
   lineHeight: 1.45,
   width: '100%',
 };
@@ -183,7 +183,7 @@ const whyStyle: CSSProperties = {
 const rowBox: CSSProperties = {
   marginTop: 14,
   width: '100%',
-  background: 'rgba(255,255,255,0.55)',
+  background: '#0c111b',
   border: '1px solid rgba(61,109,255,0.18)',
   borderRadius: 12,
   padding: '4px 12px',
@@ -223,7 +223,7 @@ const ghostBtn: CSSProperties = {
   border: '1px solid rgba(12,16,24,0.16)',
   borderRadius: 12,
   background: 'transparent',
-  color: '#0c1018',
+  color: '#eff5ff',
   fontFamily: font.sans,
   fontSize: 14,
   fontWeight: 600,

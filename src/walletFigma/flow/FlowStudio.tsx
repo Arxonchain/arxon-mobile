@@ -1,5 +1,5 @@
 import { miningVisible } from '@/lib/notificationMode';
-import { miningEntry, walletEntryScreen } from './miningEntry';
+import { walletEntryScreen } from './miningEntry';
 import { watchVaultScreen } from '@/chainWallet/vaultPolling';
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App } from '@capacitor/app';
@@ -329,11 +329,11 @@ export default function FlowStudio({ app = false }: { app?: boolean }) {
     return () => window.clearTimeout(t);
   }, [id, app, live?.startId, live?.ready]);
 
-  useEffect(() => {
-    if (!app) return;
-    const earlyMining = miningEntry(id, !!live?.locked, bundled);
-    setShowToggle(earlyMining || (!isOnboardingScreen(id) && !live?.locked && showsModeToggle(id)));
-  }, [app, id, live?.locked, bundled, setShowToggle]);
+  useLayoutEffect(() => {
+    const home = ['home','home-funded','home-hidden','home-vaulted','home-unvaulted'].includes(id);
+    setShowToggle(!!app && home && !isOnboardingScreen(id) && !live?.locked && showsModeToggle(id));
+    return () => setShowToggle(false);
+  }, [app, id, live?.locked, setShowToggle]);
 
   useEffect(() => {
     if (!app) return;

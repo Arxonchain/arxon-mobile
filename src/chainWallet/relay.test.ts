@@ -4,9 +4,9 @@ import { isRelayerPayer, RELAYER_PAYER, RELAYER_PAYER_B, relayUrls } from './rel
 
 describe('relay urls', () => {
   it('retries live /relay-b after /relay', () => {
-    expect(relayUrls('https://rpc-test.arxonchain.xyz')).toEqual([
-      'https://rpc-test.arxonchain.xyz/relay',
-      'https://rpc-test.arxonchain.xyz/relay-b',
+    expect(relayUrls('https://rpc-test.arxonchain.org')).toEqual([
+      'https://rpc-test.arxonchain.org/relay',
+      'https://rpc-test.arxonchain.org/relay-b',
     ]);
   });
 

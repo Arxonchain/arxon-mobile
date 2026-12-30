@@ -1,3 +1,4 @@
+import './transactions.css';
 import { useMiningVisible } from '@/lib/notificationMode';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Toaster } from "@/components/ui/toaster";

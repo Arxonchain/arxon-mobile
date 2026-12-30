@@ -1,3 +1,6 @@
+import { FinishScreens } from './FinishSetup';
+import { LabStage } from './LabStage';
+import { CheckAction } from './Intro';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { font } from '@/walletFigma/tokens';
 import { useLiveFrame } from './liveFrame';
@@ -8,35 +11,7 @@ const art = (name: string) => `/wallet-figma/phrase/${name}`;
 
 type Go = (id: string, remember?: boolean) => void;
 
-const CAUTIONS = [
-  {
-    id: 'caution1',
-    step: 1,
-    icon: 'eye-off.svg',
-    title: 'Make sure your screen is only visible to you',
-    body: 'If your seed phrase is captured by screenshots or recordings, you may lose control of your wallet.',
-    action: 'I understand',
-    next: 'caution2',
-  },
-  {
-    id: 'caution2',
-    step: 2,
-    icon: 'paper.svg',
-    title: 'Store your seed phrase offline',
-    body: 'Write it on paper and keep it somewhere safe. Never save it in notes, photos, or cloud apps.',
-    action: 'I understand',
-    next: 'caution3',
-  },
-  {
-    id: 'caution3',
-    step: 3,
-    icon: 'user-x.svg',
-    title: 'Never share it with anyone',
-    body: 'Anyone with your seed phrase can take your funds. Arxon will never ask you for it.',
-    action: 'Back up seed phrase',
-    next: 'phrase-hidden',
-  },
-];
+
 
 export function PhraseBackupScreens({ id, go, back }: { id: string; go: Go; back?: () => void }) {
   const live = useLiveFrame();
@@ -66,20 +41,17 @@ export function PhraseBackupScreens({ id, go, back }: { id: string; go: Go; back
     // load from the live wallet whenever this backup step is shown
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, live?.app]);
-  const caution = CAUTIONS.find((item) => item.id === id);
-  if (caution) {
-    return (
-      <Caution
-        step={caution.step}
-        icon={caution.icon}
-        title={caution.title}
-        body={caution.body}
-        action={caution.action}
-        onBack={() => (back ? back() : go(caution.step === 1 ? 'slide16' : CAUTIONS[caution.step - 2].id, false))}
-        onNext={() => go(caution.next)}
-        onLater={() => go('create')}
-      />
-    );
+  if (['caution1','caution2','caution3'].includes(id)) {
+    return <Screen>
+      <Back top={56} onClick={() => back ? back() : go('slide16',false)}/>
+      <h1 style={{...headline,top:174,fontSize:32}}>Protect your backup</h1>
+      <div style={{position:'absolute',top:265,left:24,width:342,fontSize:16,lineHeight:1.5,color:'#c3d3e9'}}>
+        <p>Make sure only you can see your screen. Anyone with your recovery phrase can access your wallet.</p>
+        <p style={{marginTop:22}}>Write every word in order and store the paper offline. Avoid screenshots, notes apps and cloud storage.</p>
+        <p style={{marginTop:22}}>Never share your phrase. Arxon will never ask you for it.</p>
+      </div>
+      <button type="button" style={{...primary,top:685,borderRadius:28}} onClick={()=>go('phrase-hidden')}>I understand</button>
+    </Screen>;
   }
   if (id === 'phrase-hidden' || id === 'phrase-shown') {
     return (
@@ -90,7 +62,7 @@ export function PhraseBackupScreens({ id, go, back }: { id: string; go: Go; back
         loading={loading}
         error={loadError}
         onRetry={() => void loadPhrase()}
-        onBack={() => (back ? back() : go(id === 'phrase-shown' ? 'phrase-hidden' : 'caution3', false))}
+        onBack={() => (back ? back() : go(id === 'phrase-shown' ? 'phrase-hidden' : 'caution1', false))}
         onReveal={() => { if (usable) go('phrase-shown'); }}
         onHide={() => (back ? back() : go('phrase-hidden', false))}
         onWritten={() => { if (usable) go('phrase-confirm'); }}
@@ -110,50 +82,7 @@ export function PhraseBackupScreens({ id, go, back }: { id: string; go: Go; back
       />
     );
   }
-  return <Ready onEnter={() => go('home')} />;
-}
-
-function Caution({
-  step,
-  icon,
-  title,
-  body,
-  action,
-  onBack,
-  onNext,
-  onLater,
-}: {
-  step: number;
-  icon: string;
-  title: string;
-  body: string;
-  action: string;
-  onBack: () => void;
-  onNext: () => void;
-  onLater: () => void;
-}) {
-  const live = useLiveFrame();
-  return (
-    <Screen>
-      <div style={{ position: 'absolute', left: 18, top: 58, display: 'flex', gap: 6 }}>
-        {[1, 2, 3].map((n) => (
-          <span key={n} style={{ width: 114, height: 4, borderRadius: 2, background: n <= step ? '#accafe' : '#26292f' }} />
-        ))}
-      </div>
-      <Back top={76} onClick={onBack} />
-      <img src={art('glow.svg')} alt="" width={400} height={400} style={{ position: 'absolute', left: -5, top: 50 }} />
-      <img src={art('orbit.svg')} alt="" width={230} height={230} style={{ position: 'absolute', left: 80, top: 135 }} />
-      <img src={art('orbit-inner.svg')} alt="" width={160} height={160} style={{ position: 'absolute', left: 115, top: 170 }} />
-      <div style={{ position: 'absolute', left: 147, top: 202, width: 96, height: 96, borderRadius: 48, background: '#accafe', border: '1.5px solid #29333d', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <img src={art(icon)} alt="" width={44} height={44} />
-      </div>
-      <span style={{ position: 'absolute', left: 24, top: 410, background: '#accafe', color: '#0c1018', borderRadius: 14, padding: '5px 12px', fontWeight: 600, fontSize: 12 }}>Caution {step}/3</span>
-      <h1 style={{ ...headline, top: 448, width: 342, fontSize: 28 }}>{title}</h1>
-      <p style={{ ...copy, top: 530, width: 330, fontSize: 16 }}>{body}</p>
-      <button type="button" onClick={onNext} style={{ ...primary, top: live?.app ? 712 : 649 }}>{action}</button>
-      {live?.app ? null : <button type="button" onClick={onLater} style={later}>Maybe later</button>}
-    </Screen>
-  );
+  return <FinishScreens id="ready-skip" go={go}/>;
 }
 
 function Phrase({
@@ -202,36 +131,23 @@ function Phrase({
           </div>
         ))}
       </div>
-      {!revealed && (
-        <button type="button" disabled={!canReveal} onClick={onReveal} style={{ ...veil, cursor: canReveal ? 'pointer' : 'default' }}>
-          <span style={{ width: 56, height: 56, borderRadius: 28, background: '#1c2025', border: '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <img src={art('lock.svg')} alt="" width={26} height={26} />
-          </span>
-          <span style={{ color: '#fff', fontWeight: 600, fontSize: 15 }}>
-            {loading ? 'Loading your phrase…' : error ? error : canReveal ? 'Tap to reveal your phrase' : 'Recovery phrase not ready'}
-          </span>
-          {error ? (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => { e.stopPropagation(); onRetry(); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRetry(); } }}
-              style={{ color: '#accafe', fontWeight: 600, fontSize: 14 }}
-            >
-              Try again
-            </span>
-          ) : null}
-        </button>
-      )}
+      {!revealed && !canReveal && <div style={{...veil, color:'#fff'}} role="status">
+        {loading ? 'Loading your phrase…' : error || 'Recovery phrase not ready'}
+        {error && <button type="button" onClick={onRetry} style={{color:'#accafe'}}>Try again</button>}
+      </div>}
       {revealed && (
         <button type="button" onClick={onHide} style={hideBtn}>
           <img src={art('eye-off-sm.svg')} alt="" width={16} height={16} />
           Hide
         </button>
       )}
-      <button type="button" disabled={!canReveal} onClick={revealed ? onWritten : onReveal} style={{ ...primary, top: 712, opacity: canReveal ? 1 : 0.45, cursor: canReveal ? 'pointer' : 'default' }}>
-        {revealed ? 'I’ve written it down' : 'Reveal phrase'}
-      </button>
+      {revealed ? <CheckAction disabled={!canReveal} onClick={onWritten} label="I’ve written it down"/> :
+        canReveal && <div style={{position:'absolute', top:701, width:390, display:'flex', gap:10, alignItems:'center', justifyContent:'center'}}>
+          Reveal passphrase
+          <button type="button" aria-label="Reveal passphrase" onClick={onReveal} style={{background:'#accafe',color:'#0a2449',border:0,borderRadius:'50%',width:52,height:52,display:'grid',placeItems:'center'}}>
+            <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>}
     </Screen>
   );
 }
@@ -253,6 +169,7 @@ function Confirm({ words, ready: phraseReady, loading, error, onRetry, onBack, o
   return (
     <Screen>
       <Back top={56} onClick={onBack} />
+      <LabStage stage="Q"/>
       <h1 style={{ ...headline, top: 112, fontSize: 30 }}>Confirm your phrase</h1>
       <p style={{ ...copy, top: 158, width: 336, fontSize: 15 }}>
         Tap the correct word for each position to make sure you saved it.
@@ -283,42 +200,8 @@ function Confirm({ words, ready: phraseReady, loading, error, onRetry, onBack, o
         </p>
       )}
       <p style={{ position: 'absolute', left: 24, top: 548, margin: 0, color: '#8b9097', fontSize: 13 }}>{phraseReady ? `${selected} of 3 words selected` : ''}</p>
-      <button type="button" disabled={!ready} onClick={onVerify} style={{ ...primary, top: 712, opacity: ready ? 1 : 0.45, cursor: ready ? 'pointer' : 'default' }}>Verify</button>
+      <CheckAction disabled={!ready} onClick={onVerify} label="Verify recovery phrase"/>
     </Screen>
-  );
-}
-
-function Ready({ onEnter }: { onEnter: () => void }) {
-  return (
-    <Screen clock="ready">
-      <div style={{ position: 'absolute', left: 121, top: 134, width: 148, height: 148, borderRadius: 74, background: '#10151d', border: '1px solid #2a3447', boxSizing: 'border-box' }} />
-      <div style={{ position: 'absolute', left: 147, top: 160, width: 96, height: 96, borderRadius: 48, background: '#10151d', border: '1px solid #accafe', boxSizing: 'border-box' }} />
-      <img src="/wallet-figma/create/shield-ready.svg" alt="" width={48} height={48} style={{ position: 'absolute', left: 171, top: 184 }} />
-      <h1 style={{ ...headline, top: 320, left: 24, width: 342, fontSize: 30, textAlign: 'center' }}>Your wallet is ready</h1>
-      <p style={{ position: 'absolute', left: 40, top: 366, width: 310, margin: 0, textAlign: 'center', color: '#8b9097', fontSize: 15, lineHeight: '22px' }}>
-        Account 01 is created and protected. You choose what stays private on every payment.
-      </p>
-      <div style={{ position: 'absolute', left: 18, top: 452, width: 354, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <ReadyRow title="Recovery phrase verified" detail="You confirmed three words" />
-        <ReadyRow title="Password set" detail="Unlocks Arxon on this device" />
-        <ReadyRow title="Privacy defaults set" detail="You choose what each payment hides" />
-      </div>
-      <button type="button" onClick={onEnter} style={{ ...primary, top: 712 }}>Enter Arxon</button>
-    </Screen>
-  );
-}
-
-function ReadyRow({ title, detail }: { title: string; detail: string }) {
-  return (
-    <div style={{ background: '#1c2025', border: '1px solid #2a3447', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px' }}>
-      <span style={{ width: 28, height: 28, borderRadius: 14, background: '#12261d', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 28px' }}>
-        <img src="/wallet-figma/create/check-ready.svg" alt="" width={16} height={16} />
-      </span>
-      <span>
-        <span style={{ display: 'block', fontWeight: 600, fontSize: 15 }}>{title}</span>
-        <span style={{ display: 'block', marginTop: 2, color: '#8b9097', fontSize: 13 }}>{detail}</span>
-      </span>
-    </div>
   );
 }
 
@@ -353,7 +236,7 @@ function Back({ top, onClick }: { top: number; onClick: () => void }) {
 const headline: CSSProperties = { position: 'absolute', left: 24, margin: 0, fontWeight: 700, lineHeight: 'normal' };
 const copy: CSSProperties = { position: 'absolute', left: 24, margin: 0, color: '#8b9097', fontWeight: 400, lineHeight: 'normal' };
 const primary: CSSProperties = { position: 'absolute', left: 19, width: 353, height: 55, border: 'none', borderRadius: 8, background: '#accafe', color: '#0c1018', fontFamily: font.sans, fontWeight: 600, fontSize: 16, cursor: 'pointer' };
-const later: CSSProperties = { position: 'absolute', left: 19, top: 722, width: 353, border: 'none', background: 'transparent', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 15, cursor: 'pointer' };
+
 const wordChip: CSSProperties = { width: 172, height: 48, boxSizing: 'border-box', background: '#1c2025', border: '1px solid #2a3447', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px' };
 const veil: CSSProperties = { position: 'absolute', left: 18, top: 243, width: 354, height: 338, border: 'none', borderRadius: 14, background: 'rgba(5,5,5,0.72)', backdropFilter: 'blur(6px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, cursor: 'pointer', fontFamily: font.sans };
 const hideBtn: CSSProperties = { position: 'absolute', left: 294, top: 593, border: 'none', borderRadius: 18, background: '#1c2025', color: '#fff', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px 8px 12px', fontFamily: font.sans, fontWeight: 500, fontSize: 13, cursor: 'pointer' };

@@ -273,7 +273,7 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
           </div>
         ) : (
           <button type="button" onClick={() => go('network')} style={pillFlow}>
-            <FigmaImg src={art('dot.svg')} width={18} height={18} />
+            <span style={{width:22,height:22,display:'grid',placeContent:'center'}}><span style={{display:'block',width:36,height:36,transform:'scale(.6)'}}><QrTokenMark asset={current.asset} arxon={copy.privacy} stablecoin={stablecoin}/></span></span>
             <span>{current.pill}</span>
             <FigmaImg src={art('chev-down.svg')} width={16} height={16} />
           </button>
@@ -324,8 +324,8 @@ function Receive({ current, shielded, setShielded, go, leave, address, qrSrc, st
             {retrying ? 'Preparing key…' : 'Retry shielded setup'}
           </button>
         ) : (
-        <button type="button" disabled={!shown} onClick={() => void copyShown()} style={solidFlow}>
-          <FigmaImg src={art('copy.svg')} width={18} height={18} />
+        <button data-ax-copied={copied} type="button" disabled={!shown} onClick={() => void copyShown()} style={solidFlow}>
+          {copied ? <span aria-hidden>✓</span> : <FigmaImg src={art('copy.svg')} width={18} height={18} />}
           {copied ? 'Address copied' : showingKey ? 'Copy shielded address' : 'Copy address'}
         </button>
         )}

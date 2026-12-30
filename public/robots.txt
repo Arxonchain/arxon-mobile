@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://arxonchain.xyz/sitemap.xml
+Sitemap: https://arxonchain.org/sitemap.xml

@@ -576,7 +576,7 @@
  ### 7.3 Connect Custom Domain
  
  1. In Vercel, go to **Settings → Domains**
- 2. Add your domain (e.g., `arxonchain.xyz`)
+ 2. Add your domain (e.g., `arxonchain.org`)
  3. Update DNS records as instructed
  4. Update Supabase **Site URL** to match
  

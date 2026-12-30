@@ -229,7 +229,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
 
       <div style={{ position: 'absolute', left: 18, top: vaultLabel ? 232 : 206, width: 354, height: vaultLabel ? 124 : 150, overflow: 'hidden' }}>
         {live?.app ? (
-          <LivePriceChart key={range} symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={vaultLabel ? 124 : 150} formatUsd={format} />
+          <LivePriceChart key={String(marketSym)+range} symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={vaultLabel ? 124 : 150} formatUsd={format} />
         ) : (
           <img src={art(frame.up ? 'chart-up.svg' : 'chart-down.svg')} alt="" width={354} height={150} />
         )}
@@ -244,7 +244,7 @@ export function TokenScreens({ id, go, back }: { id: string; go: Go; back?: () =
         ) : null}
         <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {CHART_RANGES.map((label) => (
-            <button key={label} type="button" onClick={() => setRange(label)} style={{ width: live?.app && marketSym ? 40 : 52, height: 34, border: 'none', borderRadius: 17, background: range === label ? '#2a3447' : 'transparent', color: range === label ? '#accafe' : '#8b9097', fontFamily: font.sans, fontSize: 13, fontWeight: range === label ? 600 : 500, cursor: 'pointer' }}>
+            <button key={label} type="button" aria-pressed={range===label} disabled={!marketSym} onClick={() => range===label ? chart.retry() : setRange(label)} style={{ width: live?.app && marketSym ? 40 : 52, height: 34, border: 'none', borderRadius: 17, background: range === label ? '#2a3447' : 'transparent', color: range === label ? '#accafe' : '#8b9097', fontFamily: font.sans, fontSize: 13, fontWeight: range === label ? 600 : 500, cursor: 'pointer' }}>
               {label}
             </button>
           ))}
@@ -420,7 +420,11 @@ function LiveToken({
           </span>
         </div>
         <div style={{ margin: '8px -6px 4px', height: 196, overflow: 'hidden' }}>
-          <LivePriceChart key={range} symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={196} formatUsd={format} endDot />
+          <LivePriceChart key={String(marketSym)+range} symbol={marketSym} points={chart.points} loading={chart.loading} error={chart.error} width={354} height={196} formatUsd={format} endDot />
+        </div>
+        <div aria-live="polite" style={{textAlign:'center',color:'#abc5e6',fontSize:12}}>
+          {marketSym && chart.error ? <button type="button" onClick={chart.retry} style={{color:'inherit',border:0,background:'none',minHeight:34}}>{chart.points.length?'Refresh failed · Retry':'Retry '+range}</button>
+           : marketSym && chart.points.length>1 ? [chart.points[0], chart.points[chart.points.length-1]].map(pt=>range==='1H'||range==='1D'?new Date(pt.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):new Date(pt.t).toLocaleDateString()).join('  –  ') : null}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, margin: '12px 0 16px' }}>
           {CHART_RANGES.map((label) => {
@@ -429,10 +433,11 @@ function LiveToken({
               <button
                 key={label}
                 type="button"
-                onClick={() => setRange(label)}
+                aria-pressed={range===label} disabled={!marketSym} onClick={() => range===label ? chart.retry() : setRange(label)}
                 style={{
                   flex: 1,
-                  height: 32,
+                  height: 40,
+                  touchAction:'manipulation',
                   border: 'none',
                   borderRadius: 16,
                   background: on ? '#accafe' : 'rgba(28,32,37,0.9)',

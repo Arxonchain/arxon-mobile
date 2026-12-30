@@ -37,6 +37,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
   const [finger, setFinger] = useState(false);
   const [face, setFace] = useState(!live?.app);
   const expected = password || 'Arxon123!';
+  const [manualSignIn]=useState(()=>{try{return localStorage.getItem('arxon.wallet.manualSignIn')==='1'}catch{return true}});
   const [repair, setRepair] = useState(false);
   const [repaired, setRepaired] = useState(false);
 
@@ -47,6 +48,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
       return;
     }
     let mounted = true;
+    if(manualSignIn)return;
     void biometricsCaps().then((caps) => {
       if (!mounted) return;
       setFinger(caps.available && caps.fingerprint);
@@ -74,7 +76,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
   }, [live, go, busy]);
 
   async function attempt(bio: boolean, automatic = false) {
-    if (!live?.app || active.current || accepted.current || leaving.current || !live.ready) return;
+    if ((manualSignIn && bio) || !live?.app || active.current || accepted.current || leaving.current || !live.ready) return;
     active.current = true;
     setBusy(true);
     setIssue('');
@@ -92,6 +94,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
       if (bio && !enrolled) {
         try { await enableBiometrics(value); } catch { /* optional */ }
       }
+      if(manualSignIn && !bio){try{localStorage.removeItem('arxon.wallet.manualSignIn')}catch{}}
       accepted.current = true;
     } catch {
       setIssue('Wallet restore failed. Keep app data intact. (U2)');
@@ -102,7 +105,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
   }
 
   useEffect(() => {
-    if (!live?.app || !live.ready || !live.locked || wrong || autoBio.current || !sessionStore.biometrics()) return;
+    if (manualSignIn || !live?.app || !live.ready || !live.locked || wrong || autoBio.current || !sessionStore.biometrics()) return;
     autoBio.current = true;
     void attempt(true, true);
   }, [live, wrong]);
@@ -128,8 +131,8 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
   return (
     <Screen>
       <Mark />
-      <h1 style={{ ...center, top: 262, width: 340, left: 25, fontSize: 30, fontWeight: 700, color: '#fff' }}>Welcome back</h1>
-      <p style={{ ...center, top: 308, width: 320, left: 35, fontSize: 15, color: '#8b9097' }}>Enter your password to unlock Arxon.</p>
+      <h1 style={{ ...center, top: 262, width: 340, left: 25, fontSize: 30, fontWeight: 700, color: '#fff' }}>{manualSignIn?'Sign in to wallet':'Welcome back'}</h1>
+      <p style={{ ...center, top: 308, width: 320, left: 35, fontSize: 15, color: '#8b9097' }}>{manualSignIn?'Enter your wallet password.':'Enter your password to unlock Arxon.'}</p>
       {repaired && !issue && <p style={{...center, top:341, width:390, color:'#accafe', fontSize:13}}>Repair complete. Enter your new password.</p>}
       {(!repaired && wrong || issue) && <p style={{ position: 'absolute', left: 25, top: 341, margin: 0, color: '#f55c5c', fontWeight: 500, fontSize: 13 }}>{issue || 'Incorrect password. Try again.'}</p>}
       <label style={{ position: 'absolute', left: 18, top: 372, width: 354, height: 56, boxSizing: 'border-box', background: '#1c2025', border: wrong ? '1px solid #f55c5c' : '1px solid #2a3447', borderRadius: 14, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 8 }}>
@@ -145,7 +148,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
           <img src="/wallet-figma/create/eye.svg" alt="" width={20} height={20} />
         </button>
       </label>
-      <button type="button" disabled={busy || !!(live?.app && !live.ready)} onClick={unlock} style={{ ...unlockBtn, background: '#90b9ff', color: '#0c1018', top: 444, height: 54, borderRadius: 16 }}>{busy ? 'Unlocking…' : 'Unlock'}</button>
+      <button type="button" disabled={busy || !!(live?.app && !live.ready)} onClick={unlock} style={{ ...unlockBtn, background: '#90b9ff', color: '#0c1018', top: 444, height: 54, borderRadius: 16 }}>{manualSignIn?(busy?'Signing in…':'Sign in'):(busy?'Unlocking…':'Unlock')}</button>
       {(finger || face) ? (
         <div style={{ position: 'absolute', left: 18, top: 510, width: 354, display: 'flex', gap: 10 }}>
           {finger ? (
@@ -165,12 +168,7 @@ function Unlock({ wrong, password, go }: { wrong: boolean; password: string; go:
       <button type="button" disabled={busy} onClick={() => go('import')} style={{ position: 'absolute', left: 107, top: finger || face ? 580 : 512, width: 176, minHeight: 44, borderRadius:18, border:'none', background:'transparent', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 14, cursor: 'pointer', textAlign: 'center' }}>
         Forgot password?
       </button>
-      {live?.app && live.locked && document.documentElement.getAttribute('data-arxon-v2-lab') === 'A' &&
-        <button type="button" disabled={busy || !live.ready} onClick={() => {
-          setValue(''); setShow(false); setRepair(true);
-        }} style={{...unlockBtn,top:636,height:48,background:'#17253a',color:'#accafe',borderRadius:16}}>
-          Repair password change
-        </button>}
+
     </Screen>
   );
 }

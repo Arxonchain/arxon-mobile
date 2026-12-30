@@ -189,13 +189,14 @@ export function createLabDir(parent) {
   return mkdtempSync(join(parent,'arl-'))
 }
 
-function withAndroidCopy(work) {
+function withAndroidCopy(work,includeFirebase=false) {
   const source = join(root,'android')
   const dir = createLabDir(root)
   try {
     cpSync(source,dir,{recursive:true,filter:path=>{
       const parts = relative(source,path).split(sep)
-      if (parts.some(part=>['.gradle','.idea','.cxx','.kotlin','google-services.json'].includes(part))) return false
+      if (parts.some(part=>['.gradle','.idea','.cxx','.kotlin'].includes(part))) return false
+      if (parts.includes('google-services.json') && !includeFirebase) return false
       if (parts.length<=2 && parts.at(-1)==='build') return false
       requireThat(!lstatSync(path).isSymbolicLink(), 'Unexpected link inside Android source')
       return !/\.(jks|keystore|aab|apk)$/i.test(path)
@@ -211,7 +212,7 @@ function rebuildWeb(dir,web) {
   const bundle = join(dir,'wallet-web')
   execFileSync(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'build','--mode','production','--outDir',bundle],
     {cwd:root,stdio:'inherit',env:{...process.env,CAPACITOR_BUNDLE_LOCAL:'true',CAPACITOR_LIVE_USB:'false',
-      VITE_ARXON_PHRASE_CHECK:'0',SENTRY_AUTH_TOKEN:'',SENTRY_ORG:'',SENTRY_PROJECT:''}})
+      VITE_ARXON_PHRASE_CHECK:'1',SENTRY_AUTH_TOKEN:'',SENTRY_ORG:'',SENTRY_PROJECT:''}})
   for (const file of readdirSync(web)) {
     if (!['cordova.js','cordova_plugins.js','plugins'].includes(file)) rmSync(join(web,file),{recursive:true,force:true})
   }
@@ -313,7 +314,13 @@ function walletCheck() {
       'Missing local Capacitor sync or staged V2 prover')
     rebuildWeb(dir,web)
     stageWallet(dir,libDir)
-    execFileSync('cmd.exe',['/d','/c','gradlew.bat :app:assembleRelease --console=plain'],{cwd:dir,stdio:'inherit'})
+    const retired = /arxonchain[.]xyz/i
+    const config = read(join(assets,'capacitor.config.json'))
+    requireThat(!retired.test(config),'Retired navigation host. Sync Capacitor again with CAPACITOR_BUNDLE_LOCAL=true')
+    for (const name of readdirSync(web,{recursive:true}).filter(n=>/\.(html|js|xml|txt|json)$/i.test(n))) {
+      requireThat(!retired.test(read(join(web,name))),'Retired domain in '+name)
+    }
+    execFileSync('cmd.exe',['/d','/c','gradlew.bat :app:assembleRelease :app:bundleRelease --console=plain'],{cwd:dir,stdio:'inherit'})
     const apk = join(app,'build/outputs/apk/release/app-release-unsigned.apk')
     const aapt = buildTools()
     const listing = query(aapt,['list',apk])
@@ -334,11 +341,20 @@ function walletCheck() {
     const out = join(root,'android/build/wallet-v2')
     mkdirSync(out,{recursive:true})
     const dest = join(out,'arxon-wallet-unsigned.apk')
+    const aab=join(app,'build/outputs/bundle/release/app-release.aab')
+    const check=join(dir,'checkBundle')
+    mkdirSync(check)
+    execFileSync(jar,['xf',aab,'base/lib/','base/assets/'],{cwd:check})
+    for(const path of [library,...entries,...chunks.map(x=>join('assets/public/assets',x))]){
+      requireThat(digest(join(check,'base',path))===digest(join(extract,path)),'Bundle differs: '+path)
+    }
+    requireThat(!read(join(check,'base/assets/public/index.html')).includes('TEST ONLY'),'Lab overlay')
     cpSync(apk,dest)
+    cpSync(aab,join(out,'unsigned.aab'))
     requireThat(digest(apk)===digest(dest),'APK copy mismatch')
     console.log('PASS unsigned wallet integration',original,digest(dest))
     console.log('Local verification only. No signing, installation or publishing.')
-  })
+  },true)
 }
 
 function main() {

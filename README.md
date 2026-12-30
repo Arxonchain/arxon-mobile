@@ -2,7 +2,7 @@
 
 ## Project Info
 
-**URL**:(https://arxon-mining-app.vercel.app/) (or https://www.arxonchain.xyz/)
+**URL**:(https://arxon-mining-app.vercel.app/) (or https://www.arxonchain.org/)
 
 ## How Can I Edit This Code?
 

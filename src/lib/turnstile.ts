@@ -6,7 +6,7 @@
  *
  * Production auth requires captchaToken whenever Supabase CAPTCHA is enabled.
  * We keep a public fallback so CI/host builds that omit `.env` still embed the key
- * (live arxonchain.xyz previously shipped Turnstile code with an empty site key).
+ * (live arxonchain.org previously shipped Turnstile code with an empty site key).
  */
 const PUBLIC_FALLBACK_SITE_KEY = '0x4AAAAAAELKREYgfx_ebd18';
 
@@ -26,8 +26,8 @@ export function isPublicTurnstileHost(): boolean {
   const host = window.location.hostname;
   return (
     host === 'arxon-mobile.pages.dev' ||
-    host === 'arxonchain.xyz' ||
-    host === 'www.arxonchain.xyz' ||
+    host === 'arxonchain.org' ||
+    host === 'www.arxonchain.org' ||
     (host === 'localhost' && window.location.protocol === 'https:')
   );
 }
@@ -58,7 +58,7 @@ export function isTurnstileLoopbackIp(): boolean {
  * Hostnames that MUST be listed on the Turnstile widget Hostname Management allowlist.
  *
  * Capacitor OTA loads the UI from https://arxon-mobile.pages.dev — that exact hostname
- * must be present (adding only arxonchain.xyz is not enough).
+ * must be present (adding only arxonchain.org is not enough).
  *
  * `localhost` is required for CAPACITOR_BUNDLE_LOCAL store builds (WebView origin
  * https://localhost). Wildcards are NOT supported in Turnstile hostname fields.
@@ -69,8 +69,8 @@ export function isTurnstileLoopbackIp(): boolean {
  * 3. Add each entry below (no https://, no path)
  */
 export const TURNSTILE_REQUIRED_HOSTNAMES = [
-  'arxonchain.xyz',
-  'www.arxonchain.xyz',
+  'arxonchain.org',
+  'www.arxonchain.org',
   'arxon-mobile.pages.dev',
   'localhost',
 ] as const;

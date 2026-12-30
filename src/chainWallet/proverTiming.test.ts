@@ -6,7 +6,7 @@ it('joins one worker setup, prevents queued duplicate payments and separates com
   const jobs:any[]=[];
   let worker:any;
   vi.stubGlobal('window',{location:{href:'https://localhost/'}});
-  vi.stubGlobal('document',{});
+  vi.stubGlobal('document',{documentElement:{hasAttribute: () => false}});
   vi.stubGlobal('Worker',class {
     constructor(){worker=this}
     postMessage(data:unknown){jobs.push(data)}
@@ -25,7 +25,7 @@ it('joins one worker setup, prevents queued duplicate payments and separates com
   const metrics={queueMs:3,setupMs:1,computeMs:50};
   worker.onmessage({data:{id:jobs[1].id,ok:true,result:{},metrics}});
   await first;
-  expect(onMetrics).toHaveBeenCalledWith(metrics);
+  expect(onMetrics).toHaveBeenCalledWith({...metrics,backend:'wasm'});
   expect(jobs[1].body).not.toHaveProperty('onMetrics');
   await prepareProver();
   expect(jobs).toHaveLength(2);

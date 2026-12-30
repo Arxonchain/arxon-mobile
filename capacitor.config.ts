@@ -9,7 +9,7 @@ const REMOTE_URL = 'https://arxon-mobile.pages.dev';
  * so the WebView origin becomes https://localhost and ships bundled dist/.
  * USB live reload: set CAPACITOR_LIVE_USB=true before `cap sync` so the debug APK
  * loads http://127.0.0.1:8080 through `adb reverse`. Never set this for store AAB.
- * Do NOT enable CAPACITOR_BUNDLE_LOCAL for store AAB/APK workflows.
+ * The native wallet release uses CAPACITOR_BUNDLE_LOCAL=true with tools/recovery-lab/run.mjs --wallet-check.
  */
 const liveUsb = process.env.CAPACITOR_LIVE_USB === 'true';
 const bundleLocal = !liveUsb && process.env.CAPACITOR_BUNDLE_LOCAL === 'true';
@@ -24,15 +24,12 @@ const ALLOW_NAVIGATION = [
   '*.challenges.cloudflare.com',
   '*.cloudflare.com',
   'arxon-mobile.pages.dev',
-  'arxonchain.xyz',
-  'www.arxonchain.xyz',
-  '*.arxonchain.xyz',
   'arxonchain.org',
   'www.arxonchain.org',
   '*.arxonchain.org',
-  'rpc-test.arxonchain.xyz',
-  'scan.arxonchain.xyz',
-  'app.arxonchain.xyz',
+  'rpc-test.arxonchain.org',
+  'scan.arxonchain.org',
+  'app.arxonchain.org',
   '*.supabase.co',
   'accounts.google.com',
   '*.google.com',

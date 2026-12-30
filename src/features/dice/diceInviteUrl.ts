@@ -1,15 +1,15 @@
 /** Brand-domain short links for Dice invites (web lander → open app / paste code).
  *
- * Scheme (arxonchain.xyz):
- *   Duel:   https://arxonchain.xyz/d/{CODE}
- *   Rumble: https://arxonchain.xyz/r/{CODE}
+ * Scheme (arxonchain.org):
+ *   Duel:   https://arxonchain.org/d/{CODE}
+ *   Rumble: https://arxonchain.org/r/{CODE}
  *
- * Referral links stay separate: https://arxonchain.xyz/?ref=ARX-XXXXXX
+ * Referral links stay separate: https://arxonchain.org/?ref=ARX-XXXXXX
  */
 
 export type DiceInviteMode = 'duel' | 'rumble';
 
-export const SHARE_ORIGIN = 'https://arxonchain.xyz';
+export const SHARE_ORIGIN = 'https://arxonchain.org';
 
 const MODE_PREFIX: Record<DiceInviteMode, string> = {
   duel: 'd',

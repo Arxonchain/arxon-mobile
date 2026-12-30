@@ -93,6 +93,7 @@ final class InAppBrowserOverlay {
   void setHostStopped(boolean stopped) {
     if (hostStopped == stopped) return;
     hostStopped = stopped;
+    if(stopped) { previews.clear(); if(tabPickerShowing)hideSheet(); }
     if (!open || web == null || pages == null || web.getParent() != pages) return;
     if (stopped) {
       web.onPause();
@@ -108,6 +109,7 @@ final class InAppBrowserOverlay {
     hideSheet();
     // Suspend this document without carrying a pending review into the wallet.
     if (portalId != null) portalFinish(portalId, "cancel");
+    previewCurrent();
     minimized = true;
     open = false;
     web.onPause();
@@ -458,6 +460,7 @@ final class InAppBrowserOverlay {
 
       @Override
       public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+        previews.remove(view);
         if (view == grantedPage) revokePortal();
         if (view != web || homePanel.getVisibility() == View.VISIBLE) return;
         hideSheet();
@@ -554,6 +557,7 @@ final class InAppBrowserOverlay {
 
   private void selectTab(WebView tab) {
     if (!tabs.contains(tab)) return;
+    if (web != tab) previewCurrent();
     // Approval belongs to one live document. Switching tabs suspends it.
     if (portalId != null) portalFinish(portalId, "cancel");
     validationGeneration++;
@@ -596,6 +600,7 @@ final class InAppBrowserOverlay {
   private void destroyTab(WebView tab) {
     if (tab == grantedPage) revokePortal();
     String profile = privateNames.remove(tab);
+    previews.remove(tab);
     tabs.remove(tab);
     if (tab == web) web = null;
     pages.removeView(tab);
@@ -623,7 +628,9 @@ final class InAppBrowserOverlay {
 
   private android.app.Dialog sheet;
 
+  private boolean tabPickerShowing;
   private void hideSheet() {
+    tabPickerShowing=false;
     if (sheet != null) sheet.dismiss();
     sheet = null;
   }
@@ -677,7 +684,7 @@ final class InAppBrowserOverlay {
     header.addView(roundBtn("Dismiss",this::hideSheet));
     body.addView(header);
     sheet.setContentView(scroll);
-    sheet.setOnDismissListener(dialog -> { if (sheet == dialog) sheet = null; });
+    sheet.setOnDismissListener(dialog -> { if (sheet == dialog) { sheet = null; tabPickerShowing=false; } });
     sheet.show();
     window.setLayout(Math.min(activity.getResources().getDisplayMetrics().widthPixels,dp(520)),-2);
     if (Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
@@ -724,28 +731,104 @@ final class InAppBrowserOverlay {
     if (isolated) message("Incognito · This tab uses isolated site data until you close it.");
   }
 
+  // Never serialize page pixels. Each regular WebView owns at most one small preview.
+  private final java.util.Map<WebView,android.graphics.Bitmap> previews = new java.util.IdentityHashMap<>();
+  private void previewCurrent() {
+    WebView page = web;
+    if (page == null || !open || hostStopped || suspended || !allowScreenshots()
+        || privateNames.containsKey(page) || page.getUrl() == null || !page.isShown()
+        || homePanel.getVisibility() == View.VISIBLE || page.getWidth()<2 || page.getHeight()<2) return;
+    try {
+      int w = Math.min(360,page.getWidth());
+      float scale = (float)w/page.getWidth();
+      int h = Math.max(1,Math.min(290,Math.round(page.getHeight()*scale)));
+      android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+      android.graphics.Canvas canvas = new android.graphics.Canvas(image);
+      canvas.drawColor(0xff101725);
+      canvas.scale(scale,scale);
+      canvas.translate(-page.getScrollX(),-page.getScrollY());
+      page.draw(canvas);
+      previews.put(page,image);
+    } catch (RuntimeException unsupported) { previews.remove(page); }
+  }
+
   private void tabMenu() {
+    previewCurrent();
     LinearLayout body = panel("All tabs");
-    row(body,"+","New tab",null,false,() -> startTab(false));
-    row(body,"Private","New incognito tab",null,false,() -> startTab(true));
-    for (WebView tab : new java.util.ArrayList<>(tabs)) {
-      boolean isolated = privateNames.containsKey(tab);
-      String host = tab.getUrl() == null ? null : Uri.parse(tab.getUrl()).getHost();
-      String detail = "Tab " + (tabs.indexOf(tab)+1) + (isolated ? "  ·  Incognito" : "  ·  Regular") + (tab == web ? "  ·  Current" : "");
-      LinearLayout tile = row(body,isolated ? "Private" : "Page",host == null ? "New tab" : host,
-          detail,tab == web,() -> {
-            if (!tabs.contains(tab)) { tabMenu(); return; }
-            selectTab(tab);
-            if (tab.getUrl() == null) showHome();
-          });
-      TextView remove = roundBtn("Dismiss",() -> {
+    tabPickerShowing=true;
+    LinearLayout actions=line();
+    body.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+    for(int j=0;j<2;j++){
+      final boolean incognito = j==1;
+      TextView add=label(incognito?"+  Incognito":"+  New tab",14,ACCENT);
+      add.setGravity(Gravity.CENTER);
+      add.setBackground(midnight(false));
+      add.setOnClickListener(v->{hideSheet();if(open&&!suspended)startTab(incognito);});
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(46),1);
+      lp.setMargins(dp(4),0,dp(4),dp(3));
+      actions.addView(add,lp);
+    }
+    LinearLayout pair=null;
+    int i=0;
+    for(WebView tab:new java.util.ArrayList<>(tabs)){
+      if(i%2==0){
+        pair=line();
+        pair.setWeightSum(2f);
+        body.addView(pair,new LinearLayout.LayoutParams(-1,-2));
+      }
+      boolean isolated=privateNames.containsKey(tab);
+      String host=tab.getUrl()==null?null:Uri.parse(tab.getUrl()).getHost();
+      String title=isolated?"Incognito":host==null?"New tab":host;
+      LinearLayout tile=new LinearLayout(activity);
+      tile.setOrientation(LinearLayout.VERTICAL);
+      tile.setBackground(midnight(tab==web));
+      tile.setPadding(dp(6),0,dp(6),dp(6));
+      tile.setSelected(tab==web);
+      tile.setContentDescription(title+(tab==web?", current tab":", open tab"));
+      LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(0,-2,1);
+      box.setMargins(dp(4),dp(8),dp(4),0);
+      pair.addView(tile,box);
+      LinearLayout head=line();
+      TextView name=label(title,12,tab==web?ACCENT:Color.WHITE);
+      name.setSingleLine(true);
+      name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      name.setPadding(dp(5),0,0,0);
+      head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+      TextView remove=roundBtn("Dismiss",()->{
         hideSheet();
-        if (tab == web) closeCurrent();
-        else if (tabs.contains(tab)) destroyTab(tab);
-        if (open && web != null) tabMenu();
+        if(tab==web)closeCurrent();
+        else if(tabs.contains(tab))destroyTab(tab);
+        if(open && web!=null)tabMenu();
       });
-      remove.setContentDescription("Close tab " + (host == null ? "New tab" : host));
-      tile.addView(remove);
+      remove.setContentDescription("Close "+title);
+      head.addView(remove,new LinearLayout.LayoutParams(dp(40),dp(44)));
+      tile.addView(head,new LinearLayout.LayoutParams(-1,-2));
+      android.graphics.Bitmap image=isolated||!allowScreenshots()?null:previews.get(tab);
+      View surface;
+      if(image!=null){
+        android.widget.ImageView shot=new android.widget.ImageView(activity);
+        shot.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        shot.setImageBitmap(image);
+        surface=shot;
+      }else{
+        TextView fallback=label(isolated?"Private tab":host==null?"Start browsing":"Preview unavailable",12,0xffa9bbd2);
+        fallback.setGravity(Gravity.CENTER);
+        surface=fallback;
+      }
+      surface.setBackground(roundRect(0xff080f1b,dp(12)));
+      surface.setClipToOutline(true);
+      tile.addView(surface,new LinearLayout.LayoutParams(-1,dp(106)));
+      tile.setOnClickListener(v->{
+        hideSheet();
+        if(!open || suspended || !tabs.contains(tab))return;
+        selectTab(tab);
+        if(tab.getUrl()==null)showHome();
+      });
+      if(Build.VERSION.SDK_INT>=26 && android.animation.ValueAnimator.areAnimatorsEnabled()){
+        tile.setTranslationY(dp(10));
+        tile.animate().translationY(0).setStartDelay(i*22L).setDuration(165).start();
+      }
+      i++;
     }
   }
 
@@ -810,7 +893,7 @@ final class InAppBrowserOverlay {
   }
 
   private boolean allowScreenshots() {
-    return prefs().getBoolean("allowSheetScreenshots", false);
+    return prefs().getBoolean("allowSheetScreenshots", true);
   }
 
   void screenshotSettings() {
@@ -825,6 +908,7 @@ final class InAppBrowserOverlay {
     toggle.setBackground(roundRect(ACCENT,dp(16)));
     toggle.setFilterTouchesWhenObscured(true);
     toggle.setOnClickListener(v -> {
+      if(allow)previews.clear();
       prefs().edit().putBoolean("allowSheetScreenshots",!allow).apply();
       hideSheet();
       message(allow ? "Screenshots blocked" : "Screenshots allowed");
@@ -1036,7 +1120,7 @@ final class InAppBrowserOverlay {
     android.app.Dialog dialog = sheet;
     boolean[] resolved = {false};
     dialog.setOnDismissListener(d -> {
-      if (sheet == dialog) sheet = null;
+      if (sheet == dialog) { sheet = null; tabPickerShowing=false; }
       if (!resolved[0]) { resolved[0] = true; reject.run(); }
     });
     TextView origin = label(site,15,0xffc7ddff);

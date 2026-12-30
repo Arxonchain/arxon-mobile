@@ -1,3 +1,4 @@
+import { waitEth } from '@/chainWallet/ethereum';
 import { usePortalDirect } from '@/chainWallet/portalDirect';
 import { largestSpend } from './vaultAmount';
 import { labV2 } from '@/chainWallet/labV2';
@@ -98,6 +99,8 @@ export type LiveActivity = {
 export type LiveSendMode = 'home' | 'vault' | 'private' | 'unshield';
 
 export type TxFlight = {
+  confirmed?: boolean;
+  submitted?: Readonly<{amount:string; symbol:string; destination:string}>;
   stage?: TxPhase;
   screen: string;
   done: string;
@@ -408,7 +411,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     const body = next.phase === 'processing'
       ? (next.stage ? vaultLabels[next.stage] : 'Going through')
       : next.phase === 'done'
-        ? 'Completed'
+        ? (!next.confirmed && (next.done==='send-success'||next.done==='swap-success') ? 'Submitted' : 'Completed')
         : (next.detail || 'Failed');
     const resume = next.phase === 'done' || next.hash ? 'activity' :
       next.stage && next.phase === 'processing' ? next.done : next.screen;
@@ -420,7 +423,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
   const followVault = useCallback((flight: TxFlight): TxPhaseFn => (stage, hash) => {
     trackFlight({ ...flight, ...vaultProgress(stage, hash) }, true);
   }, [trackFlight]);
-  const startFlight = useCallback((meta: Pick<TxFlight, 'screen' | 'done' | 'title'>): TxFlight => {
+  const startFlight = useCallback((meta: Pick<TxFlight, 'screen' | 'done' | 'title' | 'submitted'>): TxFlight => {
     nidSeq.current += 1;
     const next: TxFlight = { ...meta, nid: `tx-${nidSeq.current}`, phase: 'processing' };
     trackFlight(next);
@@ -807,7 +810,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         throw new Error('Arxon, Vault and private sends are on Arxon Testnet only.');
       }
       if (mode === 'vault' || mode === 'private' || mode === 'unshield') {
-        if (!isArxonSymbol(symbol) && !testnet) {
+        if (!isArxonSymbol(symbol) || !testnet) {
           throw new Error('Vault and private send are on Arxon Testnet only.');
         }
         if (isArxonStable(symbol) || (testnet && (symbol === 'USDT' || symbol === 'USDC'))) {
@@ -815,7 +818,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         }
       }
       const meta = flightFor(mode, symbol);
-      const flying = startFlight(meta);
+      const flying = startFlight({...meta, submitted:{amount,symbol,destination:to.trim()}});
       try {
         if (mode === 'vault' || mode === 'private' || mode === 'unshield') {
           if (wallet.network !== 'arxon') await wallet.setNetwork('arxon');
@@ -923,9 +926,16 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
         const addr = getAddress(dest) as Address;
         if (wallet.network !== 'ethereum') await wallet.setNetwork('ethereum');
         const hash = await wallet.sendEthereum(symbol, addr, amount);
-        await pushActivity({ hash, kind: 'transfer', from: wallet.address || alt?.eth || '', to: dest, amount, maskBits: 0, at: Date.now(), token: symbol, network: 'ethereum' });
-        setActivity(await loadActivity());
+        // The wallet context has already recorded this hash. A broadcast is not a receipt.
         trackFlight({ ...flying, phase: 'done', hash });
+        void loadActivity().then(setActivity).catch(()=>undefined);
+        void waitEth(hash).then(()=>{
+          trackFlight({...flying,phase:'done',hash,confirmed:true},true);
+        }).catch((cause)=>{
+          if(cause instanceof Error && /reverted on Ethereum/.test(cause.message)){
+            trackFlight({...flying,phase:'error',hash,detail:'Transaction reverted on Ethereum.'},true);
+          }
+        });
       } catch (e) {
         if (e instanceof PendingTxError && flying.screen !== 'send-review') {
           followVault(flying)('Unknown', e.hash);
@@ -1321,7 +1331,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
           : null,
       }),
     vaultMoveIn: async (amount: string) => {
-      const flying = startFlight({ screen: 'vault-review', done: 'vault-done', title: 'Shield in' });
+      const flying = startFlight({ screen: 'vault-review', done: 'vault-done', title: 'Shield in', submitted:{amount,symbol:'tARX',destination:''} });
       try {
         if (wallet.network !== 'arxon') await wallet.setNetwork('arxon');
         await wallet.sendShielded(amount, VAULT_FLAGS, followVault(flying));
@@ -1338,7 +1348,7 @@ export function LiveFrameProvider({ children }: { children: ReactNode }) {
     },
     vaultMoveOut: async (amount: string) => {
       if (!wallet.address) throw new Error('No account');
-      const flying = startFlight({ screen: 'move-home', done: 'move-home-done', title: 'Move to Home' });
+      const flying = startFlight({ screen: 'move-home', done: 'move-home-done', title: 'Move to Home', submitted:{amount,symbol:'tARX',destination:''} });
       try {
         if (wallet.network !== 'arxon') await wallet.setNetwork('arxon');
         await wallet.sendUnshield(wallet.address, amount, UNSHIELD_FLAGS, followVault(flying));

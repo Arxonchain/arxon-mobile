@@ -19,7 +19,7 @@ Confirm live: `https://arxon-mobile.pages.dev/web-bundle-version.json` → `"app
 
 Users should **force-close and reopen** the Play app after deploy.
 
-## Web (arxonchain.xyz / arxon-miner-hub)
+## Web (arxonchain.org / arxon-miner-hub)
 
 Set `VITE_APP_MAINTENANCE=true` in **Cloudflare Pages** (or your host) environment variables, then trigger a **production rebuild**.
 

@@ -3,7 +3,7 @@ import AuthLandingV2 from '@/features/arxon-v2/pages/AuthLandingV2';
 import DashboardNeon from '@/features/arxon-v2/pages/DashboardNeon';
 import PageSkeleton from '@/features/arxon-v2/components/PageSkeleton';
 
-/** Full mining hub (same screens as arxonchain.xyz / miner-hub), not a one-button ring. */
+/** Full mining hub (same screens as arxonchain.org / miner-hub), not a one-button ring. */
 export default function WalletMine() {
   const { user, loading } = useAuth();
 
