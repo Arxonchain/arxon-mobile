@@ -1,0 +1,33 @@
+name: Test Play upload signing
+on:
+  push:
+    branches: ['verify/play-upload-83cbf49e']
+    paths: ['.github/workflows/play-signing-test.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Sign a disposable test archive and verify its signer
+        shell: bash
+        env:
+          STORE: ${{ secrets.KEYSTORE_BASE64 }}
+          ALIAS_NAME: ${{ secrets.KEYSTORE_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cd "$dir"
+          echo 'Arxon upload capability check' > check.txt
+          jar cf probe.jar check.txt
+          printf '%s' "$STORE" | base64 --decode > store
+          unset STORE
+          actual=$(keytool -exportcert -keystore store -storepass:env STORE_PASSWORD -alias "$ALIAS_NAME" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          test "$actual" = 83cbf49ef78096ec861edb697fa03e98e037d8992186b6c4dba777a00cf97770
+          jarsigner -keystore store -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD probe.jar "$ALIAS_NAME" > /dev/null 2>&1
+          jarsigner -verify -strict -keystore store -storepass:env STORE_PASSWORD probe.jar "$ALIAS_NAME" > /dev/null 2>&1
+          echo 'Signature and expected alias verified.'
