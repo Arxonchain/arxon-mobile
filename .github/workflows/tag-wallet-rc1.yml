@@ -1,0 +1,26 @@
+name: Record Arxon candidate history
+on:
+  push:
+    branches: ['verify/play-upload-83cbf49e']
+    paths: ['.github/workflows/tag-wallet-rc1.yml']
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 0d2f27789f3c612b67ed95a4d60299c5e943db6c
+          fetch-depth: 0
+      - shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          test "$(git rev-parse HEAD)" = 0d2f27789f3c612b67ed95a4d60299c5e943db6c
+          git tag -a v1.3.4-baseline bd63871b6cf74a5b3666667c3c5de4c624b61b4d -m "Wallet integration baseline"
+          git tag -a v1.3.5-rc.1 1abc1d562db0af2b967b764597522aafbf547ac5 -m "Bundled wallet 18 candidate"
+          git tag -a v2.0.0-rc.1 HEAD -m "Wallet 19 for internal acceptance"
+          git push --atomic origin refs/tags/v1.3.4-baseline refs/tags/v1.3.5-rc.1 refs/tags/v2.0.0-rc.1
