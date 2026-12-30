@@ -1,100 +1,205 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, X } from 'lucide-react';
 import { useAppTour } from '@/contexts/AppTourContext';
 import { neon } from '@/features/arxon-v2/design/neonTokens';
 import { tourTargetSelector } from '@/lib/tour/steps';
 
-type Rect = { top: number; left: number; width: number; height: number };
+const gap = 12;
+const pad = 5;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+
+function visible(node: Element) {
+  const r = node.getBoundingClientRect();
+  return (
+    r.width > 0 &&
+    r.height > 0 &&
+    !node.closest('[aria-hidden="true"]') &&
+    getComputedStyle(node).visibility !== 'hidden'
+  );
+}
+
+// Long lists can exceed the phone height. Focus a complete row or control
+// instead of cropping the list at an arbitrary pixel boundary.
+function fitSection(section: Element, room: number): Element | null {
+  if (section.getBoundingClientRect().height <= room) return section;
+  const children = [
+    ...section.querySelectorAll('[data-tour-priority="true"]'),
+    ...section.children,
+    ...section.querySelectorAll('button, [role="tablist"], section, h2'),
+  ];
+  return children.find((el) => visible(el) && el.getBoundingClientRect().height <= room) ?? null;
+}
 
 export default function AppTourGuide() {
   const { active, step, stepIndex, totalSteps, continueTour, skipTour } = useAppTour();
   const selector = tourTargetSelector(step?.target);
-  const [hole, setHole] = useState<Rect | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    setHole(null);
-    if (!active || !selector) return;
-    let target: Element | null = null;
-    let frame = 0;
+    const layer = root.current,
+      panel = card.current;
+    if (!active || !layer || !panel) return;
+    const panes = Array.from(layer.querySelectorAll<HTMLElement>('[data-shade]'));
+    const ring = layer.querySelector<HTMLElement>('[data-spotlight]')!;
+    let previous = '',
+      frame = 0,
+      focus: Element | null = null,
+      section: Element | null = null;
+    let followUntil = 0;
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
+      if (!frame) frame = requestAnimationFrame(place);
     };
-    const resize = new ResizeObserver(schedule);
-    function measure() {
+    const settle = () => {
+      followUntil = performance.now() + 750;
+      schedule();
+    };
+    const resize = new ResizeObserver(settle);
+    resize.observe(panel);
+    resize.observe(layer);
+    function place() {
+      if (!layer || !panel) return;
       frame = 0;
-      const el = Array.from(document.querySelectorAll(selector!)).find(
-        (node) => node.getClientRects().length,
-      );
-      if (!el) {
-        target = null;
-        resize.disconnect();
-        setHole(null);
-        return;
+      const width = layer.clientWidth,
+        height = layer.clientHeight;
+      const styles = getComputedStyle(layer);
+      const minY = parseFloat(styles.paddingTop),
+        maxY = height - parseFloat(styles.paddingBottom);
+      const cardHeight = panel.offsetHeight;
+      const room = maxY - minY - cardHeight - gap - pad * 2;
+      const current = selector
+        ? (Array.from(document.querySelectorAll(selector)).find(visible) ?? null)
+        : null;
+      if (current !== section) {
+        if (section) resize.unobserve(section);
+        section = current;
+        if (section) resize.observe(section);
       }
-      if (el !== target) {
-        target = el;
-        resize.disconnect();
-        resize.observe(el);
-        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      const el = section ? fitSection(section, room) : null;
+      if (el !== focus) {
+        focus = el;
+        el?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        followUntil = performance.now() + 800;
       }
-      const r = el.getBoundingClientRect();
-      const top = Math.max(0, Math.min(r.top - 6, innerHeight - 1)),
-        left = Math.max(0, r.left - 6);
-      const width = Math.min(innerWidth, r.right + 6) - left,
-        height = Math.min(innerHeight, r.bottom + 6, top + Math.max(80, innerHeight - 285)) - top;
-      setHole((old) =>
-        width <= 0 || height <= 0
-          ? null
-          : old && old.top === top && old.left === left && old.width === width && old.height === height
-            ? old
-            : { top, left, width, height },
-      );
+      let y = (minY + maxY - cardHeight) / 2;
+      let x1 = 0,
+        x2 = 0,
+        y1 = 0,
+        y2 = 0;
+      if (el) {
+        let r = el.getBoundingClientRect();
+        const need = cardHeight + gap + pad;
+        const above = r.top - minY,
+          below = maxY - r.bottom;
+        const preferAbove = above >= below;
+        // Move the actual scroll container only when neither side fits.
+        if (Math.max(above, below) < need || r.top < minY || r.bottom > maxY) {
+          for (const useTop of [preferAbove, !preferAbove]) {
+            const desired = useTop
+              ? clamp(r.top, minY + need, maxY - r.height - pad)
+              : clamp(r.top, minY + pad, maxY - need - r.height);
+            for (let p = el.parentElement; p && Math.abs(r.top - desired) > 0.5; p = p.parentElement) {
+              if (!/auto|scroll/.test(getComputedStyle(p).overflowY) || p.scrollHeight <= p.clientHeight)
+                continue;
+              const scale = p.getBoundingClientRect().height / p.offsetHeight || 1;
+              p.scrollBy({ top: (r.top - desired) / scale, behavior: 'instant' });
+              r = el.getBoundingClientRect();
+            }
+            if (r.top >= minY && r.bottom <= maxY && Math.max(r.top - minY, maxY - r.bottom) >= need - 1)
+              break;
+          }
+        }
+        const top = r.top - pad,
+          bottom = r.bottom + pad;
+        const up = top - minY >= cardHeight + gap - 1,
+          down = maxY - bottom >= cardHeight + gap - 1;
+        if ((up || down) && r.top >= 0 && r.bottom <= height && r.right > 0 && r.left < width) {
+          x1 = Math.max(0, r.left - pad);
+          x2 = Math.min(width, r.right + pad);
+          y1 = Math.max(0, top);
+          y2 = Math.min(height, bottom);
+          y = up && (!down || top - minY > maxY - bottom) ? y1 - gap - cardHeight : y2 + gap;
+        }
+      }
+      const key = [width, height, x1, x2, y1, y2, y].join(',');
+      if (previous !== key) {
+        previous = key;
+        const rect = (node: HTMLElement, x: number, y: number, w: number, h: number) => {
+          Object.assign(node.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+        };
+        rect(panes[0], 0, 0, width, y1);
+        rect(panes[1], 0, y1, x1, y2 - y1);
+        rect(panes[2], x2, y1, width - x2, y2 - y1);
+        rect(panes[3], 0, y2, width, height - y2);
+        rect(ring, x1, y1, x2 - x1, y2 - y1);
+        ring.hidden = x2 <= x1;
+        panel.style.top = clamp(y, minY, maxY - cardHeight) + 'px';
+      }
+      if (performance.now() < followUntil) schedule();
     }
-    const observer = new MutationObserver(() => {
-      if (!target?.isConnected) schedule();
+    // Route transitions can translate a target without resizing it.
+    // A transform does not fire ResizeObserver. Follow late position changes
+    // after asynchronous rendering, without forcing React to render every frame.
+    let previousBounds = '';
+    const checkPosition = () => {
+      if (!focus || frame) return;
+      const r = focus.getBoundingClientRect();
+      const bounds = [r.left, r.top, r.width, r.height].join(',');
+      if (bounds !== previousBounds) {
+        previousBounds = bounds;
+        schedule();
+      }
+    };
+    const timer = window.setInterval(checkPosition, 180);
+    const mutations = new MutationObserver((records) => {
+      if (records.some((r) => !layer.contains(r.target))) settle();
     });
-    observer.observe(document.body, { childList: true, subtree: true });
-    measure();
-    window.addEventListener('resize', schedule);
+    mutations.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class', 'hidden', 'aria-hidden', 'data-tour'],
+    });
+    window.addEventListener('resize', settle);
     window.addEventListener('scroll', schedule, true);
-    document.addEventListener('transitionend', schedule, true);
-    document.addEventListener('animationend', schedule, true);
+    document.addEventListener('transitionend', settle, true);
+    document.addEventListener('animationend', settle, true);
+    place();
     return () => {
-      observer.disconnect();
-      resize.disconnect();
+      window.clearInterval(timer);
       cancelAnimationFrame(frame);
-      window.removeEventListener('resize', schedule);
+      resize.disconnect();
+      mutations.disconnect();
+      window.removeEventListener('resize', settle);
       window.removeEventListener('scroll', schedule, true);
-      document.removeEventListener('transitionend', schedule, true);
-      document.removeEventListener('animationend', schedule, true);
+      document.removeEventListener('transitionend', settle, true);
+      document.removeEventListener('animationend', settle, true);
     };
   }, [active, selector, step?.id]);
   if (!active || !step) return null;
   const last = stepIndex === totalSteps - 1;
-  const above = hole && hole.top + hole.height / 2 > innerHeight / 2;
-  const space = hole ? (above ? hole.top : innerHeight - hole.top - hole.height) : innerHeight;
-  const anchor = hole
-    ? above
-      ? { bottom: innerHeight - hole.top + 12 }
-      : { top: hole.top + hole.height + 12 }
-    : { top: '50%', transform: 'translateY(-50%)' };
-  const panes = hole
-    ? [
-        { top: 0, left: 0, right: 0, height: hole.top },
-        { top: hole.top, left: 0, width: hole.left, height: hole.height },
-        { top: hole.top, left: hole.left + hole.width, right: 0, height: hole.height },
-        { top: hole.top + hole.height, bottom: 0, left: 0, right: 0 },
-      ]
-    : [{ inset: 0 }];
-  return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 10060, pointerEvents: 'none', fontFamily: neon.font }}>
-      {panes.map((bounds, i) => (
+  return createPortal(
+    <div
+      ref={root}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 10060,
+        pointerEvents: 'none',
+        fontFamily: neon.font,
+        boxSizing: 'border-box',
+        paddingTop: 'max(14px,env(safe-area-inset-top))',
+        paddingBottom: 'max(18px,env(safe-area-inset-bottom))',
+      }}
+    >
+      {[0, 1, 2, 3].map((i) => (
         <div
+          data-shade=""
           key={i}
           aria-hidden
           style={{
             position: 'absolute',
-            ...bounds,
-            background: '#030711a8',
+            background: '#030711ac',
             backdropFilter: 'blur(5px)',
             WebkitBackdropFilter: 'blur(5px)',
             pointerEvents: 'auto',
@@ -102,44 +207,39 @@ export default function AppTourGuide() {
           }}
         />
       ))}
-      {hole && (
-        <div
-          aria-hidden
-          style={{
-            position: 'absolute',
-            ...hole,
-            borderRadius: 17,
-            boxShadow: '0 0 0 2px #a6cbff,0 0 20px #539afa40',
-          }}
-        />
-      )}
+      <div
+        data-spotlight=""
+        aria-hidden
+        style={{ position: 'absolute', borderRadius: 14, boxShadow: '0 0 0 2px #adceff,0 0 18px #539afa40' }}
+      />
       <section
+        ref={card}
         role="dialog"
         aria-labelledby="tour-heading"
         aria-describedby="tour-detail"
         style={{
           position: 'absolute',
-          ...anchor,
           left: 14,
           right: 14,
-          maxWidth: 350,
+          maxWidth: 358,
           margin: 'auto',
-          maxHeight: Math.max(118, space - 58),
-          overflowY: 'auto',
           boxSizing: 'border-box',
-          padding: '12px 18px 16px',
+          padding: '12px 16px',
           pointerEvents: 'auto',
           border: '1px solid #3b5275',
-          borderRadius: 22,
+          borderRadius: 21,
           background: 'linear-gradient(135deg,#1b2d49,#0d1523 72%)',
           color: '#fff',
-          boxShadow: '0 16px 48px #0009',
+          boxShadow: '0 12px 32px #0007',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 12, fontWeight: 650, color: '#b4d4ff' }}>
-            Step {stepIndex + 1} of {totalSteps}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h2
+            id="tour-heading"
+            style={{ flex: 1, margin: 0, fontSize: 17, lineHeight: 1.25, color: '#fff', fontWeight: 700 }}
+          >
+            {step.title}
+          </h2>
           <button
             type="button"
             aria-label="Skip guide"
@@ -147,7 +247,7 @@ export default function AppTourGuide() {
             style={{
               width: 44,
               height: 44,
-              margin: '-5px -10px -5px 0',
+              margin: '-9px -10px',
               display: 'grid',
               placeItems: 'center',
               border: 0,
@@ -155,19 +255,16 @@ export default function AppTourGuide() {
               color: '#dfebff',
             }}
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
-        <h2
-          id="tour-heading"
-          style={{ margin: '2px 0 5px', fontSize: 19, lineHeight: 1.2, color: '#fff', fontWeight: 700 }}
-        >
-          {step.title}
-        </h2>
-        <p id="tour-detail" style={{ color: '#d8e4f6', fontSize: 14, lineHeight: 1.45, margin: 0 }}>
+        <p id="tour-detail" style={{ color: '#d8e4f6', fontSize: 14, lineHeight: 1.4, margin: '6px 0 10px' }}>
           {step.message}
         </p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 22, marginTop: 15 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ fontSize: 12, fontWeight: 650, color: '#b4d4ff' }}>
+            {stepIndex + 1} / {totalSteps}
+          </span>
           <div style={{ flex: 1, height: 4, background: '#354662', borderRadius: 4 }}>
             <div
               style={{
@@ -186,7 +283,7 @@ export default function AppTourGuide() {
               alignItems: 'center',
               gap: 8,
               minHeight: 44,
-              padding: '0 18px',
+              padding: '0 16px',
               borderRadius: 22,
               background: '#b1d2ff',
               color: '#091931',
@@ -201,6 +298,7 @@ export default function AppTourGuide() {
           </button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

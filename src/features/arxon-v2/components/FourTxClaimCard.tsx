@@ -129,8 +129,8 @@ Only activity from the linked Arxon Testnet address counts toward today’s task
   }
 
   return (
-    <div className="aTasks" data-tour="wallet-connect" style={{ position: 'relative', fontFamily: neon.font, color: '#f3f7ff' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+    <div className="aTasks" style={{ position: 'relative', fontFamily: neon.font, color: '#f3f7ff' }}>
+      <div data-tour="wallet-connect" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <div>
           <p style={{ margin: 0, fontSize: 22, fontWeight: 750, letterSpacing: '-0.6px' }}>Testnet Tasks</p>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: '#a0b1ca' }}>{todayLabel()}</p>

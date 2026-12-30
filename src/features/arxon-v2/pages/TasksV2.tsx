@@ -370,6 +370,7 @@ export default function TasksV2() {
           </div>
         ) : null}
 
+        <div>
         <div data-tour="tasks-list">
         <SegmentTabs
           tabs={[
@@ -384,6 +385,7 @@ export default function TasksV2() {
           }}
         />
 
+        </div>
         <MineLoad waiting={loading} extra={pull.busy} kind="rows" rowCount={5} radius={22}>
           {shown.length === 0 && !loading ? (
             <GlassSheet>

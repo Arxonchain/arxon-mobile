@@ -15,13 +15,13 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'welcome',
     title: 'Welcome to Arxon',
-    message: 'A short walk through mining, tasks, wallet, Arena, Ranks, Refer, Nexus, Profile, and verification.',
+    message: 'Explore mining, tasks and your account.',
     accent: 'hsl(215 55% 62%)',
   },
   {
     id: 'home-balance',
     title: 'Your ARX-P',
-    message: 'Track the ARX-P you earn from mining, tasks, Arena, referrals and Nexus here.',
+    message: 'See the ARX-P you’ve earned across Arxon.',
     route: '/mine',
     target: 'home-balance',
     accent: 'hsl(190 85% 55%)',
@@ -30,7 +30,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'mining',
     title: 'Start mining',
-    message: 'Tap Start in the ring. Sessions last up to 8 hours. Stop anytime. Claim when the session fills.',
+    message: 'Tap the ring to start. Claim points when the session ends.',
     route: '/mine',
     target: 'mining-start',
     accent: 'hsl(190 85% 55%)',
@@ -39,7 +39,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'home-actions',
     title: 'Home shortcuts',
-    message: 'Tasks, Ranks, Refer, and Nexus. Check in, open the board, share your link, or send ARX-P.',
+    message: 'Open tasks, rankings, referrals or Nexus here.',
     route: '/mine',
     target: 'home-actions',
     accent: 'hsl(38 90% 55%)',
@@ -48,7 +48,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'nav-bar',
     title: 'Bottom tabs',
-    message: 'Home, Arena, Ranks, and Profile. Arena is play. Ranks is the leaderboard. Profile is account and verify.',
+    message: 'Switch between Home, Arena, Ranks and Profile.',
     route: '/mine',
     target: 'nav-bar',
     accent: 'hsl(190 85% 55%)',
@@ -57,7 +57,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'tasks',
     title: 'Daily check-in',
-    message: 'Tap Check in every day. Streaks raise your mining rate. Miss a day and the streak resets.',
+    message: 'Check in daily to keep your streak and boost your rate.',
     route: '/tasks',
     target: 'tasks-claim',
     accent: 'hsl(38 90% 55%)',
@@ -66,7 +66,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'tasks-list',
     title: 'Missions',
-    message: 'To do, New, and Done. Open a mission, finish it, then claim. Lists show 5 — tap See more for the rest.',
+    message: 'Filter missions by status and claim completed tasks.',
     route: '/tasks',
     target: 'tasks-list',
     accent: 'hsl(38 90% 55%)',
@@ -75,7 +75,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'mine-testnet',
     title: 'Testnet tab',
-    message: 'On Home, switch Mining → Testnet. That is where wallet connect and the 4-tx 5k ARX-P live.',
+    message: 'Tap Testnet to link your wallet and track tasks.',
     route: '/mine',
     target: 'mine-testnet',
     accent: 'hsl(215 55% 62%)',
@@ -84,7 +84,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'wallet',
     title: 'Connect wallet',
-    message: 'Tap Connect wallet and pick your Arxon testnet wallet. Only that wallet’s txns count toward the 5k claim.',
+    message: 'Only transactions from your linked wallet count.',
     route: '/mine',
     target: 'wallet-connect',
     accent: 'hsl(215 55% 62%)',
@@ -93,7 +93,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'arena',
     title: 'Arena',
-    message: 'Prediction Market is here. Enter Market to vote and stake. Wins pay ARX-P on top of mining.',
+    message: 'Browse battles, standings and your stakes.',
     route: '/arena',
     target: 'arena-hub',
     accent: 'hsl(270 70% 68%)',
@@ -102,7 +102,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'ranks',
     title: 'Ranks',
-    message: 'Your place on the global board. Top 3 sit on the podium. Scroll the rest of the list to 100.',
+    message: 'See your points and global rank.',
     route: '/leaderboard',
     target: 'ranks-you',
     accent: 'hsl(38 90% 55%)',
@@ -111,7 +111,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'refer',
     title: 'Refer friends',
-    message: 'Share your code or link. You earn 100 ARX-P when a friend joins and mines. Copy shows the full link.',
+    message: 'Share your code or copy your referral link.',
     route: '/referrals',
     target: 'refer-code',
     accent: 'hsl(155 50% 52%)',
@@ -120,7 +120,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'nexus',
     title: 'Nexus',
-    message: 'Copy your UID, then send 1–10 ARX-P. Type a receiver first — Send appears after that. Each send boosts mining 20%.',
+    message: 'Enter a recipient and amount to review a transfer.',
     route: '/nexus',
     target: 'nexus-send',
     accent: 'hsl(190 85% 55%)',
@@ -129,7 +129,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'profile',
     title: 'Profile',
-    message: 'Account, history, referrals, security, whitepaper, and settings. Verification is under App Settings.',
+    message: 'Manage your account and open Settings to verify.',
     route: '/profile',
     target: 'profile-account',
     accent: 'hsl(215 55% 62%)',
@@ -138,7 +138,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'verify',
     title: 'Verification',
-    message: 'Four required checks: email, country, age 18+, and wallet. Progress sits at the top of this page.',
+    message: 'See how many checks you’ve completed.',
     route: '/settings?tab=verification',
     target: 'verify-panel',
     accent: 'hsl(155 50% 52%)',
@@ -147,7 +147,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'verify-steps',
     title: 'Finish all four',
-    message: 'Confirm email, save country, confirm you are 18+, then connect wallet. Reminders stop when all four are done.',
+    message: 'Verify email, country and age, then link your wallet.',
     route: '/settings?tab=verification',
     target: 'verify-steps',
     accent: 'hsl(155 50% 52%)',

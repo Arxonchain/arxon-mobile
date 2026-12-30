@@ -1438,7 +1438,7 @@ export default function PredictionMarketV2() {
       </div>
 
       <div style={{ padding: '0 16px' }}>
-        <div style={{ ...frostCard, padding: '12px 12px 14px' }}>
+        <div data-tour="arena-hub" style={{ ...frostCard, padding: '12px 12px 14px' }}>
           <SegmentTabs<Tab>
             tabs={[
               { id: 'battles' as Tab, label: 'Battles' },

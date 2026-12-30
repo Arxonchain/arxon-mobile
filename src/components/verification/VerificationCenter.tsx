@@ -283,6 +283,7 @@ function StepShell({
   const Icon = done ? CheckCircle2 : STEP_ICONS[id];
   return (
     <section
+      data-tour-priority={!done}
       style={{
         borderRadius: 19,
         padding: 16,

@@ -10,13 +10,13 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'welcome',
     title: 'Your Arxon wallet',
-    message: 'Home holds your funds. Testnet is for tARX, Shield, and the 4-tx tasks. Tap Start.',
+    message: 'Explore your wallet and try Testnet with tARX.',
     accent: 'hsl(215 55% 62%)',
   },
   {
     id: 'mode-toggle',
     title: 'Wallet or Mining',
-    message: 'Wallet is this chain wallet. Mining is ARX-P, tasks, and Arena. Switch anytime from Home.',
+    message: 'Switch between wallet and mining from Home.',
     walletScreen: 'home-funded',
     target: 'mode-toggle',
     accent: 'hsl(190 85% 55%)',
@@ -25,7 +25,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'wallet-balance',
     title: 'Total balance',
-    message: 'This is your Home balance. Copy the address from the card to receive on this account.',
+    message: 'Tap your address to copy it.',
     walletScreen: 'home-funded',
     target: 'wallet-balance',
     accent: 'hsl(190 85% 55%)',
@@ -34,7 +34,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'wallet-actions',
     title: 'Move funds',
-    message: 'Send, Deposit, Swap, and Buy. Deposit shows a QR. Send asks for an address and amount.',
+    message: 'Send, deposit or swap from here.',
     walletScreen: 'home-funded',
     target: 'wallet-actions',
     accent: 'hsl(38 90% 55%)',
@@ -43,7 +43,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'wallet-tokens',
     title: 'Tokens',
-    message: 'Each row is a token on this account. Open one for receive, send, and history. Manage hides tokens you do not use.',
+    message: 'Open a token for activity or tap Manage to edit the list.',
     walletScreen: 'home-funded',
     target: 'wallet-tokens',
     accent: 'hsl(215 55% 62%)',
@@ -52,7 +52,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'wallet-tabs',
     title: 'Bottom tabs',
-    message: 'Home, Market, Explore, Testnet, and Account. Testnet is a separate home for tARX — it is not Mining.',
+    message: 'Use these tabs to move around your wallet.',
     walletScreen: 'home-funded',
     target: 'wallet-tabs',
     accent: 'hsl(190 85% 55%)',
@@ -61,7 +61,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'wallet-tab-testnet',
     title: 'Open Testnet',
-    message: 'Tap Testnet. You add Arxon testnet once, then faucet, send, shield, and private pay live here.',
+    message: 'Open Testnet for practice transfers with tARX.',
     walletScreen: 'testnet',
     target: 'wallet-tab-Testnet',
     accent: 'hsl(155 50% 52%)',
@@ -70,7 +70,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'testnet-add',
     title: 'Add Arxon Testnet',
-    message: 'Tap Add Arxon Testnet (chain 7171). Tokens stay hidden until this network is on the account.',
+    message: 'Add Arxon Testnet to start using tARX.',
     walletScreen: 'testnet',
     target: 'testnet-add',
     accent: 'hsl(155 50% 52%)',
@@ -79,7 +79,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'testnet-portfolio',
     title: 'tARX portfolio',
-    message: 'Your total combines your public and vault balances. The cards below show each one separately.',
+    message: 'Your total includes public and vault balances.',
     walletScreen: 'testnet',
     target: 'testnet-portfolio',
     accent: 'hsl(190 85% 55%)',
@@ -88,7 +88,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'testnet-privacy',
     title: 'Shield & private pay',
-    message: 'Shield moves tARX into the vault. Private pay sends shielded. Unshield brings it back to public.',
+    message: 'Shield moves funds into your vault. Unshield moves them out.',
     walletScreen: 'testnet',
     target: 'testnet-privacy',
     accent: 'hsl(270 70% 68%)',
@@ -97,7 +97,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'testnet-wallets',
     title: 'Public and shielded',
-    message: 'Public ARX wallet is visible tARX. Shielded wallet is the vault. Open either card for its book.',
+    message: 'Open either balance to see its activity.',
     walletScreen: 'testnet',
     target: 'testnet-wallets',
     accent: 'hsl(215 55% 62%)',
@@ -106,7 +106,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'testnet-actions',
     title: 'Send, deposit, faucet',
-    message: 'Send and Deposit use tARX. Faucet tops up testnet. Swap is for testnet pairs when a quote exists.',
+    message: 'Send or receive tARX, or use the faucet to get more.',
     walletScreen: 'testnet',
     target: 'testnet-actions',
     accent: 'hsl(38 90% 55%)',
@@ -115,7 +115,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'testnet-history',
     title: 'Testnet history',
-    message: 'Shield, private pay, and unshield land here. Mining 4-tx tasks count only the wallet you connected.',
+    message: 'Review transfers and vault activity here.',
     walletScreen: 'testnet',
     target: 'testnet-history',
     accent: 'hsl(155 50% 52%)',
@@ -124,7 +124,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'wallet-account',
     title: 'Account',
-    message: 'Backup, security, networks, and help. Come back here if you need to replay this guide later.',
+    message: 'Manage security, backups and networks here.',
     walletScreen: 'account',
     target: 'wallet-tab-Account',
     accent: 'hsl(215 55% 62%)',
