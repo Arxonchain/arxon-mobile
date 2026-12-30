@@ -21,7 +21,7 @@ export const TOUR_STEPS: (TourStepConfig & {id: TourStepId})[] = [
   {
     id: 'home-balance',
     title: 'Your ARX-P',
-    message: 'Available Balance is your points. Mining, tasks, Arena, referrals, and Nexus all add ARX-P here.',
+    message: 'Track the ARX-P you earn from mining, tasks, Arena, referrals and Nexus here.',
     route: '/mine',
     target: 'home-balance',
     accent: 'hsl(190 85% 55%)',

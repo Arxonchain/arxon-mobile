@@ -1,4 +1,3 @@
-import { ReturnCode } from './LabStage';
 import { Intro } from './Intro';
 import { useEffect, useState, useRef, type ReactNode } from 'react';
 import { markBootOk } from '@/lib/bootState';
@@ -17,12 +16,6 @@ type Go = (id: string, remember?: boolean) => void;
 let shownThisRun=false;
 export function WelcomeScreens({ id, go, direct=false }: { id: string; go: Go; direct?: boolean }) {
   const [seen, setSeen] = useState(() => { if(shownThisRun)return true; try { return sessionStorage.getItem('labA.intro23') === '1'; } catch { return false; } });
-  const [mounted,setMounted]=useState(!seen);
-  useEffect(()=>{
-    if(!seen || !mounted)return;
-    const timer=setTimeout(()=>setMounted(false),350);
-    return ()=>clearTimeout(timer);
-  },[seen,mounted]);
   if (direct && id === 'slide16') {
     const finish=()=>{
       if(shownThisRun)return;
@@ -32,18 +25,9 @@ export function WelcomeScreens({ id, go, direct=false }: { id: string; go: Go; d
         try { sessionStorage.setItem('labA.intro23','1'); } catch {}
       }));
     };
-    return <>
-      <div aria-hidden={!seen} style={{position:'absolute',inset:0,visibility:seen?'visible':'hidden',
-        transform:seen?'translateX(0)':'translateX(14%)',transition:'transform 210ms ease-out'}}>
-        <Slide16 onCreate={()=>go('caution1')} onRestore={()=>go('import')}/>
-      </div>
-      {mounted && <div aria-hidden={seen} onTransitionEnd={event=>{
-        if(seen && event.target===event.currentTarget)setMounted(false);
-      }} style={{position:'absolute',inset:0,willChange:'transform',pointerEvents:seen?'none':'auto',
-        transform:seen?'translateX(-101%)':'translateX(0)',transition:'transform 190ms ease-out'}}>
-        <Intro done={finish}/>
-      </div>}
-    </>;
+    return <div style={{position:'absolute',inset:0}}>
+      {seen ? <Slide16 onCreate={()=>go('caution1')} onRestore={()=>go('import')}/> : <Intro done={finish}/>}
+    </div>;
   }
   if (id === 'splash') return <Splash onNext={() => go('gateway', false)} />;
   if (id !== 'slide16') return <Intro start={id === 'slide15' ? 1 : 0} done={() => go('slide16')} />;
@@ -139,20 +123,20 @@ function Slide16({ onCreate, onRestore }: { onCreate: () => void; onRestore: () 
   return (
     <Phone>
       <section style={{position:'absolute', inset:0, display:'grid', placeContent:'center', justifyItems:'center', gap:18}}>
-        <ReturnCode/>
         <h1 style={{fontSize:34, fontWeight:650, letterSpacing:-1.4, margin:0}}>Set up your <Accent>wallet</Accent></h1>
         <p style={{maxWidth:300, textAlign:'center', margin:'0 0 12px', color:'#aab9cf'}}>Create a new wallet or import one you already use.</p>
         <div style={{display:'flex', gap:10}}>
           {['Create wallet', 'Import wallet'].map((label, index) => (
-            <div key={label} style={{display:'flex', gap:9, alignItems:'center', borderRadius:32, padding:'6px 6px 6px 15px', background:index ? '#172438' : '#a9ceff', color:index ? '#e2efff' : '#07172f', fontSize:14, fontWeight:600}}>
+            <button key={label} type="button" onClick={index ? onRestore : onCreate}
+              style={{touchAction:'manipulation',cursor:'pointer',border:0,fontFamily:'inherit',display:'flex', gap:9, alignItems:'center', borderRadius:32, padding:'6px 6px 6px 15px', background:index ? '#172438' : '#a9ceff', color:index ? '#e2efff' : '#07172f', fontSize:14, fontWeight:600}}>
               {label}
-              <button type="button" aria-label={label} onClick={index ? onRestore : onCreate}
+              <span aria-hidden
                 style={{width:44, height:44, padding:0, display:'grid', placeItems:'center', borderRadius:'50%', border:'1px solid #ffffff60', color:'#092043', background:index ? '#aecdf6' : '#eef8ff', boxShadow:'0 3px 9px #08193644'}}>
                 <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d={index ? 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4' : 'M12 4v16M4 12h16'}/>
                 </svg>
-              </button>
-            </div>
+              </span>
+            </button>
           ))}
         </div>
       </section>
@@ -161,27 +145,8 @@ function Slide16({ onCreate, onRestore }: { onCreate: () => void; onRestore: () 
 }
 
 function Glow() {
-  return (
-    <div style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none' }}>
-      <img src={asset('blob.svg')} alt="" width={1147} height={1094} style={{ position: 'absolute', left: -378, top: -500, width: 1147, height: 1094, maxWidth: 'none' }} />
-      <img src={asset('arc-white.svg')} alt="" width={1028} height={598} style={{ position: 'absolute', left: -281, top: -330, width: 1028, height: 598, maxWidth: 'none', mixBlendMode: 'overlay' }} />
-      <img src={asset('arc-white.svg')} alt="" width={1028} height={598} style={{ position: 'absolute', left: 189, top: -408, width: 1028, height: 598, maxWidth: 'none', mixBlendMode: 'overlay' }} />
-      <img src={asset('arc-white.svg')} alt="" width={1028} height={598} style={{ position: 'absolute', left: -691, top: -408, width: 1028, height: 598, maxWidth: 'none', mixBlendMode: 'overlay' }} />
-      <img src={asset('arc-pink.svg')} alt="" width={1028} height={598} style={{ position: 'absolute', left: -251, top: -494, width: 1028, height: 598, maxWidth: 'none', mixBlendMode: 'overlay' }} />
-      <img src={asset('arc-pink-2.svg')} alt="" width={1028} height={598} style={{ position: 'absolute', left: -338, top: 68, width: 1028, height: 598, maxWidth: 'none', mixBlendMode: 'overlay' }} />
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: '48%',
-          background: 'linear-gradient(180deg, rgba(5,5,5,0) 0%, rgba(5,5,5,0.55) 38%, #050505 78%, #050505 100%)',
-        }}
-      />
-    </div>
-  );
+  return <div aria-hidden style={{position:'absolute',inset:0,pointerEvents:'none',
+    background:'radial-gradient(120% 65% at 40% -10%, #78bdff, #2453a4 36%, #102343 64%, #050505 100%)'}}/>;
 }
 
 function StatusBar() {

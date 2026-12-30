@@ -1,6 +1,5 @@
 import { readPrivacyUi } from '@/walletFigma/privacyPrefs';
-import { RecoveryCheck } from './RecoveryCheck';
-import { labV2 } from '@/chainWallet/labV2';
+import { portfolioTotal } from './portfolioTotal';
 import { WalletScanButton } from './WalletScanButton';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FigmaImg } from '@/walletFigma/icons';
@@ -709,8 +708,9 @@ function LiveTestnetHome({
   const delayed = waiting && sync?.status === 'Balance sync delayed';
   const pub = sync ? sync.pair?.publicAmount : live?.publicArx;
   const vault = sync ? sync.pair?.shieldedAmount : live?.shielded;
-  const publicAmt = delayed ? 'Offline' : waiting ? null : on ? tarxQty(pub) : '0.00';
-  const shieldedAmt = live?.shieldedKeyIssue ? 'Unavailable' : delayed ? 'Offline' : waiting ? null : on ? tarxQty(vault) : '0.00';
+  const total = !on ? '0.00' : live?.shieldedKeyIssue || delayed ? '—' : waiting ? null : portfolioTotal(pub, vault);
+  const publicAmt = delayed ? '—' : waiting ? null : on ? tarxQty(pub) : '0.00';
+  const shieldedAmt = live?.shieldedKeyIssue ? 'Unavailable' : delayed ? '—' : waiting ? null : on ? tarxQty(vault) : '0.00';
   const key = live?.shieldedPk || '';
 
   useEffect(() => {
@@ -768,26 +768,16 @@ function LiveTestnetHome({
 
         <div data-tour="testnet-portfolio" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }} >Public account balance</span>
-            {on && sync?.status && (
-              <span role="status" aria-label={sync.status} title={sync.status}
-                style={{display:'inline-flex',alignItems:'center',gap:4,color:'#e7bc80',fontSize:11}}>
-                <span aria-hidden="true" style={{width:6,height:6,borderRadius:'50%',
-                  background:/delayed|incomplete/.test(sync.status) ? '#e7bc80' : '#abcaff'}} />
-                {sync.status === 'Balance sync delayed' ? (sync.pair ? 'Last known' : 'Offline') :
-                  sync.status === 'History incomplete' ? 'History delayed' :
-                  sync.status === 'Syncing balances…' && sync.pair ? 'Updating' : null}
-              </span>
-            )}
+            <span style={{ fontSize: 13, fontWeight: 400, letterSpacing: 0.16, color: 'rgba(255,255,255,0.48)', whiteSpace: 'nowrap' }} >Total portfolio balance</span>
             <button type="button" aria-label={hidden ? 'Show balance' : 'Hide balance'} onClick={() => live?.toggleHide()} style={{ ...iconBtn, width: 22, height: 22, margin: 0 }}>
               <FigmaImg src={art(hidden ? 'eye-off.svg' : 'eye.svg')} width={14} height={14} />
             </button>
           </div>
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8 }}>
-            <span style={{ fontFamily: font.sans, fontSize: hidden ? 64 : 80, fontWeight: 300, letterSpacing: hidden ? 2.2 : -2.2, lineHeight: 1, textAlign: 'center' }}>
-              {hidden ? '••••••' : publicAmt === null ? <BalanceSkeleton /> : delayed ? <span style={{fontSize:26}}>Offline</span> : publicAmt}
+            <span style={{ fontFamily: font.sans, fontSize: hidden ? 64 : Math.min(80, 480 / (total?.length || 6)), fontWeight: 300, letterSpacing: hidden ? 2.2 : -2.2, lineHeight: 1, textAlign: 'center' }}>
+              {hidden ? '••••••' : total === null ? <BalanceSkeleton /> : total}
             </span>
-            {hidden || waiting ? null : (
+            {hidden || !total || total === '—' ? null : (
               <span style={{ fontSize: 16, fontWeight: 400, color: 'rgba(255,255,255,0.52)', letterSpacing: 0.2, lineHeight: 1, transform: 'translateY(2px)' }}>tARX</span>
             )}
           </div>
@@ -1171,7 +1161,6 @@ function LiveWalletBook({
         onTouchEnd={pull.onTouchEnd}
       >
         <PullHint pull={pull.pull} busy={pull.busy} />
-        {labV2 && !document.documentElement.hasAttribute('data-arxon-candidate') && kind === 'shielded' && !hidden && full ? <RecoveryCheck key={full} /> : null}
         <div style={{ borderRadius: 22, padding: '2px 12px 8px', ...sheetGlass }}>
           <div style={{ display: 'flex', alignItems: 'center', minHeight: 44 }}>
             <span style={{ fontSize: 16, fontWeight: 700 }}>Tokens</span>

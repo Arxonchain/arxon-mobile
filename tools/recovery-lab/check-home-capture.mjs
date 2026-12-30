@@ -24,19 +24,22 @@ assert.match(read(flow+'AccountScreens.tsx'),/label="Screenshots"/);
 console.log('PASS amount formatting and source checks for balance controls, action placement and screenshot preference');
 
 const balances=Function('live','on',stripTypeScriptTypes(
+  read(flow+'portfolioTotal.ts').replace('export ', '')+
   home.slice(home.indexOf('function tarxQty('),home.indexOf('function cleanTokAmount('))+
   home.slice(home.indexOf('  const sync = live?.portfolio;'),home.indexOf("  const key = live?.shieldedPk || '';"))
-)+';return [publicAmt,shieldedAmt]');
+)+';return [publicAmt,shieldedAmt,total]');
 const live={app:true,shieldedPk:null,publicArx:'1',shielded:'2'};
-assert.deepEqual(balances(live,true),[null,null]);
+assert.deepEqual(balances(live,true),[null,null,null]);
 live.shieldedPk='key';
 live.portfolio={status:'Syncing balances…'};
-assert.deepEqual(balances(live,true),[null,null]);
+assert.deepEqual(balances(live,true),[null,null,null]);
 live.portfolio.status='Balance sync delayed';
-assert.deepEqual(balances(live,true),['Offline','Offline']);
+assert.deepEqual(balances(live,true),['—','—','—']);
 live.portfolio.pair={publicAmount:'0',shieldedAmount:'3'};
-assert.deepEqual(balances(live,true),['0','3']);
-assert.match(home,/publicAmt === null \? <BalanceSkeleton/);
+assert.deepEqual(balances(live,true),['0','3','3']);
+live.portfolio.pair={publicAmount:'2.7483',shieldedAmount:'2.1'};
+assert.deepEqual(balances(live,true),['2.7483','2.1','4.8483']);
+assert.match(home,/total === null \? <BalanceSkeleton/);
 assert.match(home,/amount \?\? <BalanceSkeleton small/);
 assert.match(home,/pendingBalance \? <BalanceSkeleton/);
 console.log('PASS loading, offline, confirmed zero, and cached Testnet balance states');

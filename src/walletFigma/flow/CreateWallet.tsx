@@ -1,5 +1,4 @@
 import { LabStage } from './LabStage';
-import { CheckAction } from './Intro';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { font } from '@/walletFigma/tokens';
 import { sessionStore } from '@/chainWallet/session';
@@ -106,59 +105,34 @@ function CreatePassword({
   return (
     <Screen>
       <Back onClick={onBack} />
-      <div style={{ position: 'absolute', left: 24, top: 112, width: 330 }}>
-        <LabStage stage="P"/>
-      <h1 style={title}>Create a password</h1>
-        <p style={{ ...body, marginTop: 8 }}>
-          You’ll use this to unlock Arxon on this device. It can’t be recovered, so keep it safe.
-        </p>
-      </div>
-      <Label top={258}>Password</Label>
-      <Field
-        top={284}
-        value={password}
-        onChange={setPassword}
-        secret={!show}
-        accent={false}
-        aside={
-          <button type="button" onClick={() => setShow((v) => !v)} style={iconBtn} aria-label={show ? 'Hide password' : 'Show password'}>
-            <img src={icon('eye.svg')} alt="" width={20} height={20} />
-          </button>
-        }
-      />
-      <div style={{ position: 'absolute', left: 18, top: 350, width: 354, height: 20, display: 'flex', alignItems: 'center', gap: 6 }}>
-        {[0, 1, 2].map((i) => (
-          <span key={i} style={{ width: 76, height: 4, borderRadius: 2, background: i < met ? '#3ddc84' : '#26292f' }} />
+      <LabStage stage="P"/>
+      <div style={{position:'absolute',inset:'114px 22px 32px',overflowY:'auto'}}>
+        <h1 style={title}>Create a password</h1>
+        <p style={{...body,margin:'6px 0 24px',color:'#bdc7d6'}}>Unlock your wallet on this device.</p>
+        {['Password','Confirm password'].map((label,i) => (
+          <div key={label} style={{marginBottom:16}}>
+            <label htmlFor={'setup-'+i} style={{fontSize:14,fontWeight:600}}>{label}</label>
+            <div style={{marginTop:7,display:'flex',alignItems:'center',height:54,padding:'0 8px 0 16px',borderRadius:17,background:'#151b24',border:'1px solid '+(i && matched?'#59dbac':'#374458')}}>
+              <input id={'setup-'+i} autoComplete="new-password" type={show?'text':'password'} value={i?confirm:password}
+                onChange={e=>(i?setConfirm:setPassword)(e.target.value)}
+                style={{flex:1,minWidth:0,background:'transparent',color:'#fff',fontSize:17,border:0}}/>
+              {i ? matched && <img src={icon('check.svg')} alt="Passwords match" width={20}/> :
+                <button type="button" aria-label={show?'Hide password':'Show password'} aria-pressed={show} onClick={()=>setShow(!show)} style={{...iconBtn,width:44,height:44}}>
+                  <img src={icon('eye.svg')} alt="" width={20}/>
+                </button>}
+            </div>
+            {!i && <div style={{display:'flex',flexWrap:'wrap',gap:12,marginTop:9,fontSize:12}}>
+              {['8+ characters','Number','Symbol'].map((text,n)=><span key={text} style={{color:rules[n]?'#68e6b4':'#c1ccdc'}}>{rules[n]?'✓':'○'} {text}</span>)}
+            </div>}
+            {!!i && confirm && !matched && <p role="status" style={{color:'#ffada8',margin:'6px 0 0',fontSize:13}}>Passwords don’t match.</p>}
+          </div>
         ))}
-        <span style={{ flex: 1 }} />
-        {strong && <span style={{ color: '#3ddc84', fontFamily: font.sans, fontWeight: 600, fontSize: 13 }}>Strong</span>}
+        <label style={{display:'flex',gap:9,alignItems:'flex-start',fontSize:14,lineHeight:1.45,color:'#d5deeb',cursor:'pointer'}}>
+          <input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)} style={{margin:'1px 0',width:20,height:20,flexShrink:0,accentColor:'#a9ceff'}}/>
+          I agree to the Terms of Service and understand Arxon can’t recover my password.
+        </label>
+        <button type="button" disabled={!ready} onClick={onContinue} style={{marginTop:22,width:'100%',height:52,borderRadius:17,border:0,background:ready?'#adceff':'#202937',color:ready?'#081931':'#a7b7ca',fontWeight:650,fontSize:16}}>Create password</button>
       </div>
-      <Label top={394}>Confirm password</Label>
-      <Field
-        top={420}
-        value={confirm}
-        onChange={setConfirm}
-        secret={!show}
-        accent={matched}
-        aside={matched ? <img src={icon('check.svg')} alt="" width={20} height={20} /> : <span style={{ width: 20 }} />}
-      />
-      <div style={{ position: 'absolute', left: 18, top: 498, display: 'flex', gap: 8 }}>
-        {['8+ characters', 'A number', 'A symbol'].map((label, i) => (
-          <span key={label} style={pill}>
-            {rules[i] && <img src={icon('check-sm.svg')} alt="" width={14} height={14} />}
-            {label}
-          </span>
-        ))}
-      </div>
-      <button type="button" role="checkbox" aria-checked={agree} onClick={() => setAgree(!agree)} style={{ position: 'absolute', left: 24, top: 616, width: 348, display: 'flex', gap: 10, alignItems: 'flex-start', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
-        <span style={{ width: 22, height: 22, borderRadius: 6, background: agree ? '#accafe' : '#1c2025', border: agree ? 'none' : '1px solid #2a3447', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 22px' }}>
-          {agree && <img src={icon('check-box.svg')} alt="" width={14} height={14} />}
-        </span>
-        <span style={{ ...body, fontSize: 13, width: 316 }}>
-          I understand Arxon can’t recover this password, and I agree to the Terms of Service.
-        </span>
-      </button>
-      <CheckAction inline disabled={!ready} onClick={onContinue} label="Create password"/>
     </Screen>
   );
 }
@@ -427,7 +401,6 @@ function Continue({ top, onClick, disabled = false, label = 'Continue' }: { top:
 
 const title: CSSProperties = { margin: 0, fontFamily: font.sans, fontWeight: 700, fontSize: 30, lineHeight: 'normal', color: '#fff' };
 const body: CSSProperties = { margin: 0, fontFamily: font.sans, fontWeight: 400, fontSize: 16, lineHeight: 'normal', color: '#8b9097' };
-const pill: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, background: '#11161f', color: '#8b9097', borderRadius: 18, padding: '7px 12px 7px 10px', fontFamily: font.sans, fontWeight: 500, fontSize: 12 };
 const iconBtn: CSSProperties = { width: 40, height: 40, margin: -10, padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const later: CSSProperties = { position: 'absolute', left: 18, top: 721, width: 354, height: 55, border: 'none', background: 'transparent', color: '#accafe', fontFamily: font.sans, fontWeight: 600, fontSize: 15, cursor: 'pointer' };
 const wideBtn: CSSProperties = { height: 55, width: '100%', border: 'none', borderRadius: 8, background: '#accafe', color: '#0c1018', fontFamily: font.sans, fontWeight: 600, fontSize: 16, cursor: 'pointer' };

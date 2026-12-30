@@ -17,13 +17,13 @@ const styles = `
 .axIntro *{box-sizing:border-box}
 .axIntro button{touch-action:manipulation;cursor:pointer;color:inherit;border:none;background:none;font:inherit;padding:0}
 .axIntro button:active{scale:.89}
-.axIntro article{position:absolute;inset:0;transition:transform .52s cubic-bezier(.32,0,.18,1);pointer-events:none}
-.axIntro figure{position:absolute;inset:12% 0 46%;margin:0;display:grid;place-items:center;transition:transform .61s cubic-bezier(.32,0,.16,1)}
+.axIntro article{position:absolute;inset:0;transition:transform .24s cubic-bezier(.32,0,.18,1);pointer-events:none}
+.axIntro figure{position:absolute;inset:12% 0 46%;margin:0;display:grid;place-items:center;transition:transform .27s cubic-bezier(.32,0,.16,1)}
 .axFloat,.axScene{width:min(76cqw,34cqh,315px);aspect-ratio:1;object-fit:contain;animation:axHover 5s ease-in-out infinite}
 .axFloat{position:relative;animation:axLevel 5s ease-in-out infinite}
 .axFloat img{width:100%;height:100%;object-fit:contain;display:block}
 @keyframes axLevel{0%,100%{top:0}50%{top:-3%}}
-.axIntro section{position:absolute;bottom:max(19%,114px);left:7%;width:86%;transition:transform .48s .04s cubic-bezier(.32,0,.18,1)}
+.axIntro section{position:absolute;bottom:max(19%,114px);left:7%;width:86%;transition:transform .24s cubic-bezier(.32,0,.18,1)}
 .axIntro small{font-size:10px;letter-spacing:2px;color:#bfd8ff}
 .axIntro h1{font-size:min(10.7cqw,5.6cqh,48px);margin:2cqh 0 1.4cqh;line-height:1.06;letter-spacing:-.055em;font-weight:650}
 .axIntro p{font-size:clamp(13px,1.95cqh,16px);margin:0;color:#c0cada;line-height:1.5;max-width:370px}

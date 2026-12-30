@@ -79,7 +79,7 @@ export const WALLET_TOUR_STEPS: WalletTourStepConfig[] = [
   {
     id: 'testnet-portfolio',
     title: 'tARX portfolio',
-    message: 'Public plus shielded tARX. This is testnet value — not your Home ETH or mining ARX-P.',
+    message: 'Your total combines your public and vault balances. The cards below show each one separately.',
     walletScreen: 'testnet',
     target: 'testnet-portfolio',
     accent: 'hsl(190 85% 55%)',
