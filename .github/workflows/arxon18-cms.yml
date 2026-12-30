@@ -1,0 +1,57 @@
+name: Arxon 18 detached JAR signing
+on:
+  push:
+    branches: ['verify/play-upload-83cbf49e']
+    paths: ['.github/workflows/arxon18-cms.yml']
+permissions: {}
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Sign fixed JAR signature file digest for Arxon 1.3.5 version 18
+        shell: bash
+        env:
+          STORE: ${{ secrets.KEYSTORE_BASE64 }}
+          ALIAS_NAME: ${{ secrets.KEYSTORE_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cd "$dir"
+          # Original AAB SHA256 669a367202556ae384d6c8bf6acf8ef9030530d68773d5a09b56cc9b0f456001
+          printf '%s' "$STORE" | base64 --decode > store
+          unset STORE
+          cat > Cert.java <<'JAVA'
+          import java.io.*;
+          import java.security.*;
+          import java.security.cert.X509Certificate;
+          import java.util.*;
+          import sun.security.pkcs.*;
+          import sun.security.x509.*;
+          class Cert {
+           public static void main(String[] args)throws Exception {
+             var ks=KeyStore.getInstance(new File("store"),System.getenv("STORE_PASSWORD").toCharArray());
+             String alias=System.getenv("ALIAS_NAME");
+             var cert=(X509Certificate)ks.getCertificate(alias);
+             cert.checkValidity();
+             if(!HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded())).equals(args[0]))throw new SecurityException();
+             var attr=new PKCS9Attributes(new PKCS9Attribute[]{
+                new PKCS9Attribute(PKCS9Attribute.CONTENT_TYPE_OID,ContentInfo.DATA_OID),
+                new PKCS9Attribute(PKCS9Attribute.MESSAGE_DIGEST_OID,HexFormat.of().parseHex("28eb57db3066f38186e27223459ed00c799ba0cde00dccd2ad333851ddb231fa"))});
+             var sig=Signature.getInstance("SHA256withRSA");
+             sig.initSign((PrivateKey)ks.getKey(alias,System.getenv("KEY_PASSWORD").toCharArray()));
+             sig.update(attr.getDerEncoding());
+             var hash=AlgorithmId.get("SHA-256");
+             var info=new SignerInfo(X500Name.asX500Name(cert.getIssuerX500Principal()),cert.getSerialNumber(),hash,attr,AlgorithmId.get("RSA"),sig.sign(),null);
+             var block=new PKCS7(new AlgorithmId[]{hash},new ContentInfo(ContentInfo.DATA_OID,null),new X509Certificate[]{cert},new SignerInfo[]{info});
+             var out=new sun.security.util.DerOutputStream();
+             block.encodeSignedData(out);
+             System.out.println("PUBLIC_CMS_HEX="+HexFormat.of().formatHex(out.toByteArray()));
+           }
+          }
+          JAVA
+          "$JAVA_HOME_21_X64/bin/java" --add-exports java.base/sun.security.pkcs=ALL-UNNAMED --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.util=ALL-UNNAMED Cert.java 83cbf49ef78096ec861edb697fa03e98e037d8992186b6c4dba777a00cf97770
