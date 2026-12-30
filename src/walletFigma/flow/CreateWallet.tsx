@@ -106,13 +106,35 @@ function CreatePassword({
     <Screen>
       <Back onClick={onBack} />
       <LabStage stage="P"/>
+      <style>{`
+        .setup-password-field {
+          border: 1px solid #374458;
+          transition: border-color 140ms ease, box-shadow 140ms ease;
+        }
+        .setup-password-field[data-matched="true"] { border-color: #59dbac; }
+        .setup-password-field:focus-within {
+          border-color: #a9ceff;
+          box-shadow: inset 0 0 0 1px #a9ceff;
+        }
+        .setup-password-field > input:focus {
+          outline: none;
+          box-shadow: none;
+          caret-color: #a9ceff;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .setup-password-field { transition: none; }
+        }
+        @media (forced-colors: active) {
+          .setup-password-field:focus-within { outline: 2px solid Highlight; outline-offset: -2px; }
+        }
+      `}</style>
       <div style={{position:'absolute',inset:'114px 22px 32px',overflowY:'auto'}}>
         <h1 style={title}>Create a password</h1>
         <p style={{...body,margin:'6px 0 24px',color:'#bdc7d6'}}>Unlock your wallet on this device.</p>
         {['Password','Confirm password'].map((label,i) => (
           <div key={label} style={{marginBottom:16}}>
             <label htmlFor={'setup-'+i} style={{fontSize:14,fontWeight:600}}>{label}</label>
-            <div style={{marginTop:7,display:'flex',alignItems:'center',height:54,padding:'0 8px 0 16px',borderRadius:17,background:'#151b24',border:'1px solid '+(i && matched?'#59dbac':'#374458')}}>
+            <div className="setup-password-field" data-matched={i === 1 && matched} style={{marginTop:7,display:'flex',alignItems:'center',height:54,padding:'0 8px 0 16px',borderRadius:17,background:'#151b24'}}>
               <input id={'setup-'+i} autoComplete="new-password" type={show?'text':'password'} value={i?confirm:password}
                 onChange={e=>(i?setConfirm:setPassword)(e.target.value)}
                 style={{flex:1,minWidth:0,background:'transparent',color:'#fff',fontSize:17,border:0}}/>

@@ -50,6 +50,23 @@ assert.ok(existsSync(root + '/index.html'));
         assert.deepEqual(routes,expected);
         await page.getByRole('heading',{name:mode==='create'?'Protect your backup':
           mode==='key'?'Create a password':'Confirm your phrase'}).waitFor();
+        if (mode === 'key') {
+          for (const id of ['setup-0','setup-1']) {
+            const field = page.locator('#' + id);
+            await field.tap();
+            await field.fill('Fixture!123');
+            await page.waitForFunction(id => {
+              const input = document.getElementById(id);
+              const style = getComputedStyle(input);
+              return document.activeElement === input && style.outlineStyle === 'none' &&
+                style.boxShadow === 'none' && style.caretColor === 'rgb(169, 206, 255)' &&
+                getComputedStyle(input.parentElement).borderColor === style.caretColor;
+            }, id);
+          }
+          await page.getByRole('checkbox').check();
+          assert.ok(await button('Create password').isEnabled());
+          console.log('PASS both password focus states and form validation');
+        }
       } catch (e) { console.error(e.message.slice(0,220));process.exitCode=1; }
       await page.close();
     }
